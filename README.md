@@ -11,7 +11,7 @@
 
 **厦大 GTA（鹭岛新生）** 是一个致力于在浏览器中完整还原**厦门大学全校区**的非商业开源 3D 开放世界项目。所有地形、建筑、道路、植被、角色与校园载具均按米制在完整三维空间内制作与验证，支持第一/第三人称自由漫游、骑行交互与晴/雨/夜天气切换。
 
-[制作规则](AGENTS.md) · [贡献指南](CONTRIBUTING.md) · [工程管线](docs/WORKFLOW.md) · [制作日志](docs/LOG.md) · [交叉审查](docs/REVIEW.md) · [算力协作任务](tasks/README.md) · [参考索引](refs/来源.md)
+[制作规则](AGENTS.md) · [贡献指南](CONTRIBUTING.md) · [AI 协作 Prompt](docs/PROMPTS.md) · [任务认领大厅 (Issues)](https://github.com/dangzitou/xmu-gta/issues) · [工程管线](docs/WORKFLOW.md) · [制作日志](docs/LOG.md) · [交叉审查](docs/REVIEW.md) · [参考索引](refs/来源.md)
 
 ---
 

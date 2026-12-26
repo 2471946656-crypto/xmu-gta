@@ -2,7 +2,7 @@
 
 感谢你关注并参与 **厦大 GTA（鹭岛新生）** 的开发与制作。为了在多人协作下保持三维世界尺度一致、性能可控、资产来源清晰且无隐私泄露，请在提交 Issue 或 Pull Request 前阅读本指南。
 
-完整的制作准则以 [AGENTS.md](AGENTS.md) 为准，工具链细节参见 [docs/WORKFLOW.md](docs/WORKFLOW.md)。
+完整的制作准则以 [AGENTS.md](AGENTS.md) 为准，工具链细节参见 [docs/WORKFLOW.md](docs/WORKFLOW.md)。若使用 Codex / Claude Code / Antigravity / Cursor 等 AI Agent 辅助开发或建模，可直接前往 [GitHub Issues 任务大厅](https://github.com/dangzitou/xmu-gta/issues) 认领任务并复制 Issue 内的专属 Prompt，或使用 [docs/PROMPTS.md](docs/PROMPTS.md) 中的通用模板。
 
 ---
 
