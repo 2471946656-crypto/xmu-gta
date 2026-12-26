@@ -1,3 +1,4 @@
+import {oceanPads} from './oceanSite'
 import vectors from './xiangan.json'
 import {createLandform,mix,smooth,type CampusSurvey,type Pad} from './landform'
 import {elevation,gradeAt,relief} from './terrain'
@@ -41,6 +42,7 @@ export function roadGrade(x:number,z:number){
 // Crown and paving offsets are added separately by site.level(). The existing
 // models were built on a 14 cm pavement above the floor of each named plot.
 export const buildingPads:Pad[]=[
+ ...oceanPads(roadGrade),
  {id:'labs',bounds:[-135,-31,-140,-35],height:elevation(-43,-82)+.14,transition:16},
  {id:'hemu-east',bounds:[-111,-33,-214,-178],height:elevation(-53,-190)+.14,transition:15},
  {id:'hemu-west',bounds:[-111,-33,-311,-236],height:elevation(-64,-264)+.14,transition:16},

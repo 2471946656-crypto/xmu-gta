@@ -1,3 +1,4 @@
+import {drawOceanPaths,registerOceanRails} from './oceanSite'
 import * as T from 'three'
 import {clockTime,sheet,texture,wetness,world} from './engine'
 import {bake,box,rod} from './props'
@@ -23,6 +24,7 @@ function roadMask(){
    c.closePath()
    c.stroke()
   }
+  drawOceanPaths(c)
   for(const layer of ['edge','paving','paint']){
    for(const {points,width} of xiangan.roads){
     if(layer==='paint'&&width<8)continue
@@ -125,8 +127,9 @@ function addWater(){
 // The deck and tyres use the same grade. Underneath, the terrain follows
 // the channel. Keep the end slabs embedded in the bank at both approaches.
 function addBridges(material:T.Material){
- const rails=new T.Group()
+ const all=new T.Group(),coarse=new T.Group()
  for(const b of land.bridges){
+  const rails=b.x> -360&&b.x< -150&&b.z< -490&&b.z> -530?coarse:all
   const lastSection=b.sections.length-1,w=b.half
   const points:number[]=[],uv:number[]=[],indices:number[]=[]
   for(let i=0;i<=lastSection;i++){
@@ -176,7 +179,12 @@ function addBridges(material:T.Material){
   deck.receiveShadow=deck.castShadow=true
   world.add(deck)
  }
- bake(rails)
+ bake(all)
+ const fallback=new T.Group()
+ fallback.name='Dongyuan fallback'
+ bake(coarse,fallback)
+ world.add(fallback)
+ registerOceanRails(fallback)
 }
 let terrain:ReturnType<typeof createTerrainMesh>
 export function updateTerrain(x:number,z:number){
