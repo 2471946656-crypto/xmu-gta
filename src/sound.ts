@@ -47,3 +47,9 @@ export function travel(
     burst(0.046, wet ? 3100 : 1180, 0.105);
   }
 }
+
+// Edge-triggered by the same axle samples used for pitch. Do not retrigger at rest.
+export function contact(hit: number, seam: number, gain = 1) {
+  if (hit > 0) burst(gain * (.18 + .38 * hit), 185, .19);
+  else if (seam > 0) burst(gain * .034 * seam, 620, .052);
+}

@@ -1,0 +1,46 @@
+# XmuKit 使用说明
+
+坐标采用游戏里的米制 X、Z，角度为弧度。heading 为 0 时，减速带长边沿 +X，车辆正向沿 −Z。heading 增加到 π/2 后，长边沿 +Z。每个地块把同类摆放合成一次调用，卸载时回收。
+
+```ts
+import { scatterKit } from './kit'
+import { level } from './site'
+
+const district = await scatterKit([
+  {name:'Kit_TreePit', x:12, z:-110},
+  {name:'Kit_Tree_Palm', x:12, z:-110},
+  {name:'Kit_Bench_Stone', x:12, z:-113, heading:Math.PI/2},
+], level)
+// 地块离场时调用
+district.dispose()
+```
+
+默认取翔安 elevation。当前敬贤路平面游戏传 level，其他校区传自己的地表采样函数。树池与树干用同一点。重复节点按网格实例化。dispose 移除实例、碰撞和减速带登记，释放本次 GLB 的几何体和材质，保留引擎共享纹理。
+
+| 用途 | 节点名 | 放置说明 |
+| --- | --- | --- |
+| 乔木 | Kit_Tree_Delonix、Kit_Tree_Delonix_Bloom、Kit_Tree_Camphor、Kit_Tree_Palm | 常绿凤凰木、开花凤凰木、香樟、大王椰 |
+| 地被 | Kit_Shrub、Kit_TreePit | 树池边长 1.5 米 |
+| 照明 | Kit_Lamp_Single、Kit_Lamp_Dual、Kit_Lamp_Lawn | 单臂伸向 +X，灯罩随夜景发光 |
+| 家具 | Kit_Bench_Stone、Kit_Bollard_Stone | 长椅沿 X，正面朝 +Z |
+| 路面 | Kit_RoadSlab、Kit_SpeedBump | 独立铺装石板顶高 0.064 米。减速带每段长 1 米，中心对齐路面 |
+
+## 路面与车辆
+
+敬贤路沿 Z 从 −2 到 −360 米，石板纵向周期为 3.58/6 米。轮胎在静止时停止微振，最大起伏 2.4 毫米。两处样板各铺 12 个模块，避开斑马线。减速带与物理共用 [bump.json](../src/scene/bump.json)，进深 0.40 米，圆拱高 0.055 米。新车轴各自创建一个 wheel() 采样器，逐帧传入 x、z、速度和秒数，把 lift 加到轮胎地表高度，hit 和 seam 用于音效。相机只跟随部分车身位移。行人继续使用原地面。
+
+已摆放的模块自动注册。若其他模型单独使用 registerSpeedBump({x,z,heading,width})，width 是整排横向长度，卸载时调用返回的清理函数。同一处只放一排，接入其他交通包时检查既有位置。
+
+## 重建与复核
+
+先备份手工编辑的源文件。按仓库流程安装依赖、完成校准后运行以下命令。
+
+```sh
+tools/slot python3 art/source/kit_textures.py
+tools/slot blender -b -t 3 --disable-autoexec --python-exit-code 1 -P art/source/xmu_kit.py
+npm run audit:blend
+npm run pack -- xmu-kit
+npm test
+```
+
+叶片和花簇均由程序生成，透明区做 RGB 外扩。树皮、石材使用仓库的 CC0 表面贴图。测试从打包的 GLB 读取接地点和圆弧。复看时从借车点往东门方向骑行，前后轮分别压过两条减速带，按 T 切换天气。示例图见[审查记录](REVIEW.md)。
