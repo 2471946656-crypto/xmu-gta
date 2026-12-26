@@ -409,6 +409,420 @@
       "origin": "Earlier unpacked East Gate GLB kept locally for side-by-side comparison; excluded from Git history.",
       "license": "Local-only legacy artifact",
       "usedBy": []
+    },
+    {
+      "id": "south-lab",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/SouthLab.blend",
+      "export": "art/exports/SouthLab.glb",
+      "output": "public/SouthLab.glb",
+      "sources": [
+        "art/source/south_lab.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py",
+        "src/scene/southLab.json"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Tan Kah Kee laboratory courtyards, Qunxian East Road and South Gate 1. Xiamen University 2024.09 planning diagram, OSM contributors (ODbL, way 947167730/731 and gate/stop nodes). Details and heights estimated.",
+      "license": "Project-original geometry. OpenStreetMap contributors, ODbL 1.0 (survey control points).",
+      "usedBy": [
+        "src/scene/campus.ts",
+        "src/scene/southLab.ts"
+      ]
+    },
+    {
+      "id": "xa-ocean-eco",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/XA_OceanEco.blend",
+      "export": "art/exports/XA_OceanEco.glb",
+      "output": "public/XA_OceanEco.glb",
+      "sources": [
+        "art/source/xa_ocean_eco.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py",
+        "tests/terrain/ocean_profile.mjs"
+      ],
+      "inputs": [
+        "src/scene/xiangan.json",
+        "src/scene/survey.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Project-original science courts and bridges. Placement estimates from the campus map and OpenStreetMap contributors (ODbL 1.0), see refs/来源.md.",
+      "license": "Project-original",
+      "usedBy": [
+        "src/scene/ocean.ts"
+      ]
+    },
+    {
+      "id": "xa-dorms-ne",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/XA_DormsNE.blend",
+      "export": "art/exports/XA_DormsNE.glb",
+      "output": "public/XA_DormsNE.glb",
+      "sources": [
+        "art/source/xa_dorms_ne.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/northeast.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Original linked apartment modules, Nanan 1-13 and Furong 4-10. Plan estimates from OpenStreetMap contributors (ODbL, refs/来源.md).",
+      "license": "Project-original geometry and signs, ODbL-1.0 for derived plan data",
+      "usedBy": [
+        "src/scene/northeast.ts"
+      ]
+    },
+    {
+      "id": "central-axis",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/CentralAxis.blend",
+      "export": "art/exports/CentralAxis.glb",
+      "output": "public/CentralAxis.glb",
+      "sources": [
+        "art/source/central_axis.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py",
+        "src/scene/centralAxis.json"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Xiamen University Xiangan campus central axis, 2024.09 planning diagram, OpenStreetMap way 935741263 and surveyed lake polygons, 30 m terrain grade. Architectural details inferred.",
+      "license": "Project-original geometry. OpenStreetMap contributors, ODbL 1.0 (survey control points).",
+      "usedBy": [
+        "src/scene/axis.ts",
+        "src/scene/campus.ts"
+      ]
+    },
+    {
+      "id": "xa-bamin-hill",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/XA_BaminHill.blend",
+      "export": "art/exports/XA_BaminHill.glb",
+      "output": "public/XA_BaminHill.glb",
+      "sources": [
+        "art/source/xa_bamin_hill.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/bamin.json",
+        "src/scene/baminPads.ts",
+        "tests/terrain/bamin_ground.mjs"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Original Bamin waterfront, labs, driving range and hillside landscaping. Plan estimates from OpenStreetMap contributors (ODbL, refs/来源.md).",
+      "license": "Project-original geometry and plants, ODbL-1.0 for derived plan data",
+      "usedBy": [
+        "src/scene/bamin.ts"
+      ]
+    },
+    {
+      "id": "xa-med-bio",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/XA_MedBio.blend",
+      "export": "art/exports/XA_MedBio.glb",
+      "output": "public/XA_MedBio.glb",
+      "sources": [
+        "art/source/xa_med_bio.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py",
+        "tests/terrain/med_profile.mjs",
+        "src/scene/medRidge.ts"
+      ],
+      "inputs": [
+        "src/scene/xiangan.json",
+        "src/scene/survey.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Project-original medical campus and observatory. Placement estimates from the campus map and OpenStreetMap contributors (ODbL 1.0), see refs/来源.md.",
+      "license": "Project-original",
+      "usedBy": [
+        "src/scene/med.ts"
+      ]
+    },
+    {
+      "id": "props-sorting",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/PropsSorting.blend",
+      "export": "art/exports/PropsSorting.glb",
+      "output": "public/PropsSorting.glb",
+      "sources": [
+        "art/source/props_sorting.py",
+        "art/source/sorting_export.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16"
+      ],
+      "origin": "Original four-stream sorting station and geometric pictograms. Two linked placements on Jingxian Road.",
+      "license": "Project-original geometry, no external textures",
+      "usedBy": [
+        "src/scene/sorting.ts"
+      ]
+    },
+    {
+      "id": "xa-north-core",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/XA_NorthCore.blend",
+      "export": "art/exports/XA_NorthCore.glb",
+      "output": "public/XA_NorthCore.glb",
+      "sources": [
+        "art/source/xa_north_core.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/xiangan.json",
+        "src/scene/survey.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Project-original north campus sports and academic buildings. Placement estimates from the campus map and OpenStreetMap contributors (ODbL 1.0), see refs/来源.md.",
+      "license": "Project-original",
+      "usedBy": [
+        "src/scene/northCore.ts"
+      ]
+    },
+    {
+      "id": "sm-haiyun",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/SM_Haiyun.blend",
+      "export": "art/exports/SM_Haiyun.glb",
+      "output": "public/sm/Haiyun.glb",
+      "sources": [
+        "art/source/sm_haiyun.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/haiyunSite.ts",
+        "tests/terrain/haiyun_ground.mjs",
+        "src/scene/survey-siming.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Original Haiyun teaching court and 16 linked residence buildings. Plan estimates from OpenStreetMap contributors (ODbL, refs/来源.md).",
+      "license": "Project-original geometry and signs, ODbL-1.0 for derived plan data",
+      "usedBy": [
+        "src/scene/haiyun.ts"
+      ]
+    },
+    {
+      "id": "sm-shangxian-baicheng",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/SM_ShangxianBaicheng.blend",
+      "export": "art/exports/SM_ShangxianBaicheng.glb",
+      "output": "public/sm/ShangxianBaicheng.glb",
+      "sources": [
+        "art/source/sm_shangxian_baicheng.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py",
+        "src/scene/simingCoast.json"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Siming campus. Jiannan Hall, Shangxian terraces, Yanwu sports ground and Baicheng bridge. OSM road vectors and building outlines. Heights tied to survey-siming and an inferred stand profile.",
+      "license": "Project-original geometry. OpenStreetMap contributors, ODbL 1.0 (survey control points). Copernicus GLO-30.",
+      "usedBy": [
+        "src/scene/siming.ts",
+        "src/scene/simingCoast.ts"
+      ]
+    },
+    {
+      "id": "sm-qunxian-songen",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/SM_QunxianSongen.blend",
+      "export": "art/exports/SM_QunxianSongen.glb",
+      "output": "public/sm/QunxianSongen.glb",
+      "sources": [
+        "art/source/sm_qunxian_songen.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py",
+        "src/scene/simingCore.json"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Siming campus, local Qunxian Gate datum. Qunxian arcades, Jiageng skyline and Furong Lake. Survey points from the OSM campus plan, heights inferred from the existing Siming terrain.",
+      "license": "Project-original geometry. OpenStreetMap contributors, ODbL 1.0 (survey control points). Copernicus GLO-30.",
+      "usedBy": [
+        "src/scene/siming.ts",
+        "src/scene/simingCore.ts"
+      ]
+    },
+    {
+      "id": "sm-furong-tunnel",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/SM_FurongTunnel.blend",
+      "export": "art/exports/SM_FurongTunnel.glb",
+      "output": "public/sm/FurongTunnel.glb",
+      "sources": [
+        "art/source/sm_furong_tunnel.py",
+        "art/source/fabricate.py",
+        "art/source/campus.py"
+      ],
+      "inputs": [
+        "src/scene/furongRoute.ts"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Original Furong tunnel lining, campus scenery and hill murals. OpenStreetMap way 151338217 and local terrain.",
+      "license": "Project-original geometry, ODbL-1.0 for footprints",
+      "usedBy": [
+        "src/scene/furongWalk.ts"
+      ]
+    },
+    {
+      "id": "my-central-axis",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/MY_CentralAxis.blend",
+      "export": "art/exports/MY_CentralAxis.glb",
+      "output": "public/my/CentralAxis.glb",
+      "sources": [
+        "art/source/my_central_axis.py",
+        "art/source/sepang.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/MY_CentralAxis.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Sepang campus original geometry based on OSM footprint estimates. See refs/terrain/SITES.md.",
+      "license": "Project-original models, ODbL-1.0 for OpenStreetMap plan data",
+      "usedBy": [
+        "src/scene/malaysia.ts"
+      ]
+    },
+    {
+      "id": "my-life-dorms",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/MY_LifeDorms.blend",
+      "export": "art/exports/MY_LifeDorms.glb",
+      "output": "public/my/LifeDorms.glb",
+      "sources": [
+        "art/source/my_life_dorms.py",
+        "art/source/sepang.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/MY_LifeDorms.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Sepang campus original geometry based on OSM footprint estimates. See refs/terrain/SITES.md.",
+      "license": "Project-original models, ODbL-1.0 for OpenStreetMap plan data",
+      "usedBy": [
+        "src/scene/malaysia.ts"
+      ]
+    },
+    {
+      "id": "my-academic-sports",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/MY_AcademicSports.blend",
+      "export": "art/exports/MY_AcademicSports.glb",
+      "output": "public/my/AcademicSports.glb",
+      "sources": [
+        "art/source/my_academic_sports.py",
+        "art/source/sepang.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/MY_AcademicSports.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Sepang campus original geometry based on OSM footprint estimates. See refs/terrain/SITES.md.",
+      "license": "Project-original models, ODbL-1.0 for OpenStreetMap plan data",
+      "usedBy": [
+        "src/scene/malaysia.ts"
+      ]
     }
   ],
   "materialSets": [

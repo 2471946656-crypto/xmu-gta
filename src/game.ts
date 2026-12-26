@@ -1,4 +1,8 @@
 import { sportsFloor, sportsMounted } from "./scene/sportsSite";
+import { restoreSouthLab } from "./scene/southLab";
+import { restoreAxis } from "./scene/axis";
+import { installSorting } from "./scene/sorting";
+import { installTransit } from "./scene/transit";
 import { cameraFloor, restoreBikeHeading } from "./scene/site";
 import { clearSouthOverlap, southRevision } from "./scene/campus";
 import { updateTerrain } from "./scene/landscape";
@@ -28,6 +32,7 @@ const hud = document.querySelector("main")!,
   tip = document.querySelector("footer")!,
   info = document.querySelector("aside")!,
   toast = document.querySelector("#toast")!;
+const transit = installTransit("xiangan",renderer,world,level);
 const [player, updateCampus] = await Promise.all([loadPlayer(), architecture()]);
 const updateCat = welcomeCat(environment);
 const root = group(), person = player.root;
@@ -228,6 +233,8 @@ function clearKitOverlap() {
   else if (!p.ride && inside(p.x, p.z, .43)) p.x = -10.6;
 }
 void jingxianKit().then(clearKitOverlap).catch(error => console.warn("Failed to load XmuKit", error));
+let sorting: Awaited<ReturnType<typeof installSorting>> | undefined;
+void installSorting().then(asset => { sorting=asset; clearKitOverlap(); }).catch(error => console.warn("Failed to load sorting stations",error));
 function load() {
   try {
     let a = JSON.parse(localStorage.getItem("jingxian1")!);
@@ -258,6 +265,8 @@ function load() {
       a.yaw += angle - a.heading;
       a.heading = angle;
     }
+    restoreSouthLab(a);
+    restoreAxis(a);
     updateTerrain(a.x, a.z);
     p = a;
     for (const helper of helpers) helper.root.userData.side = 0;
@@ -363,6 +372,7 @@ function frame(dt: number) {
   const hasSports = sportsMounted.value > 0;
   if (!hadSports && hasSports && vY === 0) y = sportsFloor(p.x, p.z) ?? y;
   hadSports = hasSports;
+  sorting?.update(p.x,p.z);
   let shelter = updateCat(t, p);
   if (t > timer) toast.textContent = "";
   updateTerrain(p.x, p.z);
@@ -459,6 +469,7 @@ function frame(dt: number) {
   bike.g.position.set(p.bx, (f + b) / 2 + offsets.drop, p.bz);
   bike.g.rotation.set(-Math.asin(T.MathUtils.clamp((f - b) / 1.1, -1, 1)), pi - p.ba, 0, "YXZ");
   bike.wheels.forEach((o) => (o.rotation.x = phase));
+  transit(p.x,p.z);
   root.position.set(p.x, y, p.z);
   if (p.ride) {
     root.position.copy(bike.g.position);

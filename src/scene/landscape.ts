@@ -1,6 +1,16 @@
 import {sportsMounted,sportsCut} from './sportsSite'
 import {drawNanguangPaths,nanguangPaving,nanguangActive} from './nanguangSite'
 import {drawFurongPaths} from './furongSite'
+import {labApron} from './labDetails'
+import {southLabPaving} from './southLabSite'
+import {drawOceanPaths,registerOceanRails} from './oceanSite'
+import {drawNortheastPaths} from './northeastSite'
+import {dewangPaving} from './dewangDetails'
+import {axisPaving} from './axisSite'
+import {axisSkyline} from './axisSkyline'
+import {drawBaminPaths} from './baminSite'
+import {drawMedPaths} from './medSite'
+import {drawNorthPaths} from './northCoreSite'
 import * as T from 'three'
 import {clockTime,darkness,sheet,texture,wetness,world} from './engine'
 import {bake,box,rod} from './props'
@@ -45,6 +55,8 @@ function roadMask(){
    const dz=axis==='E'?3:axis==='W'?-3:0
    walk([x,-west],[x+dx,-west+dz])
   }
+  southLabPaving(c)
+  axisPaving(c)
   // Blue fringe distinguishes pale stone banks from the inland grass.
   c.lineWidth=3.6
   c.strokeStyle='#0000aa'
@@ -56,16 +68,32 @@ function roadMask(){
   }
   drawNanguangPaths(c)
   drawFurongPaths(c)
+  drawOceanPaths(c)
+  drawNortheastPaths(c)
+  drawBaminPaths(c)
+  drawMedPaths(c)
+  drawNorthPaths(c)
   for(const layer of ['edge','paving','paint']){
-   for(const {points,width} of xiangan.roads){
+   // The inspection island has two physical splitter lines. Mask out
+   // the underlying dashed line on the gate apron only.
+   c.save()
+   if(layer==='paint'){
+    c.beginPath()
+    c.rect(-1024,-2240,2304,2304)
+    c.rect(-433.4,-340,28,6)
+    c.clip('evenodd')
+   }
+   for(const {points,width,name} of xiangan.roads){
     if(layer==='paint'&&width<8)continue
     c.beginPath()
     for(const [x,z] of points)c.lineTo(x,z)
     c.lineWidth=layer==='edge'?width+1.4:layer==='paving'?width:.19
     c.strokeStyle=layer==='edge'?'#0000ff':layer==='paving'?'#ff0000':'#ffff00'
+    if(name==='芙蓉湖步行')c.strokeStyle='#0000ff'
     if(layer==='paint')c.setLineDash([3,5])
     c.stroke()
    }
+   c.restore()
   }
  })
  atlas.flipY=false
@@ -101,6 +129,8 @@ function landscapeMaterial(){
     vec3 tar=texture2D(paving,ground/5.95).rgb*vec3(.76,.79,.82);
     vec3 shoulder=mix(turf,vec3(.31,.29,.25),path.b);
     ${nanguangPaving}
+    ${labApron}
+    ${dewangPaving}
     diffuseColor.rgb=mix(shoulder,tar,path.r)+path.g*vec3(.76,.57,.27);
     diffuseColor.rgb*=1.-rain*(.18+.24*path.r);
    `).replace('#include <roughnessmap_fragment>',`
@@ -164,8 +194,9 @@ function addWater(){
 // The deck and tyres use the same grade. Underneath, the terrain follows
 // the channel. Keep the end slabs embedded in the bank at both approaches.
 function addBridges(material:T.Material){
- const rails=new T.Group()
+ const all=new T.Group(),coarse=new T.Group()
  for(const b of land.bridges){
+  const rails=b.x> -360&&b.x< -150&&b.z< -490&&b.z> -530?coarse:all
   const lastSection=b.sections.length-1,w=b.half
   const points:number[]=[],uv:number[]=[],indices:number[]=[]
   for(let i=0;i<=lastSection;i++){
@@ -215,13 +246,19 @@ function addBridges(material:T.Material){
   deck.receiveShadow=deck.castShadow=true
   world.add(deck)
  }
- bake(rails)
+ bake(all)
+ const fallback=new T.Group()
+ fallback.name='Dongyuan fallback'
+ bake(coarse,fallback)
+ world.add(fallback)
+ registerOceanRails(fallback)
 }
 let terrain:ReturnType<typeof createTerrainMesh>
 export function updateTerrain(x:number,z:number){
  terrain.update(x,z)
 }
 export function mountLandscape(){
+ world.add(axisSkyline())
  const material=landscapeMaterial()
  terrain=createTerrainMesh(terrainFloor,material)
  addBridges(material)
