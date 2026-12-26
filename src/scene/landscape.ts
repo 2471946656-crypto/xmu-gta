@@ -1,3 +1,4 @@
+import {drawFurongPaths} from './furongSite'
 import * as T from 'three'
 import {clockTime,sheet,texture,wetness,world} from './engine'
 import {bake,box,rod} from './props'
@@ -23,6 +24,7 @@ function roadMask(){
    c.closePath()
    c.stroke()
   }
+  drawFurongPaths(c)
   for(const layer of ['edge','paving','paint']){
    for(const {points,width} of xiangan.roads){
     if(layer==='paint'&&width<8)continue
