@@ -1,7 +1,7 @@
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
-export const world=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.042,680)
+export const world=new T.Scene(),cam=new T.PerspectiveCamera(62,1,.042,3800)
 export const renderer=new T.WebGLRenderer({antialias:true,powerPreference:"high-performance",alpha:false})
 export const V=T.Vector3,pi=Math.PI
 export const clamp=T.MathUtils.clamp,lerp=T.MathUtils.lerp
@@ -103,7 +103,7 @@ const skies=['day','rain','night'].map(name=>{
  t.mapping=T.EquirectangularReflectionMapping;t.wrapT=T.ClampToEdgeWrapping
  return t
 })
-const rawSky=new T.Mesh(new T.SphereGeometry(540,56,32),new T.ShaderMaterial({
+const rawSky=new T.Mesh(new T.SphereGeometry(3400,56,32),new T.ShaderMaterial({
  side:T.BackSide,depthWrite:false,uniforms:{skyMap:{value:skies[0]},offset:{value:0},gain:{value:1}},vertexShader:`
  varying vec3 direction;
  void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
@@ -125,7 +125,7 @@ export function light(m:number,t:number){
  clockTime.value=t;rawSky.position.copy(cam.position)
  // Lock the shadow image to a grid on the plane normal to the sun.
  const dist=86/3072,eye=cam.position.clone(),right=new V().crossVectors(sunshine,cam.up).normalize(),up=right.clone().cross(sunshine)
- eye.y=1;eye.z-=3
+ eye.z-=3
  for(const axis of [right,up]){const off=eye.dot(axis);eye.addScaledVector(axis,Math.round(off/dist)*dist-off)}
  sun.target.position.copy(eye);sun.position.copy(eye).addScaledVector(sunshine,96)
  if(m===current)return
@@ -138,7 +138,7 @@ export function light(m:number,t:number){
  wetness.value=+(m===1);darkness.value=+(m===2)
  sun.intensity=[3.36,.33,.19][m];sun.color.setHex([0xffeed4,0xe3e9ed,0x9ab4e4][m])
  ambient.intensity=[1.13,1.16,.255][m]
- fog.color.setHex([0xe0e9eb,0xa3b3b9,0x16253a][m]);fog.density=[.0056,.0091,.0083][m]
+ fog.color.setHex([0xe0e9eb,0xa3b3b9,0x16253a][m]);fog.density=[.00115,.0035,.0040][m]
  for(const l of lights){l.m.emissive.setHex(l.hue);l.m.emissiveIntensity=m===2?l.intensity:0}
 }
 export const gate=loader.loadAsync('/Gate.glb').then(g=>prepare(g.scene))

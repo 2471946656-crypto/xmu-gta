@@ -15,6 +15,7 @@ export function stepTraffic(
   cars: Object3D[],
   others: Object3D[],
   dt: number,
+  ground: (x: number, z: number) => number = () => 0,
 ) {
   const next = walker.x + walker.direction * 1.6 * dt;
   const wait = cars.some(({ position, userData }, i) => {
@@ -49,7 +50,7 @@ export function stepTraffic(
     z += dir * c.userData.speed * dt;
     if (z < -307) z = -8;
     if (z > -7) z = -306;
-    c.position.set(x, 0, z);
+    c.position.set(x, ground(x, z), z);
     c.rotation.y = i ? 0 : Math.PI;
   });
   return !wait;
