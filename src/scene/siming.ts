@@ -2,6 +2,8 @@ import {loadHaiyun,mountHaiyun} from './haiyun'
 import {settleHaiyun} from './haiyunSite'
 import { loadSimingCoast, mountSimingCoast } from './simingCoast'
 import { settleCoast } from './simingCoastSite'
+import { loadSimingCore, mountSimingCore, furongReflection } from './simingCore'
+import { settleCore } from './simingCoreSite'
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { loadTerrain, sea, lakes, contains } from './simingTerrain'
@@ -41,10 +43,11 @@ sun.shadow.bias = -0.0002
 const sky = new T.HemisphereLight(0xdcecff, 0xd6bba1)
 scene.add(sun, sun.target, sky)
 const loader = new T.TextureLoader()
-const [terrain, haiyun, coast, ...skies] = await Promise.all([
+const [terrain, haiyun, coast, core, ...skies] = await Promise.all([
   loadTerrain(),
   loadHaiyun(),
   loadSimingCoast(),
+  loadSimingCore(),
   ...['day', 'rain', 'night'].map(async (name) => {
     const texture = await loader.loadAsync('/materials/sky-' + name + '.webp')
     texture.mapping = T.EquirectangularReflectionMapping
@@ -54,11 +57,14 @@ const [terrain, haiyun, coast, ...skies] = await Promise.all([
 ] as const)
 settleHaiyun(terrain)
 settleCoast(terrain)
+settleCore(terrain)
 const haiyunWeather = mountHaiyun(haiyun,skies)
 const coastWeather = mountSimingCoast(coast,skies)
-scene.add(haiyun, coast)
+const buildingWeather = mountSimingCore(core,skies)
+scene.add(haiyun, coast, core)
 const time = surface(scene, terrain)
 const { bulb, updateCrowns } = details(scene, terrain)
+const reflect = furongReflection(scene,renderer,camera,sea+lakes[0].level)
 
 const rainPos = new Float32Array(2800 * 6)
 for (let i = 0; i < rainPos.length; i += 6) {
@@ -98,6 +104,11 @@ const stops: [string, number, number, number, number, number][] = [
   ['白城天桥', -514, 884, -583, 37, 815],
   ['演武场', -215, 186, -357, 94, 200],
   ['胡里山', -913, 1322, -1005, 45, 1411],
+  ['群贤楼群', -51, 187, -114, 22, 132],
+  ['颂恩楼', 16, 373, -80, 96, 530],
+  ['群贤校门', 0, 0, 14, 7, -27],
+  ['大南校门', 202, 415, 229, 13, 404],
+  ['湖心亭', -76, 505, -110, 9, 461],
 ]
 const hud = document.querySelector('main')!
 hud.className = 'siming'
@@ -123,6 +134,7 @@ function setWeather(m: number) {
   mode = m
   haiyunWeather(m)
   coastWeather(m)
+  buildingWeather(m)
   weather.textContent = ['晴天', '雨天', '夜晚'][mode] + '  ↻'
   scene.background = skies[m]
   scene.backgroundIntensity = [1.05, 0.76, 0.175][m]
@@ -188,6 +200,7 @@ function animate(ms: number) {
     }
     rainGeometry.attributes.position.needsUpdate = true
   }
+  reflect(ms,mode)
   renderer.render(scene, camera)
   requestAnimationFrame(animate)
 }
