@@ -1,3 +1,4 @@
+import { installSorting } from "./scene/sorting";
 import { cameraFloor, restoreBikeHeading } from "./scene/site";
 import { updateTerrain } from "./scene/landscape";
 import { createCrossing, crossingZ, stepTraffic } from "./scene/npcCrossing";
@@ -226,6 +227,8 @@ function clearKitOverlap() {
   else if (!p.ride && inside(p.x, p.z, .43)) p.x = -10.6;
 }
 void jingxianKit().then(clearKitOverlap).catch(error => console.warn("Failed to load XmuKit", error));
+let sorting: Awaited<ReturnType<typeof installSorting>> | undefined;
+void installSorting().then(asset => { sorting=asset; clearKitOverlap(); }).catch(error => console.warn("Failed to load sorting stations",error));
 function load() {
   try {
     let a = JSON.parse(localStorage.getItem("jingxian1")!);
@@ -353,6 +356,7 @@ let camLen = 4.9,
 function frame(dt: number) {
   t += dt;
   updateCampus(p.x, p.z);
+  sorting?.update(p.x,p.z);
   let shelter = updateCat(t, p);
   if (t > timer) toast.textContent = "";
   updateTerrain(p.x, p.z);
