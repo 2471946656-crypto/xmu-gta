@@ -1,5 +1,7 @@
 // The Sepang campus owns this document's only WebGL context.
 import * as T from 'three'
+import { dressBay, promenade } from './sepangFinish'
+import { groundTiles, sepangBatches } from './sepangBatches'
 import {
   world,
   cam,
@@ -15,7 +17,7 @@ import {
 } from './engine'
 import { loadPlayer } from './player'
 import { malaysiaLand as land } from './malaysiaTerrain'
-import { plans, obstruction, floor, stops, palms } from './sepangSite'
+import { plans, obstruction, floor, stops } from './sepangSite'
 import { installTransit } from './transit'
 import './siming.css'
 
@@ -23,28 +25,8 @@ const playerPromise = loadPlayer()
 const campus = ['/my/CentralAxis.glb', '/my/LifeDorms.glb', '/my/AcademicSports.glb']
 const assets = Promise.all([...campus, '/XmuKit.glb'].map((url) => loader.loadAsync(url)))
 const hud = document.querySelector('main')!
-const ground = new T.PlaneGeometry(1200, 1200, 600, 600)
-ground.rotateX(-Math.PI / 2)
-ground.translate(300, 0, 50)
-const position = ground.attributes.position
-const shades = new Float32Array(position.count * 3)
-const tone = new T.Color()
-for (let i = 0; i < position.count; i++) {
-  const x = position.getX(i),
-    z = position.getZ(i)
-  const y = land.height(x, z)
-  position.setY(i, y)
-  const roadway = land.roadDistance(x, z) < 0
-  const plaza = (x > 129 && x < 182 && Math.abs(z + 22) < 24) || (x > 403 && x < 560 && Math.abs(z - 230) < 4)
-  tone.set(roadway ? 0x696e70 : plaza ? 0xe5d7bb : 0x88a94a)
-  tone.multiplyScalar(0.97 + 0.05 * Math.sin(x * 0.51) * Math.cos(z * 0.49))
-  tone.toArray(shades, 3 * i)
-}
-ground.computeVertexNormals()
-ground.setAttribute('color', new T.BufferAttribute(shades, 3))
-const lawn = new T.Mesh(ground, new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.94 }))
-lawn.receiveShadow = true
-world.add(lawn)
+const lawn = promenade()
+world.add(groundTiles(lawn))
 const water = land.waters[0]
 const outline = new T.Shape(water.points.map(([x, z]) => new T.Vector2(x, -z)))
 const ripples = new T.MeshStandardMaterial({
@@ -60,35 +42,9 @@ lake.position.y = water.level
 world.add(lake)
 const [models, player] = await Promise.all([assets, playerPromise])
 world.add(player.root)
-// Quantisation scale lives on the glTF nodes. Preserve the complete model
-// transform when turning linked Blender meshes into GPU instances.
-const batches = new Map<string, { mesh: T.Mesh; matrices: T.Matrix4[] }>()
-function queue(o: T.Object3D, matrix: T.Matrix4, key: string) {
-  if (!(o instanceof T.Mesh)) return
-  const m = o.material as T.MeshStandardMaterial
-  const id = key + o.geometry.uuid + m.uuid
-  const set = batches.get(id) ?? { mesh: o, matrices: [] as T.Matrix4[] }
-  set.matrices.push(matrix.clone().multiply(o.matrixWorld))
-  batches.set(id, set)
-}
-for (const [i, { scene }] of models.entries()) {
-  prepare(scene)
-  scene.updateMatrixWorld(true)
-  if (i < 3) scene.traverse((o) => queue(o, new T.Matrix4(), String(i)))
-  else {
-    const palm = scene.children.find((o) => o.name === 'Kit_Tree_Palm')!
-    for (const [x, z] of palms) {
-      const placement = new T.Matrix4()
-        .makeRotationY(x * 0.63 + z * 0.41)
-        .setPosition(x, floor(x, z) - 0.045, z)
-      palm.traverse((o) => queue(o, placement, 'trees'))
-    }
-  }
-}
-const treated = new Set<T.MeshStandardMaterial>()
-for (const { mesh, matrices } of batches.values()) {
-  const m = mesh.material as T.MeshStandardMaterial
-  if (!treated.has(m)) {
+const campusBatches = sepangBatches(
+  models.map(({ scene }) => prepare(scene)),
+  (m) => {
     if (m.name === 'CampusLamp') glow(m, 0xffcb80, 3)
     if (m.name === 'CampusGlass') {
       m.roughness = 0.24
@@ -101,14 +57,10 @@ for (const { mesh, matrices } of batches.values()) {
       m.side = T.DoubleSide
       m.transparent = false
     }
-    treated.add(m)
-  }
-  const instance = new T.InstancedMesh(mesh.geometry, m, matrices.length)
-  matrices.forEach((matrix, i) => instance.setMatrixAt(i, matrix))
-  instance.receiveShadow = instance.castShadow = true
-  instance.computeBoundingSphere()
-  world.add(instance)
-}
+    dressBay(m)
+  },
+)
+world.add(campusBatches.root)
 for (const plan of plans)
   for (const [code, x, z, y] of plan.labels) {
     if (String(code).includes('_')) continue
@@ -166,7 +118,7 @@ function conditions(next: number) {
   mode = next
   weather.textContent = ['晴天', '阵雨', '夜晚'][mode] + ' ↻'
   rain.visible = mode === 1
-  lawn.material.roughness = mode === 1 ? 0.48 : 0.97
+  lawn.roughness = mode === 1 ? 0.48 : 0.97
 }
 weather.onclick = () => conditions((mode + 1) % 3)
 conditions(0)
@@ -247,5 +199,6 @@ renderer.setAnimationLoop((ms) => {
     }
     falling.attributes.position.needsUpdate = true
   }
+  campusBatches.update(cam.position)
   renderer.render(world, cam)
 })

@@ -1,0 +1,40 @@
+import { plans } from './sepangSite'
+
+// Sample signed distances at terrain vertices instead of interpolating three
+// paint colours over a two-metre grid. A cell references only nearby arcades.
+const cells = new Map<number, number[][]>()
+function path(x: number, z: number, rx: number, rz: number) {
+  for (let a = Math.floor((x - rx - 4) / 32); a <= Math.floor((x + rx + 4) / 32); a++)
+    for (let b = Math.floor((z - rz - 4) / 32); b <= Math.floor((z + rz + 4) / 32); b++) {
+      const key = a * 128 + b
+      const row = cells.get(key) ?? []
+      row.push([x, z, rx, rz])
+      cells.set(key, row)
+    }
+}
+for (const plan of plans)
+  for (const [x, z, w, d] of plan.walls)
+    if (w > 8 && d > 8) {
+      path(x, z, w / 2 + 5, d / 2 + 1.65)
+      path(x, z, w / 2 + 14, 2.4)
+    }
+// Tie the three surveyed road ends together with a paved foot crossing.
+// This is a surface treatment, not a change to the vehicle road survey.
+path(23.5, -2.5, 3.6, 9.8)
+path(155.5, -22, 26.5, 24)
+path(481.5, 230, 78.5, 4)
+path(279, -142, 2.5, 35)
+path(326, -142, 2.5, 29)
+path(300, 311, 49, 2.5)
+// Turn toward D1 at the end of the sports promenade and meet the D1 arcade.
+// Sketch alignment between the surveyed wings, in the same frame as the pads.
+path(348, 320.5, 2.5, 12)
+path(373.75, 330, 28.25, 2.6)
+
+export function pathDistance(x: number, z: number) {
+  let d = 5
+  const row = cells.get(Math.floor(x / 32) * 128 + Math.floor(z / 32))
+  if (row)
+    for (const [a, b, w, h] of row) d = Math.min(d, Math.max(Math.abs(x - a) - w, Math.abs(z - b) - h))
+  return d
+}
