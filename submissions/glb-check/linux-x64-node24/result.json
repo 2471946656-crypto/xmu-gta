@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "taskId": "glb-check",
+  "toolVersions": {
+    "node": "24.24.0",
+    "python": "3.12.16",
+    "blender": "5.2.2 LTS"
+  },
+  "platform": "linux-x64",
+  "outputs": [
+    {
+      "path": "check.json",
+      "sha256": "2822e3f43b241000fbeb54440ce0c67fdfb074805e78cf8a0f07d5eee6943999"
+    }
+  ],
+  "notes": "efde5c5. Manifest and GLB baseline check on clean main."
+}

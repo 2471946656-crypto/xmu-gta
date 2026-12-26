@@ -1,5 +1,8 @@
+import {sportsMounted,sportsCut} from './sportsSite'
+import {drawNanguangPaths,nanguangPaving,nanguangActive} from './nanguangSite'
+import {drawFurongPaths} from './furongSite'
 import * as T from 'three'
-import {clockTime,sheet,texture,wetness,world} from './engine'
+import {clockTime,darkness,sheet,texture,wetness,world} from './engine'
 import {bake,box,rod} from './props'
 import {land,xiangan} from './xiangan'
 import south from './jingxianSouth.json'
@@ -51,6 +54,8 @@ function roadMask(){
    c.closePath()
    c.stroke()
   }
+  drawNanguangPaths(c)
+  drawFurongPaths(c)
   for(const layer of ['edge','paving','paint']){
    for(const {points,width} of xiangan.roads){
     if(layer==='paint'&&width<8)continue
@@ -71,16 +76,21 @@ function landscapeMaterial(){
  const mask=roadMask(),asphalt=sheet('tarmac',5.95),grass=sheet('grass',4.25)
  const material=new T.MeshStandardMaterial({map:grass,roughness:.96})
  material.onBeforeCompile=s=>{
+  s.uniforms.sportsReady=sportsMounted
   s.uniforms.paving={value:asphalt}
   s.uniforms.planView={value:mask}
+  s.uniforms.nanguangActive=nanguangActive
+  s.uniforms.nanguangNight=darkness
+  s.fragmentShader='uniform float nanguangActive,nanguangNight;\n'+s.fragmentShader
   s.uniforms.rain=wetness
   s.vertexShader='varying vec2 ground;varying float altitude;\n'+s.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     ground=position.xz; altitude=position.y;
   `)
-  s.fragmentShader='uniform sampler2D paving,planView;uniform float rain;varying vec2 ground;varying float altitude;\n'+s.fragmentShader
+  s.fragmentShader='uniform float sportsReady;uniform sampler2D paving,planView;uniform float rain;varying vec2 ground;varying float altitude;\n'+s.fragmentShader
    .replace('#include <map_fragment>',`
     #include <map_fragment>
+    ${sportsCut}
     vec3 path=texture2D(planView,(ground+vec2(1024.,2240.))/2304.).rgb;
     vec3 mottling=texture2D(map,ground*.009).rgb;
     float patches=texture2D(map,ground*.0037+vec2(.41,.0)).g;
@@ -90,6 +100,7 @@ function landscapeMaterial(){
     vec3 turf=diffuseColor.rgb*mix(lowland,woods,ridge)*(.71+1.4*patches);
     vec3 tar=texture2D(paving,ground/5.95).rgb*vec3(.76,.79,.82);
     vec3 shoulder=mix(turf,vec3(.31,.29,.25),path.b);
+    ${nanguangPaving}
     diffuseColor.rgb=mix(shoulder,tar,path.r)+path.g*vec3(.76,.57,.27);
     diffuseColor.rgb*=1.-rain*(.18+.24*path.r);
    `).replace('#include <roughnessmap_fragment>',`

@@ -1,3 +1,4 @@
+import {receiveLampLight} from './jingxianLights'
 import {mountLandscape} from './landscape'
 import {gradeAt} from './terrain'
 import * as T from 'three'
@@ -83,7 +84,7 @@ function road(key:string,w:number,h:number,tint:number,r:number,norm:number,mult
   `)
  }
  m.customProgramCacheKey=()=>'roadPBR02'
- return m
+ return receiveLampLight(m,darkness)
 }
 export function streets(){
  const tar=road('tarmac',5.95,5.95,0xd1d2d5,.92,.62,1.12)
@@ -178,6 +179,7 @@ export function streets(){
   fields.finish(lawn,'Verges')!,curbs.finish(concrete,'Kerbstones')!,gutter.finish(concrete,'Channels')!
  ])
  const worn=surface(new T.MeshStandardMaterial({color:0xf8ecd3,vertexColors:true,roughness:.83}),'cut',.78,.78,.46)
+ receiveLampLight(worn,darkness)
  worn.color.multiplyScalar(1.52)
  white.finish(worn,'Zebra crossings');let ypaint=worn.clone();ypaint.onBeforeCompile=worn.onBeforeCompile;ypaint.customProgramCacheKey=worn.customProgramCacheKey
  ypaint.color.setHex(0xffcc66);yellow.finish(ypaint,'Median')
@@ -196,8 +198,9 @@ export function streets(){
   }
  }
  const tactileMat=surface(new T.MeshStandardMaterial({color:0xdaa054,roughness:.88,vertexColors:true}),'cut',1,1,.55)
+ receiveLampLight(tactileMat,darkness)
  tactileMat.color.multiplyScalar(1.53);tactile.finish(tactileMat,'Tactile slabs')
- caps.finish(new T.MeshStandardMaterial({color:0xe9b96d,roughness:.91}),'Raised strips')
+ caps.finish(receiveLampLight(new T.MeshStandardMaterial({color:0xe9b96d,roughness:.91}),darkness),'Raised strips')
  const metal=0x484849
  for(let s of [-1,1])for(let z=21;z> -324;z-=13){
   if(junction(s,z)<2.4)continue
