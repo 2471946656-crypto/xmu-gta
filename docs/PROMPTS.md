@@ -33,8 +33,12 @@
 1. 设备校准与并发保护：先运行 `npm ci`、`npm run budget`（首次新机再跑 `npm run pilot`）。所有 Blender 导出、Cycles 小样渲染与 gltf-transform 压缩必须通过 `tools/slot` 串行执行，默认单任务 3 线程。
 2. 独立文件边界：严格只读写本 Issue 指定的独立源脚本 `art/source/<zone>.py`、可编辑工程 `art/<Zone>.blend` 与运行产物 `public/<Zone>.glb`，绝不覆盖其他地块文件；若手工编辑过 .blend，重跑生成脚本前必须先备份。
 3. 空间与材质统一：
-   - 1 Blender 单位 = 1 米，翔安东门中心为全局原点 (0,0,0)；Blender 内 X 向北、Y 向西、Z 向上（glTF 导出后 +X 北、-Z 西、+Y 上）。
-   - 楼座接地高程与道路纵坡同源（参考 src/scene/terrain.ts 的 elevation()），严禁让路面跟随 30m DSM 中的屋顶和树冠起伏。
+   - 1 Blender 单位 = 1 米；Blender 内统一 X 向北、Y 向西、Z 向上（glTF 导出后 +X 北、-Z 西、+Y 上）。
+   - 三大校区使用各自独立的局部原点与文件前缀，严禁混用大坐标：
+     * 翔安校区（`campus-xiangan`）：翔安东门中心为 (0,0,0)，产物位于 `public/<Zone>.glb`
+     * 思明校区（`campus-siming`）：群贤校门中线为 (0,0,0)，源脚本 `art/source/sm_<zone>.py` → `art/SM_<Zone>.blend` → `public/sm/<Zone>.glb`
+     * 马来西亚分校（`campus-malaysia`）：XMUM 主校门中线为 (0,0,0)，源脚本 `art/source/my_<zone>.py` → `art/MY_<Zone>.blend` → `public/my/<Zone>.glb`
+   - 楼座接地高程与对应校区的地形/道路纵坡同源，严禁让路面跟随 30m DSM 中的屋顶和树冠起伏。
    - 嘉庚风格外立面优先复用项目既有共享材质名（`CampusPearl` 花岗岩、`CampusRed` 红砖、`CampusTiles` 嘉庚瓦屋顶、`CampusGlass` 室内视差玻璃、`CampusVent` 百叶、`CampusLamp` 夜景灯），重复构件使用链接数据与实例。
    - 现场照片只作尺度与构造参考，严禁直接贴立面；所有建筑与道具必须支持 360° 绕看，严禁删背面或用粗糙占位几何体冒充成品。
 4. 两阶段渲染交付（重点）：
