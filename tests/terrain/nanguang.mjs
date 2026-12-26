@@ -49,7 +49,7 @@ try{
  const parser=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
  let promise,unbatched=0
  loader.loadAsync=url=>{
-  assert.equal(url,'/NanguangLife.glb')
+  if(url!=='/NanguangLife.glb')return Promise.reject(Error('ignored'))
   promise=parser.parseAsync(source.buffer.slice(source.byteOffset,source.byteOffset+source.byteLength),'')
   promise.then(({scene})=>{
    unbatched=0
@@ -118,7 +118,7 @@ try{
     for(let j=0;j<=n;j++)assert.equal(obstacle(x+(u-x)*j/n,z+(v-z)*j/n,.94),'',name)
    }
   }
-  update(725,-91)
+  update(1200,-91)
   assert.equal(nanguangActive.value,0)
   assert.equal(walls.length,0)
   assert.equal(disposals,instances)

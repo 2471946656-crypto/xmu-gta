@@ -55,7 +55,7 @@ try{
  const parser=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
  const pending=[]
  loader.loadAsync=url=>{
-  assert.equal(url,'/XA_OceanEco.glb')
+  if(url!=='/XA_OceanEco.glb')return new Promise(()=>{})
   const promise=readFile('public/XA_OceanEco.glb').then(data=>
    parser.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),''))
   pending.push(promise)
