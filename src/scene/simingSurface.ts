@@ -1,3 +1,4 @@
+import {shangxianField} from './shangxianFinish'
 import {coastPaths} from './simingCoastSite'
 import * as T from 'three'
 import { xs, zs, roads, field, lakes, sea, walkLine, contains, type Terrain, type XY } from './simingTerrain'
@@ -164,6 +165,7 @@ export function surface(scene: T.Scene, { heights }: Terrain) {
   `,
     )
   }
+  shangxianField(ground)
   const land = new T.Mesh(mesh, ground)
   land.receiveShadow = land.castShadow = true
   scene.add(land)

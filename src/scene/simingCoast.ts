@@ -1,3 +1,4 @@
+import {porticoTrim,standStone} from './shangxianFinish'
 import * as T from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -47,6 +48,7 @@ export function mountSimingCoast(root:T.Group,skies:T.Texture[]){
   seen.add(m)
   if(m.name==='SimingLettering')m.map=m.emissiveMap=plaques()
   if(m.name==='CampusPearl'){
+   standStone(m)
    // High-frequency repeats use the project's normal texture, with
    // independently shaded seat courses and actual mortar joints.
    const normal=new T.TextureLoader().load('/materials/campus-granite-n.webp')
@@ -103,6 +105,7 @@ export function mountSimingCoast(root:T.Group,skies:T.Texture[]){
   items.forEach((o,i)=>{m.setMatrixAt(i,o.matrixWorld);o.removeFromParent()})
   root.add(m)
  }
+ porticoTrim(root)
  return (mode:number)=>{
   sky.value=skies[mode]
   rain.value=mode===1?1:0
