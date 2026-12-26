@@ -1,5 +1,6 @@
 import {prepareSports,sportsDistrict} from './sports'
 import {nanguangDistrict,prepareNanguang} from './nanguang'
+import {furongDistrict,prepareFurong} from './furong'
 import * as T from 'three'
 import { world, cam, renderer, loader, prepare, normalSurfaces, glow, texture, sheet, darkness, wetness } from './engine'
 import {elevation} from './terrain'
@@ -334,8 +335,8 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
  scene.name=d.id
  prepare(scene)
  if(d.id===nanguangDistrict.id)return prepareNanguang(scene,glazing)
- const sports=d.id===sportsDistrict.id
- if(!d.parcels&&!sports)return
+ const sports=d.id===sportsDistrict.id,furong=d.id===furongDistrict.id
+ if(!d.parcels&&!sports&&!furong)return
  const seen=new Set<T.Material>()
  scene.traverse(node=>{
   if (!(node instanceof T.Mesh)) return
@@ -349,6 +350,7 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
   if (m.name==='CampusInsignia') m.map=signage()
  })
  if(sports)return prepareSports(scene)
+ if(furong)return prepareFurong(scene)
  const parts:T.Object3D[]=[]
  const plots=new Map<string,T.Group>()
  instancePlantings(scene)
@@ -388,6 +390,7 @@ type CampusDistrict=District & {parcels?:boolean}
 export const districts:CampusDistrict[]=[
  sportsDistrict,
  nanguangDistrict,
+ furongDistrict,
  {
   id:'campus',url:'/Campus.glb',parcels:true,
   bounds:[campusParcels.E05.bounds],loadRadius:145,unloadRadius:185,

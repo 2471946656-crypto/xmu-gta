@@ -186,6 +186,31 @@
       ]
     },
     {
+      "id": "furong-center",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/FurongCenter.blend",
+      "export": "art/exports/FurongCenter.glb",
+      "output": "public/FurongCenter.glb",
+      "sources": [
+        "art/source/furong_center.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Project-original activity centre and residences. Placement estimates from the campus map and OpenStreetMap contributors (ODbL 1.0), see refs/来源.md.",
+      "license": "Project-original",
+      "usedBy": [
+        "src/scene/furong.ts"
+      ]
+    },
+    {
       "id": "xmu-kit",
       "visibility": "public",
       "kind": "runtime-glb",

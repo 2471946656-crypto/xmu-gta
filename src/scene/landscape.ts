@@ -1,5 +1,6 @@
 import {sportsMounted,sportsCut} from './sportsSite'
 import {drawNanguangPaths,nanguangPaving,nanguangActive} from './nanguangSite'
+import {drawFurongPaths} from './furongSite'
 import * as T from 'three'
 import {clockTime,darkness,sheet,texture,wetness,world} from './engine'
 import {bake,box,rod} from './props'
@@ -54,6 +55,7 @@ function roadMask(){
    c.stroke()
   }
   drawNanguangPaths(c)
+  drawFurongPaths(c)
   for(const layer of ['edge','paving','paint']){
    for(const {points,width} of xiangan.roads){
     if(layer==='paint'&&width<8)continue
