@@ -1,0 +1,20 @@
+{
+  "objects": 26,
+  "open_ms": 275.12,
+  "materials": 1,
+  "actions": 0,
+  "meshes": 20,
+  "linked_uses": 0,
+  "collection_instances": 0,
+  "textures": [],
+  "duplicates": [],
+  "unused": [],
+  "expensive": [],
+  "uncached": [],
+  "errors": [],
+  "warnings": [],
+  "faces": 144495,
+  "triangles": 245645,
+  "unique_triangles": 245645,
+  "modified_triangles_estimate": 245645
+}

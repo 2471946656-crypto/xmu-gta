@@ -1,9 +1,20 @@
+import {prepareSports,sportsDistrict} from './sports'
+import {nanguangDistrict,prepareNanguang} from './nanguang'
 import {furongDistrict,prepareFurong} from './furong'
+import {southLabDistrict,prepareSouthLab} from './southLab'
+import {oceanDistrict,prepareOcean} from './ocean'
+import {northeastDistrict,prepareNortheast} from './northeast'
+import {axisDistrict,prepareAxis} from './axis'
+import {baminDistrict,prepareBamin} from './bamin'
+import {medDistrict,prepareMed} from './med'
+import {northCoreDistrict,prepareNorthCore} from './northCore'
 import * as T from 'three'
 import { world, cam, renderer, loader, prepare, normalSurfaces, glow, texture, sheet, darkness, wetness } from './engine'
 import {elevation} from './terrain'
-import {addWalkSurface,bounds} from './site'
+import south from './jingxianSouth.json'
+import {addWalkSurface,bounds,obstacle} from './site'
 import {streamDistricts,type District} from './stream'
+import westPads from './informatics-west.json'
 
 Object.assign(normalSurfaces, {
  CampusPearl: ['campus-granite', 4.16, 3.57, .62],
@@ -12,6 +23,10 @@ Object.assign(normalSurfaces, {
  CampusCut: ['cut', 1.63, 1.63, .36],
  CampusPale: ['cut', 2.86, 2.86, .17],
  CampusPiers: ['masonry', 3.5, 3.5, .35],
+ IW_Paving: ['sidewalk', 3.6, 3.6, .42],
+ IW_Grass: ['grass', 3.8, 3.8, .45],
+ IW_Hedge: ['grass', 1.4, 1.4, .32],
+ IW_Leaf: ['grass', 1.4, 1.4, .32],
 })
 
 // Independent, view-dependent interiors behind the opaque glass. Local UVs span a
@@ -24,9 +39,9 @@ function glazing(m:T.MeshStandardMaterial) {
   sky.value=world.environment
   twist.value=world.environmentRotation.y/(Math.PI*2)
  }
- m.envMapIntensity=.97
+ m.envMapIntensity=.76
  m.metalness=.43
- m.roughness=.15
+ m.roughness=.21
  m.onBeforeCompile=s=>{
   s.uniforms.skyCampus=sky
   s.uniforms.spinCampus=twist
@@ -81,9 +96,11 @@ function glazing(m:T.MeshStandardMaterial) {
     vec3 skytone=texture2D(skyCampus,vec2(reflectionAngle,reflectionH)).rgb;
     vec3 canopyTint=vec3(.025,.036,.041)+vec3(.027,.092,.052)*leaves.g;
     vec3 floorTint=vec3(.143,.142,.129)*(.7+.21*cos(prospect.x*.5));
-    vec3 mirror0=mix(skytone,canopyTint,leaves.b);
+    // The baked canopy occupies only part of a pane. Preserve the overcast
+    // sky between leaves and avoid a second opaque silhouette in the glass.
+    vec3 mirror0=mix(skytone,canopyTint,leaves.b*(.68-.15*rainOnPane));
     vec3 reflected=mix(floorTint,mirror0,smoothstep(-1.,1.5,prospect.y));
-    float energy=.113+.157*pow(1.-clamp(row,.0,1.),2.);
+    float energy=.102+.123*pow(1.-clamp(row,.0,1.),2.);
     float FresnelFloor=smoothstep(-.1,.72,bounce.y)*.051;
     float foil=1.-.14*step(.5,fract(4.*paneUV.x));
     totalEmissiveRadiance+=reflected*(energy+FresnelFloor)*foil*(1.-.96*nightRoom);
@@ -91,10 +108,10 @@ function glazing(m:T.MeshStandardMaterial) {
     float lit=nightRoom*step(.66,fract(seed*25.64));
     float indirect=inner*(1.-.45*printWall)+.86*strip;
     vec3 bulb=mix(vec3(.77,.85,1.),vec3(1.,.672,.334),seed);
-    totalEmissiveRadiance+=lit*bulb*mix(indirect,slats*.21,blind)*1.53;
+    totalEmissiveRadiance+=lit*bulb*mix(indirect,slats*.21,blind)*1.16;
    `)
  }
- m.customProgramCacheKey=()=> 'Xiangan-glazing-v3'
+ m.customProgramCacheKey=()=> 'Xiangan-glazing-v4'
 }
 
 
@@ -147,6 +164,92 @@ function entranceCollisions(){
   start=right
  }
  remove.push(bounds(-55.41,-32.65,start,-35.64))
+ return ()=>remove.forEach(fn=>fn())
+}
+
+// Recheck only when a parcel finishes loading or an old save is restored.
+// New beds, posts and rails can otherwise trap a person or a parked wheel.
+export let southRevision=0
+function addition(l:number,r:number,a:number,b:number,height=6){
+ return bounds(l,r,a,b,height,'建筑',{recoverOnLoad:true})
+}
+type Traveller={x:number;z:number;bx:number;bz:number;ba:number;ride:boolean}
+export function clearSouthOverlap(p:Traveller){
+ function nearby(x:number,z:number,bike:boolean){
+  if(x< -152||x> -30||z< -312||z> -33)return
+  const radius=bike?.39:.43,along=bike?[0,-.55,.55]:[0]
+  function blocked(x:number,z:number,building=false){
+   return along.some(t=>{
+    const tag=obstacle(x+Math.sin(p.ba)*t,z-Math.cos(p.ba)*t,radius)
+    return building?tag==='建筑':Boolean(tag)
+   })
+  }
+  if(!blocked(x,z,true))return
+  // Search outwards from the old centre, retaining the original heading.
+  for(let r=.25;r<=5;r+=.25)for(let i=0;i<16;i++){
+   const u=x+r*Math.cos(i*Math.PI/8),v=z+r*Math.sin(i*Math.PI/8)
+   if(!blocked(u,v))return {x:u,z:v}
+  }
+ }
+ const bike=nearby(p.bx,p.bz,true)
+ if(bike){p.bx=bike.x;p.bz=bike.z}
+ const moved=p.ride?bike:nearby(p.x,p.z,false)
+ if(moved){p.x=moved.x;p.z=moved.z}
+ return Boolean(moved)
+}
+
+// A corridor blocks only the masonry under each post. Keep the centre
+// passage and the transverse routes across the court open at ground level.
+function exterior(east:boolean){
+ southRevision++
+ const remove:(()=>void)[]=[]
+ for(const [id,{x,west,length,depth,pairs}] of Object.entries(south.links)){
+  if(east!==(id==='E05_Bridge'))continue
+  for(let i=0;i<pairs;i++){
+   const u=x+.59+(length-1.18)*i/(pairs-1)
+   for(const v of [west+.52,west+depth-.52]){
+    remove.push(addition(u-.595,u+.595,-v-.59,-v+.59))
+   }
+  }
+ }
+ const row=east?south.beds.E05:south.beds.HMA
+ for(const west of row.west)remove.push(addition(row.x-.545,row.x+.545,-west-2.405,-west+2.405,1.1))
+ return ()=>remove.forEach(fn=>fn())
+}
+
+function westCollisions(){
+ const remove=[
+  exterior(false),
+  // Model the two wings and the enclosed link independently. The old
+  // envelope also covered the 7 m passage and most of the open court.
+  bounds(-105.47,-83.69,-97.61,-35.39),
+  bounds(-134.47,-111.69,-139.61,-35.39),
+  bounds(-112,-105,-52,-36),
+  bounds(-79.31,-58.69,-139.61,-103.39),
+  bounds(-110.21,-34.79,-212.31,-179.69),
+  bounds(-110.5,-108.45,-213.3,-178.7),
+  bounds(-36.55,-34.5,-213.3,-178.7),
+  bounds(-55.36,-34.68,-310.59,-237.41),
+  bounds(-110.36,-89.68,-310.59,-251.41),
+  bounds(-150.36,-126.68,-268.59,-191.41),
+ ]
+ for(const [key,{x,west,axis,width}] of Object.entries(south.landings)){
+  const north=axis==='N'?1:axis==='S'?-1:0
+  const east=axis==='E'?1:axis==='W'?-1:0
+  const height=.14+elevation(...campusParcels[key.split('_')[0]].pad)
+  const z=-west,front=1.86
+  for(const sign of [-1,1]){
+   const half=width*.5*sign
+   const cx=x+north*front*.5+east*half,cz=z+east*front*.5+north*half
+   const dx=north?front*.5+.045:.174,dz=east?front*.5+.045:.174
+   remove.push(addition(cx-dx,cx+dx,cz-dz,cz+dz,1.48))
+  }
+  remove.push(addWalkSurface((u,v)=>{
+   const depth=(u-x)*north+(v-z)*east
+   if(depth<0||depth>front||Math.abs((u-x)*east+(v-z)*north)>width*.5)return
+   return height+.119*Math.min(3,1+Math.floor((front-depth)/.365))
+  }))
+ }
  return ()=>remove.forEach(fn=>fn())
 }
 
@@ -210,7 +313,7 @@ class Frontage extends T.LOD{
  override update(camera:T.Camera){
   const {x,y,z}=camera.position
   for(const node of this.parts){
-   const name=node.name.replace(/^Detail_/,'')
+   const name=node.name.replace(/^Detail_/,'').replace(/_LOD$/,'')
    let visible=true
    if(name==='E05_Court')visible=x<-52||y>17
    if(name==='E05_East')visible=z>-38.5||y>17
@@ -222,11 +325,32 @@ class Frontage extends T.LOD{
   }
  }
 }
+function instancePlantings(scene:T.Group){
+ // A linked planter mesh is authored once per district. Keep its quantized
+ // local transform when replacing copies with one instanced draw per row.
+ const beds=scene.children.filter((node):node is T.Mesh=>
+  node instanceof T.Mesh&&node.name.includes('_Planter_'))
+ if(beds.length&&beds.every(b=>b.geometry===beds[0].geometry&&b.material===beds[0].material)){
+  const group=new T.InstancedMesh(beds[0].geometry,beds[0].material,beds.length)
+  group.name=beds[0].name.split('_')[0]+'_Planting'
+  group.castShadow=group.receiveShadow=true
+  beds.forEach((bed,i)=>{
+   bed.updateMatrix()
+   group.setMatrixAt(i,bed.matrix)
+   bed.removeFromParent()
+  })
+  group.computeBoundingSphere()
+  scene.add(group)
+ }
+}
 function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation) {
  scene.name=d.id
  prepare(scene)
- const furong=d.id===furongDistrict.id
- if(!d.parcels&&!furong)return
+ if(d.id===nanguangDistrict.id)return prepareNanguang(scene,glazing)
+ if(d.id===northeastDistrict.id)return prepareNortheast(scene,glazing)
+ if(d.id===baminDistrict.id)return prepareBamin(scene,glazing)
+ const sports=d.id===sportsDistrict.id,furong=d.id===furongDistrict.id,infoWest=d.id==='informatics-west',southLab=d.id===southLabDistrict.id,ocean=d.id===oceanDistrict.id,axis=d.id===axisDistrict.id,med=d.id===medDistrict.id,northCore=d.id===northCoreDistrict.id
+ if(!d.parcels&&!sports&&!furong&&!infoWest&&!southLab&&!ocean&&!axis&&!med&&!northCore)return
  const seen=new Set<T.Material>()
  scene.traverse(node=>{
   if (!(node instanceof T.Mesh)) return
@@ -237,11 +361,20 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
   if (m.name==='CampusGlass') glazing(m)
   if (m.name==='CampusVent') perforated(m)
   if (m.name==='CampusLamp') glow(m,0xffddaa,2.65)
+  if (m.name==='IW_Brass') glow(m,0xffad55,.53)
   if (m.name==='CampusInsignia') m.map=signage()
  })
+ if(sports)return prepareSports(scene)
  if(furong)return prepareFurong(scene)
+ if(infoWest)return
+ if(southLab)return prepareSouthLab(scene)
+ if(ocean)return prepareOcean(scene)
+ if(axis)return prepareAxis(scene)
+ if(med)return prepareMed(scene)
+ if(northCore)return prepareNorthCore(scene)
  const parts:T.Object3D[]=[]
  const plots=new Map<string,T.Group>()
+ instancePlantings(scene)
  for(const node of [...scene.children]){
   const detail=node.name.startsWith('Detail_')
   const id=node.name.replace(/^Detail_/,'').split('_')[0]
@@ -275,28 +408,86 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
 // New world-space GLBs need only a URL and streaming bounds. The existing
 // architecture exports also have per-building pads and authored facade LODs.
 type CampusDistrict=District & {parcels?:boolean}
+
+// InformaticsWest.glb carries the same rectangles used to build each tread,
+// ramp and wall. Blender local +Y points inward and west maps to -Z.
+function informaticsWestCollisions(){
+ const remove:(()=>void)[]=[]
+ const floors:((x:number,z:number)=>number|undefined)[]=[]
+ const district=world.getObjectByName('informatics-west')!
+ district.traverse(node=>{
+  const {iwWalls,iwFloors}=node.userData
+  if(!iwWalls)return
+  for(let i=0;i<iwFloors.length;i+=7){
+   const [x,z,w,d,a,h,slope]=iwFloors.slice(i,i+7)
+   const c=Math.cos(a),s=Math.sin(a)
+   floors.push((X,Z)=>{
+    const u=c*(X-x)-s*(Z-z),v=-s*(X-x)-c*(Z-z)
+    if(Math.abs(u)<=w/2+.0001&&Math.abs(v)<=d/2+.0001)return h+v*slope
+   })
+  }
+  for(let i=0;i<iwWalls.length;i+=6){
+   const [x,z,w,d,a,h]=iwWalls.slice(i,i+6)
+   const c=Math.cos(a),s=Math.sin(a)
+   const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>
+    [x+(u*w*c-v*d*s)/2,z-(u*w*s+v*d*c)/2])
+   // site.bounds is axis-aligned. Slice the rotated polygon into narrow
+   // strips so a courtyard or a passage underneath a canopy stays open.
+   const start=Math.min(...corners.map(p=>p[1])),end=Math.max(...corners.map(p=>p[1]))
+   for(let lo=start;lo<end;lo+=.25){
+    const hi=Math.min(lo+.25,end),xs:number[]=[]
+    corners.forEach(([u,v],j)=>{
+     const [r,t]=corners[(j+1)%4]
+     if(v>=lo&&v<=hi)xs.push(u)
+     for(const edge of [lo,hi]){
+      const f=(edge-v)/(t-v)
+      if(f>0&&f<1)xs.push(u+f*(r-u))
+     }
+    })
+    remove.push(bounds(Math.min(...xs),Math.max(...xs),lo,hi,h,'西门片区'))
+   }
+  }
+ })
+ remove.push(addWalkSurface((x,z)=>{
+  let top:number|undefined
+  for(const surface of floors){
+   const y=surface(x,z)
+   if(y!==undefined&&(top===undefined||y>top))top=y
+  }
+  return top
+ }))
+ return ()=>remove.forEach(fn=>fn())
+}
+
 export const districts:CampusDistrict[]=[
+ sportsDistrict,
+ nanguangDistrict,
  furongDistrict,
+ southLabDistrict,
+ oceanDistrict,
+ northeastDistrict,
+ axisDistrict,
+ baminDistrict,
+ medDistrict,
+ northCoreDistrict,
+ {
+  id:'informatics-west',url:'/InformaticsWest.glb',
+  bounds:westPads.map(p=>p.bounds as [number,number,number,number]),
+  loadRadius:195,unloadRadius:245,collisions:informaticsWestCollisions,
+ },
  {
   id:'campus',url:'/Campus.glb',parcels:true,
   bounds:[campusParcels.E05.bounds],loadRadius:145,unloadRadius:185,
   collisions(){
-   return entranceCollisions()
+   const remove=entranceCollisions(),clear=exterior(true)
+   return ()=>{clear();remove()}
   },
  },
  {
   id:'campus-west',url:'/CampusWest.glb',parcels:true,
   bounds:['E04','E05R','HMA','HMB','HMC','HMS'].map(id=>campusParcels[id].bounds),
   loadRadius:105,unloadRadius:145,
-  collisions(){
-   const remove=[
-    ...['E04','E05R','HMB','HMS'].map(id=>bounds(...campusParcels[id].bounds)),
-    bounds(-110.5,-33.82,-213.16,-178.84),
-    bounds(-55.36,-34.46,-310.54,-237.46),
-    bounds(-35,-33.12,-281.92,-275.08),
-   ]
-   return ()=>remove.forEach(fn=>fn())
-  },
+  collisions:westCollisions,
  },
 ]
 
@@ -330,5 +521,6 @@ export async function campus(){
   const {scene}=await loader.loadAsync(d.url)
   prepareDistrict(d,scene,elevation)
   world.add(scene)
+  if(d.id===sportsDistrict.id)d.collisions?.()
  }))
 }

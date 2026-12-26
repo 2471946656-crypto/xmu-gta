@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "taskId": "pilot-calibrate",
+  "toolVersions": {
+    "node": "24.24.0",
+    "python": "3.12.16",
+    "blender": "5.2.2 LTS"
+  },
+  "platform": "linux-x64",
+  "outputs": [
+    {
+      "path": "1.json",
+      "sha256": "d8ef2a278ec21900276fb57ca941e5f6db5e952ee8041256f2f1dcdf9c4375ef"
+    },
+    {
+      "path": "2.json",
+      "sha256": "720a913537bb258769a101dd15d3207388f16a5b24fabbc2f23d04d3949a8813"
+    },
+    {
+      "path": "1.png",
+      "sha256": "04991e694744a6b8f8e67e89adb933aa52d54c9566a00e52fc7db23f71bf2337"
+    },
+    {
+      "path": "2.png",
+      "sha256": "f6ba01b56ee4f00af93458cd94883555298202b88e7ab22a1e938b5a62684941"
+    }
+  ],
+  "notes": "efde5c5. Two Cycles CPU frames, 3 threads, 640x400, 8 samples. No hardware GPU."
+}

@@ -1,4 +1,10 @@
+import { sportsFloor, sportsMounted } from "./scene/sportsSite";
+import { restoreSouthLab } from "./scene/southLab";
+import { restoreAxis } from "./scene/axis";
+import { installSorting } from "./scene/sorting";
+import { installTransit } from "./scene/transit";
 import { cameraFloor, restoreBikeHeading } from "./scene/site";
+import { clearSouthOverlap, southRevision } from "./scene/campus";
 import { updateTerrain } from "./scene/landscape";
 import { createCrossing, crossingZ, stepTraffic } from "./scene/npcCrossing";
 import { wheel, bumpHeight, axleOffsets } from "./scene/surface_physics";
@@ -26,6 +32,7 @@ const hud = document.querySelector("main")!,
   tip = document.querySelector("footer")!,
   info = document.querySelector("aside")!,
   toast = document.querySelector("#toast")!;
+const transit = installTransit("xiangan",renderer,world,level);
 const [player, updateCampus] = await Promise.all([loadPlayer(), architecture()]);
 const updateCat = welcomeCat(environment);
 const root = group(), person = player.root;
@@ -226,6 +233,8 @@ function clearKitOverlap() {
   else if (!p.ride && inside(p.x, p.z, .43)) p.x = -10.6;
 }
 void jingxianKit().then(clearKitOverlap).catch(error => console.warn("Failed to load XmuKit", error));
+let sorting: Awaited<ReturnType<typeof installSorting>> | undefined;
+void installSorting().then(asset => { sorting=asset; clearKitOverlap(); }).catch(error => console.warn("Failed to load sorting stations",error));
 function load() {
   try {
     let a = JSON.parse(localStorage.getItem("jingxian1")!);
@@ -256,10 +265,13 @@ function load() {
       a.yaw += angle - a.heading;
       a.heading = angle;
     }
+    restoreSouthLab(a);
+    restoreAxis(a);
     updateTerrain(a.x, a.z);
     p = a;
     for (const helper of helpers) helper.root.userData.side = 0;
     clearKitOverlap();
+    clearSouthOverlap(p);
     cycleAxles = axles();
     speed = vY = pivot = waveUntil = 0;
     y = level(p.x, p.z);
@@ -347,15 +359,31 @@ const key = (k: string) => +keys.has(k);
 const approach = (a: number, b: number, d: number) =>
   a + Math.sign(b - a) * Math.min(Math.abs(a - b), d);
 let pivot = 0;
+let seenSouth = 0;
 let camLen = 4.9,
   phase = 0,
   turn = 0;
+let hadSports = false;
 function frame(dt: number) {
   t += dt;
   updateCampus(p.x, p.z);
+  // A cold save on the track initially sees the upper terrace. Attach
+  // grounded players to the newly loaded floor before drawing the bowl.
+  const hasSports = sportsMounted.value > 0;
+  if (!hadSports && hasSports && vY === 0) y = sportsFloor(p.x, p.z) ?? y;
+  hadSports = hasSports;
+  sorting?.update(p.x,p.z);
   let shelter = updateCat(t, p);
   if (t > timer) toast.textContent = "";
   updateTerrain(p.x, p.z);
+  if (seenSouth !== southRevision) {
+    seenSouth = southRevision;
+    if (clearSouthOverlap(p)) {
+      y = level(p.x, p.z);
+      speed = vY = pivot = 0;
+      cycleAxles = axles();
+    }
+  }
   let forward = auto ? 1 : key("KeyW") - key("KeyS"),
     side = key("KeyD") - key("KeyA");
   p.yaw += (key("ArrowRight") - key("ArrowLeft")) * dt * 1.85;
@@ -441,6 +469,7 @@ function frame(dt: number) {
   bike.g.position.set(p.bx, (f + b) / 2 + offsets.drop, p.bz);
   bike.g.rotation.set(-Math.asin(T.MathUtils.clamp((f - b) / 1.1, -1, 1)), pi - p.ba, 0, "YXZ");
   bike.wheels.forEach((o) => (o.rotation.x = phase));
+  transit(p.x,p.z);
   root.position.set(p.x, y, p.z);
   if (p.ride) {
     root.position.copy(bike.g.position);
