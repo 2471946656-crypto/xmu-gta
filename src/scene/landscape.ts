@@ -9,6 +9,7 @@ import {dewangPaving} from './dewangDetails'
 import {axisPaving} from './axisSite'
 import {axisSkyline} from './axisSkyline'
 import {drawBaminPaths} from './baminSite'
+import {drawMedPaths} from './medSite'
 import * as T from 'three'
 import {clockTime,darkness,sheet,texture,wetness,world} from './engine'
 import {bake,box,rod} from './props'
@@ -69,6 +70,7 @@ function roadMask(){
   drawOceanPaths(c)
   drawNortheastPaths(c)
   drawBaminPaths(c)
+  drawMedPaths(c)
   for(const layer of ['edge','paving','paint']){
    // The inspection island has two physical splitter lines. Mask out
    // the underlying dashed line on the gate apron only.
