@@ -134,6 +134,45 @@ class CheckTests(unittest.TestCase):
         issues = check.scan_text_for_leaks(f'p = "{sample_home}"\nt = "{sample_tok}"\n', "sample.py")
         self.assertEqual(len(issues), 2)
 
+    def test_home_path_scan_covers_common_forms(self):
+        unix, windows = "/" + "Users/{}/xmu/", "C:\\" + "Users\\{}\\xmu\\"
+        for line in (
+            f"see `{unix.format('alice')}`",
+            f"file://{unix.format('alice')}a.png",
+            unix.format("张三"),
+            windows.format("张三"),
+            windows.format("Alice Smith"),
+        ):
+            self.assertEqual(len(check.scan_text_for_leaks(line, "a.md")), 1, line)
+        for line in ("https://example.com/home/news/", unix.format("<name>"), windows.format("%USERNAME%")):
+            self.assertEqual(check.scan_text_for_leaks(line, "a.md"), [], line)
+
+    def test_candidate_scan_covers_dotfiles(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            workflow = root / ".github" / "workflows" / "ci.yml"
+            workflow.parent.mkdir(parents=True)
+            workflow.write_text("token: ghp_" + "A" * 24 + "\n", encoding="utf-8")
+            blocked = [".env", ".env.local", "web/.env", ".work/job.log", ".cache/deps/three.js"]
+            errors, _ = check.scan_candidate_paths([*blocked, "./.env", ".github/workflows/ci.yml"], root)
+            self.assertEqual(errors, [
+                *(f"forbidden path in git candidate set: {rel}" for rel in [*blocked, ".env"]),
+                ".github/workflows/ci.yml:1: possible secret/token detected",
+            ])
+
+    def test_staged_scan_reads_the_index(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            self.assertEqual(check.scan_staged(root), ([], []))
+            note = root / "docs" / "记录.md"
+            note.parent.mkdir()
+            note.write_text("ghp_" + "A" * 24 + "\n", encoding="utf-8")
+            subprocess.run(["git", "add", "docs"], cwd=root, check=True, capture_output=True)
+            note.write_text("cleaned up but not staged again\n", encoding="utf-8")
+            errors, _ = check.scan_staged(root)
+            self.assertEqual(errors, ["docs/记录.md:1: possible secret/token detected"])
+
     def test_compare_metric_warns_above_ratio(self):
         warns = []
         check.compare_metric("gate", 125, 100, 0.2, warns)

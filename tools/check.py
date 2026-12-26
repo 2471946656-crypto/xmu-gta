@@ -11,6 +11,7 @@ import re
 import struct
 import subprocess
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any
 
@@ -21,7 +22,7 @@ CHECK_DIR = ROOT / ".work" / "check"
 
 # Build pattern pieces dynamically so this script does not trigger its own scanner.
 _HOME_PAT = re.compile(
-    r"(?:^|[\s\"'(=:])(?:/" + r"(?:Users|home)/[A-Za-z0-9._-]+/|[A-Za-z]:\\\\?" + r"Users\\\\?[A-Za-z0-9._-]+\\\\?)"
+    r"(?:^|[\s\"'`(=:/])(?:/" + r"(?:Users|home)/[\w.-]+/|[A-Za-z]:\\\\?" + r"Users\\\\?[\w. -]+\\\\?)"
 )
 _SECRET_PATS = [
     re.compile(r"\b" + "ghp_" + r"[A-Za-z0-9]{20,}\b"),
@@ -35,8 +36,8 @@ _FORBIDDEN_PATH_GLOBS = [
     "refs/terrain/plan.png",
     "对照.html",
     "操作说明.txt",
-    ".env",
-    ".env.*",
+    "**/.env",
+    "**/.env.*",
     "*.pem",
     "*.key",
     "*.crt",
@@ -126,7 +127,7 @@ def scan_candidate_paths(paths: list[str], root: Path = ROOT) -> tuple[list[str]
     errors: list[str] = []
     warnings: list[str] = []
     for raw in paths:
-        rel = raw.replace("\\", "/").lstrip("./")
+        rel = raw.replace("\\", "/").removeprefix("./")
         if not rel:
             continue
         if is_forbidden_path(rel):
@@ -145,6 +146,19 @@ def scan_candidate_paths(paths: list[str], root: Path = ROOT) -> tuple[list[str]
                 continue
             errors.extend(scan_text_for_leaks(text, rel))
     return errors, warnings
+
+
+def scan_staged(root: Path = ROOT) -> tuple[list[str], list[str]]:
+    paths = git_candidate_files(root, staged_only=True)
+    with tempfile.TemporaryDirectory() as td:
+        # Scan what will be committed. The working copy may already differ from it.
+        subprocess.run(
+            ["git", "checkout-index", "-z", "--stdin", f"--prefix={Path(td).as_posix()}/"],
+            cwd=root,
+            input="\0".join(paths).encode("utf-8"),
+            check=True,
+        )
+        return scan_candidate_paths(paths, Path(td))
 
 
 def git_candidate_files(root: Path = ROOT, staged_only: bool = False) -> list[str]:
@@ -481,7 +495,7 @@ def main() -> int:
     warnings: list[str] = []
 
     if args.privacy_staged:
-        p_err, p_warn = scan_candidate_paths(git_candidate_files(staged_only=True))
+        p_err, p_warn = scan_staged()
         errors.extend(p_err)
         warnings.extend(p_warn)
     else:
