@@ -134,6 +134,30 @@ class CheckTests(unittest.TestCase):
         issues = check.scan_text_for_leaks(f'p = "{sample_home}"\nt = "{sample_tok}"\n', "sample.py")
         self.assertEqual(len(issues), 2)
 
+    def test_dependency_links_are_ignored_and_blocked_in_index(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            def git(*args):
+                return subprocess.run(["git", *args], cwd=root, capture_output=True, check=True)
+            git("init", "-q")
+            (root / ".gitignore").write_bytes((ROOT / ".gitignore").read_bytes())
+            for name in ("node_modules", "app/node_modules"):
+                link = root / name
+                link.parent.mkdir(exist_ok=True)
+                try:
+                    link.symlink_to("missing-deps", target_is_directory=True)
+                except OSError:
+                    link.write_text("missing-deps", encoding="utf-8")
+                git("check-ignore", "-q", name)
+                git("add", "-f", name)
+            errors, _ = check.scan_staged(root)
+            self.assertEqual(errors, [
+                "forbidden path in git candidate set: app/node_modules",
+                "forbidden path in git candidate set: node_modules",
+            ])
+            self.assertTrue(check.is_forbidden_path("app/node_modules/pkg/index.js"))
+            self.assertFalse(check.is_forbidden_path("docs/node_modules.md"))
+
     def test_home_path_scan_covers_common_forms(self):
         unix, windows = "/" + "Users/{}/xmu/", "C:\\" + "Users\\{}\\xmu\\"
         for line in (
