@@ -141,4 +141,3 @@ export function light(m:number,t:number){
  fog.color.setHex([0xe0e9eb,0xa3b3b9,0x16253a][m]);fog.density=[.00115,.0035,.0040][m]
  for(const l of lights){l.m.emissive.setHex(l.hue);l.m.emissiveIntensity=m===2?l.intensity:0}
 }
-export const gate=loader.loadAsync('/Gate.glb').then(g=>prepare(g.scene))

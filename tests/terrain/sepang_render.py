@@ -1,0 +1,85 @@
+'''Reopen each independent Sepang asset. Render four inspection angles.'''
+import bpy as b
+import sys
+from pathlib import Path
+from mathutils import Vector
+root=Path(__file__).resolve().parents[2]
+asset=sys.argv[sys.argv.index('--')+1]
+viewsets={
+ 'CentralAxis':[(89,22,21,198,22,19,34),(171,28,4,184,24,6,22),( -120,288,240,177,10,8,0),(283,11,15,201,18,17,36)],
+ 'LifeDorms':[(364,-330,15,405,-330,13,22),(390,-336,3,399,-331,4,27),(110,-372,390,490,-70,0,0),(595,-172,27,562,-184,12,21)],
+ 'AcademicSports':[(184,146,18,257,143,11,31),(278,162,3.7,278,149,4.1,25),(-205,-157,430,230,-104,0,0),(381,-309,12,328,-309,9,24)]}
+target=root/'.work'/asset
+target.mkdir(exist_ok=True,parents=True)
+b.ops.wm.open_mainfile(filepath=str(root/'art'/('MY_'+asset+'.blend')),load_ui=False,use_scripts=False)
+scene=b.context.scene
+assert scene.unit_settings.scale_length==1 and all(o.data.vertices for o in scene.objects)
+b.ops.mesh.primitive_plane_add(size=3000,location=(0,0,{'CentralAxis':2.095,'LifeDorms':1.24,'AcademicSports':-1.17}[asset]))
+ground=b.context.object
+mat=b.data.materials.new('Studio')
+mat.diffuse_color=(.36,.49,.21,1)
+ground.data.materials.append(mat)
+if asset=='AcademicSports':
+    for x,y,z,w,d in [(277,145,2.095,79,106),(356,152,1.316,41,82),(330,-313,-.455,72,142),(247,-315,-.904,86,149)]:
+        b.ops.mesh.primitive_cube_add(size=1,location=(x,y,z-2))
+        terrace=b.context.object
+        terrace.dimensions=(w,d,4)
+        terrace.data.materials.append(mat)
+world = scene.world = b.data.worlds.new('Soft coastal daylight')
+world.use_nodes = True
+nodes, links = world.node_tree.nodes, world.node_tree.links
+bg = nodes['Background']
+bg.inputs['Strength'].default_value = .90
+coords=nodes.new('ShaderNodeTexCoord')
+sep=nodes.new('ShaderNodeSeparateXYZ')
+gradient=nodes.new('ShaderNodeValToRGB')
+gradient.color_ramp.elements[0].color=(.81,.88,.99,1)
+gradient.color_ramp.elements[1].color=(.26,.53,.92,1)
+gradient.color_ramp.elements[1].position=.5
+links.new(coords.outputs['Generated'],sep.inputs[0])
+links.new(sep.outputs['Z'],gradient.inputs[0])
+links.new(gradient.outputs[0],bg.inputs['Color'])
+b.ops.object.light_add(type='SUN', location=(75,150,90))
+sun=b.context.object
+sun.data.angle=.105
+sun.data.energy=3.35
+sun.data.color=(1,.89,.75)
+sun.rotation_euler=Vector((.58,-.49,-1)).to_track_quat('-Z','Y').to_euler()
+b.ops.object.camera_add()
+cam=scene.camera=b.context.object
+cam.data.clip_start=.025
+cam.data.clip_end=2200
+cam.data.sensor_width=36
+scene.render.engine='CYCLES'
+scene.cycles.device='CPU'
+scene.cycles.samples=2
+scene.cycles.max_bounces=2
+scene.cycles.use_denoising=True
+scene.render.threads_mode='FIXED'
+scene.render.threads=3
+scene.render.resolution_x=960
+scene.render.resolution_y=600
+scene.render.resolution_percentage=100
+scene.render.image_settings.file_format='PNG'
+scene.render.image_settings.color_mode='RGB'
+scene.render.image_settings.compression=97
+scene.render.use_stamp=False
+scene.render.use_stamp_filename=False
+scene.render.use_stamp_date=False
+scene.view_settings.look='AgX - Medium High Contrast'
+
+views=[(key,row[:3],row[3:6],row[6]) for key,row in zip(['front','detail','oblique','rear'],viewsets[asset])]
+select=sys.argv[sys.argv.index('--')+2:]
+for name,eye,at,lens in views:
+    if select and name not in select:
+        continue
+    cam.location=eye
+    cam.rotation_euler=(Vector(at)-Vector(eye)).to_track_quat('-Z','Y').to_euler()
+    cam.data.type='PERSP' if lens else 'ORTHO'
+    if lens:
+        cam.data.lens=lens
+    else:
+        cam.data.ortho_scale={'CentralAxis':440,'LifeDorms':860,'AcademicSports':950}[asset]
+    scene.render.filepath=str(target / f'blender-{name}.png')
+    b.ops.render.render(write_still=True)
+    print('Rendered',name,flush=True)

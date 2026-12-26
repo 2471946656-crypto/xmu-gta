@@ -293,6 +293,90 @@
       "origin": "Earlier unpacked East Gate GLB kept locally for side-by-side comparison; excluded from Git history.",
       "license": "Local-only legacy artifact",
       "usedBy": []
+    },
+    {
+      "id": "my-central-axis",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/MY_CentralAxis.blend",
+      "export": "art/exports/MY_CentralAxis.glb",
+      "output": "public/my/CentralAxis.glb",
+      "sources": [
+        "art/source/my_central_axis.py",
+        "art/source/sepang.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/MY_CentralAxis.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Sepang campus original geometry based on OSM footprint estimates. See refs/terrain/SITES.md.",
+      "license": "Project-original models, ODbL-1.0 for OpenStreetMap plan data",
+      "usedBy": [
+        "src/scene/malaysia.ts"
+      ]
+    },
+    {
+      "id": "my-life-dorms",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/MY_LifeDorms.blend",
+      "export": "art/exports/MY_LifeDorms.glb",
+      "output": "public/my/LifeDorms.glb",
+      "sources": [
+        "art/source/my_life_dorms.py",
+        "art/source/sepang.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/MY_LifeDorms.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Sepang campus original geometry based on OSM footprint estimates. See refs/terrain/SITES.md.",
+      "license": "Project-original models, ODbL-1.0 for OpenStreetMap plan data",
+      "usedBy": [
+        "src/scene/malaysia.ts"
+      ]
+    },
+    {
+      "id": "my-academic-sports",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/MY_AcademicSports.blend",
+      "export": "art/exports/MY_AcademicSports.glb",
+      "output": "public/my/AcademicSports.glb",
+      "sources": [
+        "art/source/my_academic_sports.py",
+        "art/source/sepang.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/MY_AcademicSports.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Sepang campus original geometry based on OSM footprint estimates. See refs/terrain/SITES.md.",
+      "license": "Project-original models, ODbL-1.0 for OpenStreetMap plan data",
+      "usedBy": [
+        "src/scene/malaysia.ts"
+      ]
     }
   ],
   "materialSets": [

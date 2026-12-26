@@ -1,3 +1,4 @@
+import { installTransit } from "./scene/transit";
 import { cameraFloor, restoreBikeHeading } from "./scene/site";
 import { updateTerrain } from "./scene/landscape";
 import { createCrossing, crossingZ, stepTraffic } from "./scene/npcCrossing";
@@ -26,6 +27,7 @@ const hud = document.querySelector("main")!,
   tip = document.querySelector("footer")!,
   info = document.querySelector("aside")!,
   toast = document.querySelector("#toast")!;
+const transit = installTransit("xiangan",renderer,world,level);
 const [player, updateCampus] = await Promise.all([loadPlayer(), architecture()]);
 const updateCat = welcomeCat(environment);
 const root = group(), person = player.root;
@@ -441,6 +443,7 @@ function frame(dt: number) {
   bike.g.position.set(p.bx, (f + b) / 2 + offsets.drop, p.bz);
   bike.g.rotation.set(-Math.asin(T.MathUtils.clamp((f - b) / 1.1, -1, 1)), pi - p.ba, 0, "YXZ");
   bike.wheels.forEach((o) => (o.rotation.x = phase));
+  transit(p.x,p.z);
   root.position.set(p.x, y, p.z);
   if (p.ride) {
     root.position.copy(bike.g.position);
