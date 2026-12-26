@@ -90,6 +90,7 @@
       "output": "public/Campus.glb",
       "sources": [
         "art/source/campus.py",
+        "src/scene/jingxianSouth.json",
         "art/source/fabricate.py"
       ],
       "inputs": [],
@@ -115,6 +116,7 @@
       "sources": [
         "art/source/campus_west.py",
         "art/source/campus.py",
+        "src/scene/jingxianSouth.json",
         "art/source/fabricate.py"
       ],
       "inputs": [],

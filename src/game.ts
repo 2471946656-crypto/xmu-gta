@@ -1,5 +1,6 @@
 import { sportsFloor, sportsMounted } from "./scene/sportsSite";
 import { cameraFloor, restoreBikeHeading } from "./scene/site";
+import { clearSouthOverlap, southRevision } from "./scene/campus";
 import { updateTerrain } from "./scene/landscape";
 import { createCrossing, crossingZ, stepTraffic } from "./scene/npcCrossing";
 import { wheel, bumpHeight, axleOffsets } from "./scene/surface_physics";
@@ -261,6 +262,7 @@ function load() {
     p = a;
     for (const helper of helpers) helper.root.userData.side = 0;
     clearKitOverlap();
+    clearSouthOverlap(p);
     cycleAxles = axles();
     speed = vY = pivot = waveUntil = 0;
     y = level(p.x, p.z);
@@ -348,6 +350,7 @@ const key = (k: string) => +keys.has(k);
 const approach = (a: number, b: number, d: number) =>
   a + Math.sign(b - a) * Math.min(Math.abs(a - b), d);
 let pivot = 0;
+let seenSouth = 0;
 let camLen = 4.9,
   phase = 0,
   turn = 0;
@@ -363,6 +366,14 @@ function frame(dt: number) {
   let shelter = updateCat(t, p);
   if (t > timer) toast.textContent = "";
   updateTerrain(p.x, p.z);
+  if (seenSouth !== southRevision) {
+    seenSouth = southRevision;
+    if (clearSouthOverlap(p)) {
+      y = level(p.x, p.z);
+      speed = vY = pivot = 0;
+      cycleAxles = axles();
+    }
+  }
   let forward = auto ? 1 : key("KeyW") - key("KeyS"),
     side = key("KeyD") - key("KeyA");
   p.yaw += (key("ArrowRight") - key("ArrowLeft")) * dt * 1.85;
