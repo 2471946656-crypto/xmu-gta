@@ -1,3 +1,4 @@
+import { furongFinish, landing } from './furongFinish'
 import { fitFurong } from './furongHills'
 import * as T from 'three'
 import { loader, texture } from './engine'
@@ -12,6 +13,7 @@ export async function furongWalk(scene: T.Scene, eye: T.PerspectiveCamera) {
     loadTransport(),
   ])
   fitFurong(district)
+  furongFinish(district)
   const bike = cycle()
   const grip = new T.Vector3()
   scene.add(district, player.root, bike.g)
@@ -26,7 +28,7 @@ export async function furongWalk(scene: T.Scene, eye: T.PerspectiveCamera) {
       position.setXYZ(i, a.x, a.y + position.getY(i) - 2, a.z)
     }
     slab.computeVertexNormals()
-    const plaza = new T.Mesh(slab, new T.MeshStandardMaterial({ color: 0xbab6a6 }))
+    const plaza = new T.Mesh(slab, landing(slab))
     plaza.receiveShadow = true
     scene.add(plaza)
     // The cut on the uphill side needs a vertical face between the grass
