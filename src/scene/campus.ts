@@ -1,4 +1,5 @@
 import {prepareSports,sportsDistrict} from './sports'
+import {nanguangDistrict,prepareNanguang} from './nanguang'
 import * as T from 'three'
 import { world, cam, renderer, loader, prepare, normalSurfaces, glow, texture, sheet, darkness, wetness } from './engine'
 import {elevation} from './terrain'
@@ -37,8 +38,12 @@ function glazing(m:T.MeshStandardMaterial) {
   s.vertexShader='varying vec2 paneUV; varying vec3 eye, paneN;\n'+s.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     paneUV=vec2(uv.x,1.-uv.y);
-    eye=(modelMatrix*vec4(transformed,1.)).xyz-cameraPosition;
-    paneN=normalize(mat3(modelMatrix)*normal);
+    mat4 paneWorld=modelMatrix;
+    #ifdef USE_INSTANCING
+     paneWorld*=instanceMatrix;
+    #endif
+    eye=(paneWorld*vec4(transformed,1.)).xyz-cameraPosition;
+    paneN=normalize(mat3(paneWorld)*normal);
   `)
   s.fragmentShader='varying vec2 paneUV; varying vec3 eye, paneN;uniform float nightRoom,rainOnPane,spinCampus;uniform sampler2D skyCampus,canopy;\n'+s.fragmentShader
    .replace('#include <color_fragment>',`
@@ -328,6 +333,7 @@ function instancePlantings(scene:T.Group){
 function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation) {
  scene.name=d.id
  prepare(scene)
+ if(d.id===nanguangDistrict.id)return prepareNanguang(scene,glazing)
  const sports=d.id===sportsDistrict.id
  if(!d.parcels&&!sports)return
  const seen=new Set<T.Material>()
@@ -381,6 +387,7 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
 type CampusDistrict=District & {parcels?:boolean}
 export const districts:CampusDistrict[]=[
  sportsDistrict,
+ nanguangDistrict,
  {
   id:'campus',url:'/Campus.glb',parcels:true,
   bounds:[campusParcels.E05.bounds],loadRadius:145,unloadRadius:185,

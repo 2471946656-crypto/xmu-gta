@@ -73,7 +73,7 @@ try{
    assert.equal(obstacle(side>0?front:back,s.z,.43),'建筑')
    assert.equal(obstacle(edge+side*.5,s.z,.43),'')
   }
-  update(400,-82)
+  update(860,-82)
   assert.equal(walls.length,0)
   assert.equal(world.getObjectByName('Jingxian_E05'),undefined)
   for(const p of points)assert.equal(level(p.x,p.z),p.ground,'stale step')
