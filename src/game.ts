@@ -103,7 +103,8 @@ function board() {
   }
   if (dist(p.bx, p.bz) > 2.6)
     return say("凤凰自行车停在 " + Math.round(dist(p.bx, p.bz)) + " 米外");
-  if (blocked(p.bx, p.bz, 0.61)) return;
+  // Same clearance as riding, or a bike left beside a wall could never be used again.
+  if (blocked(p.bx, p.bz, 0.39)) return say("车卡住了，骑不上去");
   p.x = p.bx;
   p.z = p.bz;
   p.ride = true;
@@ -307,14 +308,21 @@ function frame(dt: number) {
     dx = Math.sin(p.heading);
     dz = -Math.cos(p.heading);
   }
+  // How far a point is inside a car's footprint. Zero or less is clear of it.
+  const overlap = (c: T.Object3D, x: number, z: number) =>
+    Math.min(
+      1.36 - Math.abs(c.position.x - x),
+      2.6 - Math.abs(c.position.z - z),
+    );
+  // A braking car can still roll onto the player, so only stop moves that go deeper.
   const test = (x: number, z: number) =>
     [0, ...(p.ride ? [0.55, -0.55] : [])].some(
       (q) =>
         blocked(x + dx * q, z + dz * q, p.ride ? 0.39 : 0.43) ||
         cars.some(
           (c) =>
-            Math.abs(c.position.x - x - dx * q) < 1.36 &&
-            Math.abs(c.position.z - z - dz * q) < 2.6,
+            overlap(c, x + dx * q, z + dz * q) >
+            Math.max(0, overlap(c, p.x + dx * q, p.z + dz * q)),
         ),
     );
   let X = p.x + dx * speed * dt,
