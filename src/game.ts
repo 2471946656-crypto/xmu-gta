@@ -190,18 +190,27 @@ function load() {
   }
 }
 window.addEventListener("keydown", (e) => {
-  if (e.repeat) return;
+  // Browser shortcuts such as Ctrl/Cmd+K must not overwrite the only save.
+  if (e.repeat || e.defaultPrevented || e.isComposing) return;
+  if (e.ctrlKey || e.metaKey || e.altKey) return;
+  if (
+    e.target instanceof HTMLElement &&
+    (e.target.isContentEditable || e.target.matches("input, textarea, select"))
+  ) return;
   keys.add(e.code);
   switch (e.code) {
     case "KeyE":
       interact();
       break;
     case "KeyQ":
-    case "Escape":
       if (!p.status && nearby() >= 0) {
         p.status = 2;
         say("谢谢，我自己来！");
       }
+      auto = false;
+      break;
+    case "Escape":
+      // Releasing the camera should leave the volunteer's offer open.
       auto = false;
       break;
     case "KeyF":
