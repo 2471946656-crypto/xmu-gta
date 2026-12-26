@@ -134,6 +134,19 @@ class CheckTests(unittest.TestCase):
         issues = check.scan_text_for_leaks(f'p = "{sample_home}"\nt = "{sample_tok}"\n', "sample.py")
         self.assertEqual(len(issues), 2)
 
+    def test_home_path_scan_covers_common_forms(self):
+        unix, windows = "/" + "Users/{}/xmu/", "C:\\" + "Users\\{}\\xmu\\"
+        for line in (
+            f"see `{unix.format('alice')}`",
+            f"file://{unix.format('alice')}a.png",
+            unix.format("张三"),
+            windows.format("张三"),
+            windows.format("Alice Smith"),
+        ):
+            self.assertEqual(len(check.scan_text_for_leaks(line, "a.md")), 1, line)
+        for line in ("https://example.com/home/news/", unix.format("<name>"), windows.format("%USERNAME%")):
+            self.assertEqual(check.scan_text_for_leaks(line, "a.md"), [], line)
+
     def test_candidate_scan_covers_dotfiles(self):
         with tempfile.TemporaryDirectory() as td:
             root = Path(td)

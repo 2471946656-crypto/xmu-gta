@@ -22,7 +22,7 @@ CHECK_DIR = ROOT / ".work" / "check"
 
 # Build pattern pieces dynamically so this script does not trigger its own scanner.
 _HOME_PAT = re.compile(
-    r"(?:^|[\s\"'(=:])(?:/" + r"(?:Users|home)/[A-Za-z0-9._-]+/|[A-Za-z]:\\\\?" + r"Users\\\\?[A-Za-z0-9._-]+\\\\?)"
+    r"(?:^|[\s\"'`(=:/])(?:/" + r"(?:Users|home)/[\w.-]+/|[A-Za-z]:\\\\?" + r"Users\\\\?[\w. -]+\\\\?)"
 )
 _SECRET_PATS = [
     re.compile(r"\b" + "ghp_" + r"[A-Za-z0-9]{20,}\b"),
