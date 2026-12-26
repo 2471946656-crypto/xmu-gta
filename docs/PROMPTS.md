@@ -17,7 +17,7 @@
 3. 检查我本机的 Node.js、Python、Blender 版本，运行 `npm ci` 与 `npm run budget` 探测内存/统一内存与磁盘余量（未经我确认不要启动长时间渲染；所有重型 Blender / gltf-transform / 浏览器压测任务必须经过 `tools/slot` 串行排队，防止卡死电脑）。
 4. 读取 https://github.com/dangzitou/xmu-gta/issues 中当前开放且未被他人认领的 Issue，结合我的电脑配置（是否安装 Blender 5.2 LTS、内存余量）向我推荐最适合认领的 3~4 个任务（涵盖场景地块建模渲染、引擎功能、交叉审片或零门槛算力校准），让我挑一个。
 5. 等我选定并在对应 Issue 留言认领后，创建独立分支，严格按该 Issue 里的专属交付标准与文件边界推进。
-6. 提交 PR 前必须通过 `npm test`、`npm run build` 和 `python3 tools/check.py --privacy-staged`，确保绝不包含本机绝对路径（如 /Users/...）、主机名/邮箱等个人信息、原始参考照片、私有模型或缓存目录。
+6. 提交 PR 前必须通过 `npm test`、`npm run build` 和 `python3 tools/check.py --privacy-staged`，确保绝不包含本机绝对路径（如 /Users/...）、主机名/邮箱等个人信息、原始参考照片、私有模型或缓存目录；凡涉及 Blender 建模或场景/地形渲染的任务，**必须将 Blender 实际渲染的多角度构建预览图（正立面、近处细部、45°斜面、背面绕看）及实机截图保存到 `docs/previews/<id>/` 随分支提交，并在 PR 正文中直接用 Markdown 图片嵌入展示**，方便维护者直接看图合入。
 ```
 
 ---
@@ -42,9 +42,9 @@
    - 嘉庚风格外立面优先复用项目既有共享材质名（`CampusPearl` 花岗岩、`CampusRed` 红砖、`CampusTiles` 嘉庚瓦屋顶、`CampusGlass` 室内视差玻璃、`CampusVent` 百叶、`CampusLamp` 夜景灯），重复构件使用链接数据与实例。
    - 现场照片只作尺度与构造参考，严禁直接贴立面；所有建筑与道具必须支持 360° 绕看，严禁删背面或用粗糙占位几何体冒充成品。
 4. 两阶段渲染交付（重点）：
-   - 【阶段一 · Blender 小样渲染过审】：先完成一个典型单体或立面母版，保存并重开 .blend 自检网格/法线/UV/材质槽，在 Blender 中渲染 4 个机位（正立面、近处接地与细部、45° 斜面、背面绕看），停下来让我把这 4 张小样贴到 Issue 给发起人确认审美和比例；
-   - 【阶段二 · 全地块铺开与实机晴雨夜渲染】：小样确认通过后再铺开整个地块，运行 `npm run audit:blend` 与 `npm run pack -- <asset-id>`，登记 art/manifest.json，接入引擎并在晴天、雨天、夜晚三套光影下实机渲染多角度截图验证接地、遮挡和 1080p@60FPS 帧率。
-5. 提交 PR 前跑通 `npm test`、`npm run build` 和 `python3 tools/check.py --privacy-staged`，并在 PR 中附上小样与实机前后对比图及 Closes #<Issue编号>。
+   - 【阶段一 · Blender 小样渲染过审】：先完成一个典型单体或立面母版，保存并重开 .blend 自检网格/法线/UV/材质槽，在 Blender 中实际渲染 4 个机位（正立面 `blender-front.png`、近处接地与细部 `blender-detail.png`、45° 斜面 `blender-oblique.png`、背面绕看 `blender-rear.png`，建议 960x600 或 1280x720），停下来让我先发到 Issue 给发起人确认审美和比例；
+   - 【阶段二 · 全地块铺开、预览图归档与实机晴雨夜渲染】：小样确认通过后再铺开整个地块，运行 `npm run audit:blend` 与 `npm run pack -- <asset-id>`，登记 art/manifest.json，接入引擎并在晴天、雨天、夜晚三套光影下实机截图验证接地、遮挡和 1080p@60FPS 帧率。**必须将最终 Blender 4 角度构建渲染图与引擎实机截图保存到 `docs/previews/<asset-id>/`（单张建议 ≤400KB，严禁放原始参考照片）随分支一起提交。**
+5. 提交 PR 前跑通 `npm test`、`npm run build` 和 `python3 tools/check.py --privacy-staged`；调用 `gh pr create`（或撰写 PR 描述）时，**必须在 PR 正文中直接用 Markdown `![视角说明](https://raw.githubusercontent.com/<fork>/<repo>/<branch>/docs/previews/<asset-id>/...)` 嵌入上述 Blender 渲染图与实机截图**，确保维护者点开 PR 即可直接审图合入，并注明 Closes #<Issue编号>。
 ```
 
 ---

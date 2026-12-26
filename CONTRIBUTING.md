@@ -132,4 +132,4 @@ npm run build
 python3 tools/check.py --privacy-staged
 ```
 
-如涉及画面、动作或空间结构变更，请在 PR 描述中附上修改前后同机位对比截图及工具版本信息（模板已内置于 [.github/pull_request_template.md](.github/pull_request_template.md)）。
+如涉及三维建模、场景地块、地形、动作或画面变更，**必须在 PR 正文中直接展示 Blender 多角度构建渲染图（正立面、近处细部、45° 斜面、背面绕看）与引擎实机截图**（建议将脱敏渲染预览图存放于 `docs/previews/<asset-id>/` 随分支提交并在 PR 描述中嵌入链接，或直接拖入 PR 描述框；无构建截图的资产 PR 将暂缓合入）。模板已内置于 [.github/pull_request_template.md](.github/pull_request_template.md)。
