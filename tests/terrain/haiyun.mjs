@@ -24,7 +24,7 @@ try{
  assert.equal(sites.filter(s=>s.bays).length,16)
  let maxError=0,points=0
  for(const b of sites){
-  for(const dx of [-b.depth/2-2.16,-b.depth/2,b.depth/2]){
+  for(const dx of [-b.depth/2-3.6,-b.depth/2-2.16,-b.depth/2,b.depth/2]){
    for(let dz=-b.width/2;dz<=b.width/2;dz+=.5){
     maxError=Math.max(maxError,Math.abs(ground(b.x+dx,b.z+dz)-b.y))
     points++
@@ -91,5 +91,32 @@ try{
   const hit=above.intersectObject(scene,true)[0]
   assert.ok(hit.distance>4&&Math.abs(hit.point.y-30.995)<.003,'skywalk clearance '+x)
  }
- console.log({geometries:geometries.size,linked})
+ // Run the real instancing pass against the compressed scene. The shared
+ // dorm sign backings disappear into a batch and must be measured first.
+ const {mountHaiyun}=await load('haiyun')
+ globalThis.document={
+  createElement:()=>({getContext:()=>({fillRect(){},fillText(){},beginPath(){},lineTo(){},stroke(){}})}),
+  createElementNS:()=>({addEventListener(){},removeEventListener(){}})
+ }
+ try{
+  const weather=mountHaiyun(scene,[null,null,null])
+  for(const mode of [0,1,2])weather(mode)
+ }finally{delete globalThis.document}
+ const aprons=scene.getObjectByName('Haiyun granite aprons')
+ assert.equal(aprons.geometry.attributes.position.count,sites.length*6)
+ for(const [i,b] of sites.entries()){
+  const offset=i*6
+  assert.equal(aprons.geometry.attributes.normal.getY(offset),1)
+  assert.ok(Math.abs(aprons.geometry.attributes.position.getY(offset)-b.y-.012)<.001,b.name)
+ }
+ const trim=scene.getObjectByName('Haiyun balcony ceramics and planters')
+ const boxes=trim.children[0]
+ const total=boxes.count
+ trim.update({position:new Vector3(-13,35,2005)})
+ const near=boxes.count
+ assert.ok(near>0&&near<total)
+ trim.update({position:new Vector3(680,55,160)})
+ assert.equal(boxes.visible,false)
+ assert.equal(boxes.count,0)
+ console.log({geometries:geometries.size,linked,total,near})
 }finally{await server.close()}
