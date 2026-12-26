@@ -70,7 +70,32 @@ export function drawFurongPaths(c:CanvasRenderingContext2D){
  }
  c.fillStyle='#ff0000'
  c.beginPath()
- for(const [x,z] of [[246,-359],[252,-359],[265,-366],[277,-377],[280,-385]])
+ for(const [x,z] of [[246,-359],[252,-359],[257.33,-359.72],
+  [273.01,-372.14],[277,-377],[280,-385]])
   c.lineTo(x,z)
  c.fill()
 }
+
+// The 4096 px campus mask has one texel per 56 cm. Evaluate the 16 cm
+// stripe and hatch edges directly on the terrain to avoid blurry glyphs
+// or a second, coplanar road surface. Mirror along the stop centreline.
+export const stopMarkings=`
+ vec2 bayDelta=ground-vec2(267.08,-363.52);
+ vec2 bayFade=fwidth(ground);
+ if(dot(bayDelta,bayDelta)<225.){
+  vec2 uvBay=vec2(abs(dot(bayDelta,vec2(-.78382167,.62098599))),
+                   dot(bayDelta,vec2(-.62098599,-.78382167)));
+  vec2 bend=uvBay-vec2(8.4,3.74);
+  vec2 taper=vec2(4.,2.08);
+  float edge=length(bend-taper*clamp(dot(bend,taper)/dot(taper,taper),0.,1.));
+  float band=min(edge,length(vec2(max(bend.x,0.),bend.y)));
+  vec2 slash=vec2(-.90,.87);
+  for(int i=0;i<3;i++){
+   vec2 d=uvBay-vec2(7.6,4.52)-vec2(1.5,.72)*float(i);
+   band=min(band,length(d-slash*clamp(dot(d,slash)/dot(slash,slash),0.,1.)));
+  }
+  float aa=clamp(max(bayFade.x,bayFade.y)*.65,.002,.25);
+  float paint=(1.-smoothstep(.08-aa,.08+aa,band))*(1.-smoothstep(.12,.28,aa));
+  diffuseColor.rgb=mix(diffuseColor.rgb,vec3(.91,.61,.14)*(.75+tar.r),paint*.92);
+ }
+`
