@@ -1,0 +1,37 @@
+{
+  "objects": 19,
+  "open_ms": 204.01,
+  "materials": 18,
+  "actions": 0,
+  "meshes": 19,
+  "linked_uses": 0,
+  "collection_instances": 0,
+  "textures": [],
+  "duplicates": [
+    [
+      "Name • 厦",
+      "Name • 厦.001"
+    ],
+    [
+      "Name • 门",
+      "Name • 门.001"
+    ],
+    [
+      "Name • 大",
+      "Name • 大.001"
+    ],
+    [
+      "Name • 学",
+      "Name • 学.001"
+    ]
+  ],
+  "unused": [],
+  "expensive": [],
+  "uncached": [],
+  "errors": [],
+  "warnings": [],
+  "faces": 40542,
+  "triangles": 94968,
+  "unique_triangles": 94968,
+  "modified_triangles_estimate": 94968
+}

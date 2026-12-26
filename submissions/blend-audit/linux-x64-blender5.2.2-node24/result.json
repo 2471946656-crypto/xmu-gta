@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "taskId": "blend-audit",
+  "toolVersions": {
+    "node": "24.24.0",
+    "python": "3.12.16",
+    "blender": "5.2.2 LTS"
+  },
+  "platform": "linux-x64",
+  "outputs": [
+    {
+      "path": "Campus.json",
+      "sha256": "e9704f98a3bf27189bc521c6f25ed6799f052584d569b60f0e88eed16f980a34"
+    },
+    {
+      "path": "CampusWest.json",
+      "sha256": "314a1d35f12f65f068b274520ffca5776b64220e1ab9e22de692d088f53292c6"
+    },
+    {
+      "path": "Cast.json",
+      "sha256": "3941b203d2ee007c6fb900969cfb6498f6620e60e949949e7244ecfbae350ba8"
+    },
+    {
+      "path": "Entry.json",
+      "sha256": "5c941d3a74e271f7bff52dd00cdec1dbc314e170e888d36958de92bc631b0087"
+    },
+    {
+      "path": "Jingxian.json",
+      "sha256": "f8799081deab5e78bae9d28c94e643af0648d469c947d8fb7e83a5974a9abc04"
+    },
+    {
+      "path": "TransportCycle.json",
+      "sha256": "00569888dba246c9e51668f1b892d266d37ea7f2301ab6ff390465acd91997cb"
+    },
+    {
+      "path": "TransportScooter.json",
+      "sha256": "f56fe6059b529dfdbff12c35a792081353915055aa91fac68497218ab6e2347a"
+    }
+  ],
+  "notes": "efde5c5. Inspected all 10 public scenes read-only. Includes the seven reports requested by the catalog."
+}
