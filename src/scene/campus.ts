@@ -1,3 +1,4 @@
+import {medDistrict,prepareMed} from './med'
 import * as T from 'three'
 import { world, cam, renderer, loader, prepare, normalSurfaces, glow, texture, sheet, darkness, wetness } from './engine'
 import {elevation} from './terrain'
@@ -35,8 +36,12 @@ function glazing(m:T.MeshStandardMaterial) {
   s.vertexShader='varying vec2 paneUV; varying vec3 eye, paneN;\n'+s.vertexShader.replace('#include <begin_vertex>',`
     #include <begin_vertex>
     paneUV=vec2(uv.x,1.-uv.y);
-    eye=(modelMatrix*vec4(transformed,1.)).xyz-cameraPosition;
-    paneN=normalize(mat3(modelMatrix)*normal);
+    mat4 paneWorld=modelMatrix;
+    #ifdef USE_INSTANCING
+     paneWorld*=instanceMatrix;
+    #endif
+    eye=(paneWorld*vec4(transformed,1.)).xyz-cameraPosition;
+    paneN=normalize(mat3(paneWorld)*normal);
   `)
   s.fragmentShader='varying vec2 paneUV; varying vec3 eye, paneN;uniform float nightRoom,rainOnPane,spinCampus;uniform sampler2D skyCampus,canopy;\n'+s.fragmentShader
    .replace('#include <color_fragment>',`
@@ -220,7 +225,8 @@ class Frontage extends T.LOD{
 function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation) {
  scene.name=d.id
  prepare(scene)
- if(!d.parcels)return
+ const med=d.id===medDistrict.id
+ if(!d.parcels&&!med)return
  const seen=new Set<T.Material>()
  scene.traverse(node=>{
   if (!(node instanceof T.Mesh)) return
@@ -233,6 +239,7 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
   if (m.name==='CampusLamp') glow(m,0xffddaa,2.65)
   if (m.name==='CampusInsignia') m.map=signage()
  })
+ if(med)return prepareMed(scene)
  const parts:T.Object3D[]=[]
  const plots=new Map<string,T.Group>()
  for(const node of [...scene.children]){
@@ -269,6 +276,7 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
 // architecture exports also have per-building pads and authored facade LODs.
 type CampusDistrict=District & {parcels?:boolean}
 export const districts:CampusDistrict[]=[
+ medDistrict,
  {
   id:'campus',url:'/Campus.glb',parcels:true,
   bounds:[campusParcels.E05.bounds],loadRadius:145,unloadRadius:185,
@@ -297,6 +305,7 @@ function release(scene:T.Group){
  const meshes=new Set<T.BufferGeometry>(),materials=new Set<T.Material>()
  scene.traverse(o=>{
   if(!(o instanceof T.Mesh))return
+  if(o instanceof T.InstancedMesh)o.dispose()
   meshes.add(o.geometry)
   for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)
  })

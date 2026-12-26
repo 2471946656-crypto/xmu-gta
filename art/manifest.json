@@ -131,6 +131,36 @@
       ]
     },
     {
+      "id": "xa-med-bio",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/XA_MedBio.blend",
+      "export": "art/exports/XA_MedBio.glb",
+      "output": "public/XA_MedBio.glb",
+      "sources": [
+        "art/source/xa_med_bio.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py",
+        "tests/terrain/med_profile.mjs",
+        "src/scene/medRidge.ts"
+      ],
+      "inputs": [
+        "src/scene/xiangan.json",
+        "src/scene/survey.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Project-original medical campus and observatory. Placement estimates from the campus map and OpenStreetMap contributors (ODbL 1.0), see refs/来源.md.",
+      "license": "Project-original",
+      "usedBy": [
+        "src/scene/med.ts"
+      ]
+    },
+    {
       "id": "xmu-kit",
       "visibility": "public",
       "kind": "runtime-glb",
