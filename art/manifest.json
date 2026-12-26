@@ -629,6 +629,35 @@
       "usedBy": [
         "src/scene/northCore.ts"
       ]
+    },
+    {
+      "id": "sm-haiyun",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/SM_Haiyun.blend",
+      "export": "art/exports/SM_Haiyun.glb",
+      "output": "public/sm/Haiyun.glb",
+      "sources": [
+        "art/source/sm_haiyun.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/haiyunSite.ts",
+        "tests/terrain/haiyun_ground.mjs",
+        "src/scene/survey-siming.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Original Haiyun teaching court and 16 linked residence buildings. Plan estimates from OpenStreetMap contributors (ODbL, refs/来源.md).",
+      "license": "Project-original geometry and signs, ODbL-1.0 for derived plan data",
+      "usedBy": [
+        "src/scene/haiyun.ts"
+      ]
     }
   ],
   "materialSets": [
