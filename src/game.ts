@@ -1,7 +1,9 @@
 import { cameraFloor, restoreBikeHeading } from "./scene/site";
 import { updateTerrain } from "./scene/landscape";
-import { travel } from "./sound";
 import { createCrossing, crossingZ, stepTraffic } from "./scene/npcCrossing";
+import { wheel, bumpHeight, axleOffsets } from "./scene/surface_physics";
+import { jingxianKit, jingxianKitPrefix } from "./scene/kit";
+import { contact, travel } from "./sound";
 import * as T from "three";
 import {
   world,
@@ -9,6 +11,7 @@ import {
   renderer,
   architecture,
   obstacle, clearLine, plan,
+  junction, roadEdge,
   level,
   light,
   pi,
@@ -39,6 +42,10 @@ const bike = cycle(),
   crowd = Array.from({ length: 14 }, (_, i) => human(i)),
   cars = [car(0xe6e6db), car(0x355775)];
 const walker = createCrossing(), roadUsers = [root, ...helpers.map(h => h.root)];
+const street = { junction, roadEdge, sidewalk: plan.sidewalk };
+const axles = (r = 0.338) => ({ front: wheel(r, street), rear: wheel(r, street) });
+let cycleAxles = axles();
+const carAxles = [axles(0.335), axles(0.335)];
 world.add(caseObj);
 shadow(caseObj, 0.7, 0.55);
 for (let i = 0; i < 7; i++) {
@@ -208,6 +215,17 @@ function save() {
 function validPoint(v: unknown) {
   return Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
 }
+// Old saves can place either wheel or the player inside new street furniture.
+// In this short stretch x=-10.6 is the clear lane between benches and tactile paving.
+function clearKitOverlap() {
+  const inside = (x:number,z:number,r:number) => obstacle(x,z,r).startsWith(jingxianKitPrefix);
+  const bikeInside = [-.55,0,.55].some(distance =>
+    inside(p.bx + distance*Math.sin(p.ba), p.bz - distance*Math.cos(p.ba), .39));
+  if (bikeInside) p.bx = -10.6;
+  if (p.ride && bikeInside) p.x = p.bx;
+  else if (!p.ride && inside(p.x, p.z, .43)) p.x = -10.6;
+}
+void jingxianKit().then(clearKitOverlap).catch(error => console.warn("Failed to load XmuKit", error));
 function load() {
   try {
     let a = JSON.parse(localStorage.getItem("jingxian1")!);
@@ -241,6 +259,8 @@ function load() {
     updateTerrain(a.x, a.z);
     p = a;
     for (const helper of helpers) helper.root.userData.side = 0;
+    clearKitOverlap();
+    cycleAxles = axles();
     speed = vY = pivot = waveUntil = 0;
     y = level(p.x, p.z);
     auto = false;
@@ -407,10 +427,19 @@ function frame(dt: number) {
     phase += (speed * dt) / 0.338;
     if (forward > 0) bike.crank.rotation.x = phase * 0.44;
   }
-  const f = level(p.bx + 0.55 * Math.sin(p.ba), p.bz - 0.55 * Math.cos(p.ba)),
-    b = level(p.bx - 0.55 * Math.sin(p.ba), p.bz + 0.55 * Math.cos(p.ba));
-  bike.g.position.set(p.bx, (f + b) / 2, p.bz);
-  bike.g.rotation.set(-Math.atan2(f - b, 1.1), pi - p.ba, 0, "YXZ");
+  const axle = (sample: ReturnType<typeof wheel>, distance: number) => {
+    const x = p.bx + distance * Math.sin(p.ba), z = p.bz - distance * Math.cos(p.ba);
+    const { lift, hit, seam } = sample(x, z, p.ride ? speed : 0, dt, p.ba);
+    if (p.ride) contact(hit, seam);
+    return level(x, z) + lift;
+  };
+  const offsets = axleOffsets(0.55, 0.338, (q) => {
+    const x = p.bx + q * Math.sin(p.ba), z = p.bz - q * Math.cos(p.ba);
+    return level(x, z) + bumpHeight(x, z, 0.338, p.ba);
+  });
+  const f = axle(cycleAxles.front, offsets.front), b = axle(cycleAxles.rear, offsets.rear);
+  bike.g.position.set(p.bx, (f + b) / 2 + offsets.drop, p.bz);
+  bike.g.rotation.set(-Math.asin(T.MathUtils.clamp((f - b) / 1.1, -1, 1)), pi - p.ba, 0, "YXZ");
   bike.wheels.forEach((o) => (o.rotation.x = phase));
   root.position.set(p.x, y, p.z);
   if (p.ride) {
@@ -500,6 +529,26 @@ function frame(dt: number) {
     a.root.rotation.y = i === 0 ? walker.direction * pi / 2 : pi;
     a.pose(t + i, i !== 0 || crossing);
   });
+  cars.forEach((c, i) => {
+    const dir = i ? 1 : -1, x = c.position.x, z = c.position.z;
+    const carAxle = (sample: ReturnType<typeof wheel>, offset: number) => {
+      const at = z + dir * offset;
+      const { lift, hit, seam } = sample(x, at, c.userData.speed || 0, dt, 0);
+      if (hit || seam) {
+        const gain = .48 * (1 - dist(x, at) / 18);
+        if (gain > 0) contact(hit, seam, gain);
+      }
+      return level(x, at) + lift;
+    };
+    const hubs = axleOffsets(1.39, 0.34, (q) => {
+      const at = z + dir * q;
+      return level(x, at) + bumpHeight(x, at, 0.335, 0);
+    });
+    const front = carAxle(carAxles[i].front, hubs.front);
+    const rear = carAxle(carAxles[i].rear, hubs.rear);
+    c.position.y = (front + rear) / 2 + hubs.drop;
+    c.rotation.set(-Math.asin(T.MathUtils.clamp((front - rear) / 2.78, -1, 1)), i ? 0 : pi, 0, "YXZ");
+  });
   let prompt = "WASD 行走　Shift 跑　点击转视角　H 隐藏";
   const nearBike = dist(p.bx, p.bz) <= bikeReach;
   if (p.status === 3 && !p.ride && !nearBike)
@@ -535,6 +584,7 @@ function frame(dt: number) {
       -Math.sin(pitch),
       -Math.cos(p.yaw) * Math.cos(pitch),
     );
+  if (p.ride) eye.y += .28 * (bike.g.position.y - y);
   let len = p.ride ? 5.38 : 5.04;
   for (let q = 0.14; q < len; q += 0.115) {
     let v = eye.clone().addScaledVector(dir, -q);
