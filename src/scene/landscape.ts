@@ -1,3 +1,4 @@
+import {labApron} from './labDetails'
 import {southLabPaving} from './southLabSite'
 import * as T from 'three'
 import {clockTime,sheet,texture,wetness,world} from './engine'
@@ -74,6 +75,7 @@ function landscapeMaterial(){
     vec3 turf=diffuseColor.rgb*mix(lowland,woods,ridge)*(.71+1.4*patches);
     vec3 tar=texture2D(paving,ground/5.95).rgb*vec3(.76,.79,.82);
     vec3 shoulder=mix(turf,vec3(.31,.29,.25),path.b);
+    ${labApron}
     diffuseColor.rgb=mix(shoulder,tar,path.r)+path.g*vec3(.76,.57,.27);
     diffuseColor.rgb*=1.-rain*(.18+.24*path.r);
    `).replace('#include <roughnessmap_fragment>',`

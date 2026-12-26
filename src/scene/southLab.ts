@@ -1,3 +1,4 @@
+import {labDetails} from './labDetails'
 import * as T from 'three'
 import {texture,glow} from './engine'
 import {addWalkSurface,bounds,obstacle} from './site'
@@ -178,4 +179,5 @@ export function prepareSouthLab(scene:T.Group){
   })
   scene.add(batch)
  }
+ labDetails(scene)
 }
