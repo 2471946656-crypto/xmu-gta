@@ -1,3 +1,4 @@
+import {drawNorthwestPaths} from './northwestSite'
 import {sportsMounted,sportsCut} from './sportsSite'
 import {drawNanguangPaths,nanguangPaving,nanguangActive} from './nanguangSite'
 import {drawFurongPaths} from './furongSite'
@@ -70,6 +71,7 @@ function roadMask(){
   drawFurongPaths(c)
   drawOceanPaths(c)
   drawNortheastPaths(c)
+  drawNorthwestPaths(c)
   drawBaminPaths(c)
   drawMedPaths(c)
   drawNorthPaths(c)

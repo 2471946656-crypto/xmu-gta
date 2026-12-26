@@ -1,3 +1,4 @@
+import {northwestPads} from './northwestSite'
 import {residencePads} from './nanguangSite'
 import {furongPads} from './furongSite'
 import {southLabPads} from './southLabSite'
@@ -57,6 +58,7 @@ export const buildingPads:Pad[]=[
  ...southLabPads(roadGrade),
  ...oceanPads(roadGrade),
  ...northeastPads(roadGrade),
+ ...northwestPads(roadGrade),
  ...axisPads(roadGrade),
  ...baminPads(roadGrade),
  ...medPads(roadGrade),
