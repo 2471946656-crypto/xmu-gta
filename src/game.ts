@@ -1,6 +1,7 @@
 import { sportsFloor, sportsMounted } from "./scene/sportsSite";
 import { restoreSouthLab } from "./scene/southLab";
 import { restoreAxis } from "./scene/axis";
+import { installSorting } from "./scene/sorting";
 import { cameraFloor, restoreBikeHeading } from "./scene/site";
 import { clearSouthOverlap, southRevision } from "./scene/campus";
 import { updateTerrain } from "./scene/landscape";
@@ -230,6 +231,8 @@ function clearKitOverlap() {
   else if (!p.ride && inside(p.x, p.z, .43)) p.x = -10.6;
 }
 void jingxianKit().then(clearKitOverlap).catch(error => console.warn("Failed to load XmuKit", error));
+let sorting: Awaited<ReturnType<typeof installSorting>> | undefined;
+void installSorting().then(asset => { sorting=asset; clearKitOverlap(); }).catch(error => console.warn("Failed to load sorting stations",error));
 function load() {
   try {
     let a = JSON.parse(localStorage.getItem("jingxian1")!);
@@ -367,6 +370,7 @@ function frame(dt: number) {
   const hasSports = sportsMounted.value > 0;
   if (!hadSports && hasSports && vY === 0) y = sportsFloor(p.x, p.z) ?? y;
   hadSports = hasSports;
+  sorting?.update(p.x,p.z);
   let shelter = updateCat(t, p);
   if (t > timer) toast.textContent = "";
   updateTerrain(p.x, p.z);

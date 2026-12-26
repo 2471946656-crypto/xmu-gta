@@ -578,6 +578,29 @@
       "usedBy": [
         "src/scene/med.ts"
       ]
+    },
+    {
+      "id": "props-sorting",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/PropsSorting.blend",
+      "export": "art/exports/PropsSorting.glb",
+      "output": "public/PropsSorting.glb",
+      "sources": [
+        "art/source/props_sorting.py",
+        "art/source/sorting_export.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16"
+      ],
+      "origin": "Original four-stream sorting station and geometric pictograms. Two linked placements on Jingxian Road.",
+      "license": "Project-original geometry, no external textures",
+      "usedBy": [
+        "src/scene/sorting.ts"
+      ]
     }
   ],
   "materialSets": [
