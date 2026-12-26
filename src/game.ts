@@ -294,8 +294,14 @@ function frame(dt: number) {
     }
     let da =
       side * dt * 1.63 * Math.min(1, Math.abs(speed) * 0.74) * Math.sign(speed);
-    p.heading += da;
-    p.yaw += da;
+    // Turning can sweep a wheel into a wall even when translation is rejected.
+    const next = p.heading + da;
+    if (da && ![0.55, -0.55].some((q) =>
+      blocked(p.x + q * Math.sin(next), p.z - q * Math.cos(next), 0.39)
+    )) {
+      p.heading = next;
+      p.yaw += da;
+    }
     dx = Math.sin(p.heading);
     dz = -Math.cos(p.heading);
   } else {

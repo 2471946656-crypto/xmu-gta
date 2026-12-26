@@ -46,13 +46,13 @@ export function welcomeCat({loader, world, prepare, bounds, level}:typeof import
     prepare(scene)
     model = scene
   }).catch(error=>console.warn('Failed to load campus cat',error))
-  return (t:number,p:{x:number,z:number,bx:number,bz:number,ba:number,mode:number})=>{
+  return (t:number,p:{x:number,z:number,bx:number,bz:number,ba:number,ride:boolean,mode:number})=>{
     if (!pose || !model) return
     const {x,z,bx,bz,ba,mode} = p
     // Old saves can put a student or parked bike inside the new shelter.
     // Wait for the entire footprint to clear before adding either mesh or wall.
     const nearBike = Math.abs(bx-X)<1.5 && Math.abs(bz-Z)<1.5
-    if (occupied(x,z,.43) || (nearBike && (occupied(bx,bz,.39) ||
+    if (occupied(x,z,p.ride ? .39 : .43) || (nearBike && (occupied(bx,bz,.39) ||
       occupied(bx+.55*Math.sin(ba),bz-.55*Math.cos(ba),.39) ||
       occupied(bx-.55*Math.sin(ba),bz+.55*Math.cos(ba),.39)))) {
       remove?.()

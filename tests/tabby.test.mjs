@@ -55,7 +55,7 @@ test('one small collision footprint stays clear of the check-in desk and walking
     loader:{loadAsync:async()=>({scene:model.clone()})},
     bounds:(...box)=>{obstacles.push(box);return ()=>obstacles.pop()}})
   await Promise.resolve()
-  const person = {x:12,z:-33,bx:10.82,bz:-71.6,ba:0,mode:1}
+  const person = {x:12,z:-33,bx:10.82,bz:-71.6,ba:0,ride:false,mode:1}
   update(0,{...person,x:13.28,z:-33.2})
   assert.equal(obstacles.length,0)
   update(.1,person)
@@ -69,5 +69,21 @@ test('one small collision footprint stays clear of the check-in desk and walking
   assert.equal(obstacles.length,0)
   assert.equal(world.children.length,0)
   update(.3,person)
+  assert.equal(obstacles.length,1)
+  // The same 40 cm gap admits a bicycle but overlaps a pedestrian.
+  const pass = { ...person, x:r+.40, z:-33.2, bx:r+.40, bz:-33.2, ride:true }
+  for (let i=0;i<101;i++) {
+    const z = -34.2 + i*.02
+    update(.4+i/60,{...pass,z,bz:z})
+    assert.equal(obstacles.length,1)
+    assert.equal(world.children.length,1)
+  }
+  update(3,{...pass,ride:false})
+  assert.equal(obstacles.length,0)
+  update(4,pass)
+  assert.equal(obstacles.length,1)
+  update(5,{...pass,ba:Math.PI/2})
+  assert.equal(obstacles.length,0)
+  update(6,pass)
   assert.equal(obstacles.length,1)
 })
