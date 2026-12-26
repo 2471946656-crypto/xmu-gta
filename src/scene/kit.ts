@@ -5,6 +5,7 @@ import { bounds, level } from './site'
 import { moduleWidth, registerSpeedBump } from './surface_physics'
 
 type Placement = { name: string; x: number; z: number; heading?: number }
+export const jingxianKitPrefix = 'Kit_Jingxian_'
 Object.assign(normalSurfaces, {
   KitBark: ['bark', 1, 1, 0.6],
   KitPalm: ['palm', 1, 1, 0.6],
@@ -23,7 +24,11 @@ const solids: Record<string, [number, number, number]> = {
 }
 
 // Each call owns the GLB resources. Only the engine texture cache outlives a district.
-export async function scatterKit(items: Placement[], ground = elevation) {
+export async function scatterKit(
+  items: Placement[],
+  ground = elevation,
+  recovery?: { recoverOnLoad: true; tagPrefix: string },
+) {
   const { scene } = await loader.loadAsync('/XmuKit.glb')
   const root = new T.Group()
   root.name = 'XmuKit'
@@ -77,7 +82,8 @@ export async function scatterKit(items: Placement[], ground = elevation) {
         const [r, d, height] = solids[name] ?? [0.33, 0.33, 4]
         const w = Math.abs(c) * r + Math.abs(s) * d,
           h = Math.abs(s) * r + Math.abs(c) * d
-        clean.push(bounds(x - w, x + w, z - h, z + h, height, name))
+        const tag = recovery ? name.replace(/^Kit_/, recovery.tagPrefix) : name
+        clean.push(bounds(x - w, x + w, z - h, z + h, height, tag, recovery))
       }
       model.traverse((o) => {
         if (!(o instanceof T.Mesh)) return
@@ -127,5 +133,5 @@ export function jingxianKit() {
       { name: 'Kit_Bench_Stone', x: -12.93, z, heading: -Math.PI / 2 },
     )
   }
-  return scatterKit(items, level)
+  return scatterKit(items, level, { recoverOnLoad: true, tagPrefix: jingxianKitPrefix })
 }

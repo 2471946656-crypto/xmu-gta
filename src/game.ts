@@ -1,5 +1,5 @@
 import { wheel, bumpHeight, axleOffsets } from "./scene/surface_physics";
-import { jingxianKit } from "./scene/kit";
+import { jingxianKit, jingxianKitPrefix } from "./scene/kit";
 import { contact, travel } from "./sound";
 import * as T from "three";
 import {
@@ -8,6 +8,7 @@ import {
   renderer,
   architecture,
   obstacle, plan,
+  junction, roadEdge,
   level,
   light,
   pi,
@@ -34,7 +35,8 @@ const bike = cycle(),
   helpers = [human(1, true), human(2, true), human(3, true)],
   crowd = Array.from({ length: 14 }, (_, i) => human(i)),
   cars = [car(0xe6e6db), car(0x355775)];
-const axles = (r = 0.338) => ({ front: wheel(r), rear: wheel(r) });
+const street = { junction, roadEdge, sidewalk: plan.sidewalk };
+const axles = (r = 0.338) => ({ front: wheel(r, street), rear: wheel(r, street) });
 let cycleAxles = axles();
 const carAxles = [axles(0.335), axles(0.335)];
 world.add(caseObj);
@@ -166,7 +168,7 @@ function validPoint(v: unknown) {
 // Old saves can place either wheel or the player inside new street furniture.
 // In this short stretch x=-10.6 is the clear lane between benches and tactile paving.
 function clearKitOverlap() {
-  const inside = (x:number,z:number,r:number) => obstacle(x,z,r).startsWith("Kit_");
+  const inside = (x:number,z:number,r:number) => obstacle(x,z,r).startsWith(jingxianKitPrefix);
   const bikeInside = [-.55,0,.55].some(distance =>
     inside(p.bx + distance*Math.sin(p.ba), p.bz - distance*Math.cos(p.ba), .39));
   if (bikeInside) p.bx = -10.6;
@@ -370,13 +372,13 @@ function frame(dt: number) {
   }
   const axle = (sample: ReturnType<typeof wheel>, distance: number) => {
     const x = p.bx + distance * Math.sin(p.ba), z = p.bz - distance * Math.cos(p.ba);
-    const { lift, hit, seam } = sample(x, z, p.ride ? speed : 0, dt);
+    const { lift, hit, seam } = sample(x, z, p.ride ? speed : 0, dt, p.ba);
     if (p.ride) contact(hit, seam);
     return level(x, z) + lift;
   };
   const offsets = axleOffsets(0.55, 0.338, (q) => {
     const x = p.bx + q * Math.sin(p.ba), z = p.bz - q * Math.cos(p.ba);
-    return level(x, z) + bumpHeight(x, z, 0.338);
+    return level(x, z) + bumpHeight(x, z, 0.338, p.ba);
   });
   const f = axle(cycleAxles.front, offsets.front), b = axle(cycleAxles.rear, offsets.rear);
   bike.g.position.set(p.bx, (f + b) / 2 + offsets.drop, p.bz);
@@ -477,13 +479,16 @@ function frame(dt: number) {
     if (z > -7) z = -306;
     const carAxle = (sample: ReturnType<typeof wheel>, offset: number) => {
       const at = z + dir * offset;
-      const { lift, hit } = sample(x, at, c.userData.speed, dt);
-      if (hit) contact(hit, 0, .48 * Math.max(0, 1 - dist(x, at) / 18));
+      const { lift, hit, seam } = sample(x, at, c.userData.speed, dt, 0);
+      if (hit || seam) {
+        const gain = .48 * (1 - dist(x, at) / 18);
+        if (gain > 0) contact(hit, seam, gain);
+      }
       return level(x, at) + lift;
     };
     const hubs = axleOffsets(1.39, 0.34, (q) => {
       const at = z + dir * q;
-      return level(x, at) + bumpHeight(x, at, 0.335);
+      return level(x, at) + bumpHeight(x, at, 0.335, 0);
     });
     const front = carAxle(carAxles[i].front, hubs.front);
     const rear = carAxle(carAxles[i].rear, hubs.rear);
