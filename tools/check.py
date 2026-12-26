@@ -35,8 +35,8 @@ _FORBIDDEN_PATH_GLOBS = [
     "refs/terrain/plan.png",
     "对照.html",
     "操作说明.txt",
-    ".env",
-    ".env.*",
+    "**/.env",
+    "**/.env.*",
     "*.pem",
     "*.key",
     "*.crt",
@@ -126,7 +126,7 @@ def scan_candidate_paths(paths: list[str], root: Path = ROOT) -> tuple[list[str]
     errors: list[str] = []
     warnings: list[str] = []
     for raw in paths:
-        rel = raw.replace("\\", "/").lstrip("./")
+        rel = raw.replace("\\", "/").removeprefix("./")
         if not rel:
             continue
         if is_forbidden_path(rel):

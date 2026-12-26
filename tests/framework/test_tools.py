@@ -134,6 +134,19 @@ class CheckTests(unittest.TestCase):
         issues = check.scan_text_for_leaks(f'p = "{sample_home}"\nt = "{sample_tok}"\n', "sample.py")
         self.assertEqual(len(issues), 2)
 
+    def test_candidate_scan_covers_dotfiles(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            workflow = root / ".github" / "workflows" / "ci.yml"
+            workflow.parent.mkdir(parents=True)
+            workflow.write_text("token: ghp_" + "A" * 24 + "\n", encoding="utf-8")
+            blocked = [".env", ".env.local", "web/.env", ".work/job.log", ".cache/deps/three.js"]
+            errors, _ = check.scan_candidate_paths([*blocked, "./.env", ".github/workflows/ci.yml"], root)
+            self.assertEqual(errors, [
+                *(f"forbidden path in git candidate set: {rel}" for rel in [*blocked, ".env"]),
+                ".github/workflows/ci.yml:1: possible secret/token detected",
+            ])
+
     def test_compare_metric_warns_above_ratio(self):
         warns = []
         check.compare_metric("gate", 125, 100, 0.2, warns)
