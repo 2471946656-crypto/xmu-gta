@@ -42,3 +42,11 @@ npm run audit:blend
 python3 tools/slot --budget 2000,600,400 node tests/terrain/sports.mjs
 python3 tools/slot --budget 3200,700,510 blender --factory-startup -b -t 3 --disable-autoexec --python-exit-code 1 -P tests/terrain/sports_render.py
 ```
+
+## 复查草皮、跑道与球场
+
+| 主席台及内场 | 篮球场 |
+| --- | --- |
+| ![草丝及跑道](refined.jpg) | ![球场涂层](refined-court.jpg) |
+
+原先近处的草皮、塑胶和球场面漆只靠色块区分。现在按场地实际米制坐标生成草丝与簇纹、跑道颗粒、球场面漆。跑道磨损带从两段直道延伸至弯道，按 1.22 米道宽重复。缩小时按像素覆盖范围逐级衰减颗粒，保留白线。实例和普通网格均使用完整的世界矩阵。材质增加像素计算，沿用原有贴图和几何。相同晴天跟随机位复拍，主席台仍为 180 次绘制、771,348 个三角形，篮球场 174 次、605,462 个三角形。
