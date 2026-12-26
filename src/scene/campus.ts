@@ -3,6 +3,7 @@ import { world, cam, renderer, loader, prepare, normalSurfaces, glow, texture, s
 import {elevation} from './terrain'
 import {addWalkSurface,bounds} from './site'
 import {streamDistricts,type District} from './stream'
+import westPads from './informatics-west.json'
 
 Object.assign(normalSurfaces, {
  CampusPearl: ['campus-granite', 4.16, 3.57, .62],
@@ -11,6 +12,10 @@ Object.assign(normalSurfaces, {
  CampusCut: ['cut', 1.63, 1.63, .36],
  CampusPale: ['cut', 2.86, 2.86, .17],
  CampusPiers: ['masonry', 3.5, 3.5, .35],
+ IW_Paving: ['sidewalk', 3.6, 3.6, .42],
+ IW_Grass: ['grass', 3.8, 3.8, .45],
+ IW_Hedge: ['grass', 1.4, 1.4, .32],
+ IW_Leaf: ['grass', 1.4, 1.4, .32],
 })
 
 // Independent, view-dependent interiors behind the opaque glass. Local UVs span a
@@ -220,7 +225,6 @@ class Frontage extends T.LOD{
 function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation) {
  scene.name=d.id
  prepare(scene)
- if(!d.parcels)return
  const seen=new Set<T.Material>()
  scene.traverse(node=>{
   if (!(node instanceof T.Mesh)) return
@@ -231,8 +235,10 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
   if (m.name==='CampusGlass') glazing(m)
   if (m.name==='CampusVent') perforated(m)
   if (m.name==='CampusLamp') glow(m,0xffddaa,2.65)
+  if (m.name==='IW_Brass') glow(m,0xffad55,.53)
   if (m.name==='CampusInsignia') m.map=signage()
  })
+ if(!d.parcels)return
  const parts:T.Object3D[]=[]
  const plots=new Map<string,T.Group>()
  for(const node of [...scene.children]){
@@ -268,7 +274,63 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
 // New world-space GLBs need only a URL and streaming bounds. The existing
 // architecture exports also have per-building pads and authored facade LODs.
 type CampusDistrict=District & {parcels?:boolean}
+
+// InformaticsWest.glb carries the same rectangles used to build each tread,
+// ramp and wall. Blender local +Y points inward and west maps to -Z.
+function westCollisions(){
+ const remove:(()=>void)[]=[]
+ const floors:((x:number,z:number)=>number|undefined)[]=[]
+ const district=world.getObjectByName('informatics-west')!
+ district.traverse(node=>{
+  const {iwWalls,iwFloors}=node.userData
+  if(!iwWalls)return
+  for(let i=0;i<iwFloors.length;i+=7){
+   const [x,z,w,d,a,h,slope]=iwFloors.slice(i,i+7)
+   const c=Math.cos(a),s=Math.sin(a)
+   floors.push((X,Z)=>{
+    const u=c*(X-x)-s*(Z-z),v=-s*(X-x)-c*(Z-z)
+    if(Math.abs(u)<=w/2+.0001&&Math.abs(v)<=d/2+.0001)return h+v*slope
+   })
+  }
+  for(let i=0;i<iwWalls.length;i+=6){
+   const [x,z,w,d,a,h]=iwWalls.slice(i,i+6)
+   const c=Math.cos(a),s=Math.sin(a)
+   const corners=[[-1,-1],[1,-1],[1,1],[-1,1]].map(([u,v])=>
+    [x+(u*w*c-v*d*s)/2,z-(u*w*s+v*d*c)/2])
+   // site.bounds is axis-aligned. Slice the rotated polygon into narrow
+   // strips so a courtyard or a passage underneath a canopy stays open.
+   const start=Math.min(...corners.map(p=>p[1])),end=Math.max(...corners.map(p=>p[1]))
+   for(let lo=start;lo<end;lo+=.25){
+    const hi=Math.min(lo+.25,end),xs:number[]=[]
+    corners.forEach(([u,v],j)=>{
+     const [r,t]=corners[(j+1)%4]
+     if(v>=lo&&v<=hi)xs.push(u)
+     for(const edge of [lo,hi]){
+      const f=(edge-v)/(t-v)
+      if(f>0&&f<1)xs.push(u+f*(r-u))
+     }
+    })
+    remove.push(bounds(Math.min(...xs),Math.max(...xs),lo,hi,h,'西门片区'))
+   }
+  }
+ })
+ remove.push(addWalkSurface((x,z)=>{
+  let top:number|undefined
+  for(const surface of floors){
+   const y=surface(x,z)
+   if(y!==undefined&&(top===undefined||y>top))top=y
+  }
+  return top
+ }))
+ return ()=>remove.forEach(fn=>fn())
+}
+
 export const districts:CampusDistrict[]=[
+ {
+  id:'informatics-west',url:'/InformaticsWest.glb',
+  bounds:westPads.map(p=>p.bounds as [number,number,number,number]),
+  loadRadius:195,unloadRadius:245,collisions:westCollisions,
+ },
  {
   id:'campus',url:'/Campus.glb',parcels:true,
   bounds:[campusParcels.E05.bounds],loadRadius:145,unloadRadius:185,
