@@ -11,6 +11,15 @@
 专项测试用成品 GLB 的灯罩中心核对四个投影，平面偏差均小于 1 毫米。思源谷、凌云坡道、芙蓉湖、山海全景四个预设机位的近景树冠分别有 207、69、33、0 株，共 8,684 株的变换和颜色逐株一致，无重复栽植。四处样本中最多增加 37,260 个三角面和一个实例批次，远眺时近景批次隐藏。以上统计只计场景几何体，实际帧率仍需在目标设备复验。
 
 [三组同机位对比](previews/scene-polish/)均从生产包读取 1920×1080 的游戏画布。敬贤路灯下石板的 80×50 像素区域（左上角 770, 568）由平均灰度 19.6 升至 69.5，右侧车道对照区域（1410, 569）两次均为 20.8。读数取自 8 位 JPEG，仅用于复核变化范围。凌云坡道和拉近后的思源谷两张图各多两次绘制，计入一次阴影。远坡沿用原轮廓。
+## 翔安西门与信息学院 · #9
+
+2026-12-26，Windows x64、Blender 5.2.2 LTS、Node 22.23.2、Chrome WebGL2。作者自测，待独立复验。
+
+- [首轮小样及发起人反馈](https://github.com/dangzitou/xmu-gta/issues/9#issuecomment-8089348268)。保留 3 号楼门廊和纵深，楼名字色改为古铜色，夜间加暖色自发光。对照[正立面](previews/informatics-west/blender-front.png)、[入口近景](previews/informatics-west/blender-detail.png)、[斜视全景](previews/informatics-west/blender-oblique.png)与[后场](previews/informatics-west/blender-rear.png)。
+- 复用 #13 的地形和道路，西门广场、3/5 号楼、1 号楼铺装相对东门标高分别为 −0.10、2.30 和 4.25 米。调整台地范围以消除 4/6 号楼边缘悬空，延长坡肩过渡，南强西路走原线。门外同机位[补铺前](previews/informatics-west/engine-before-gate.jpg)与[补铺后](previews/informatics-west/engine-gate.jpg)可对比斑马线、路灯和车行入口。
+- 以压缩后模型的铺装、台阶和坡道向下射线核对游戏脚底高度，291 个可通行采样点最大差 1.33 毫米以内。对接地形的后坡取草坡与地形较高值，未计入上述硬地采样。距地块 195 米加载、245 米外卸载。连续两次进出后检查碰撞及步行面回收。
+- [晴](previews/informatics-west/engine-sunny.jpg)、[雨](previews/informatics-west/engine-rain.jpg)、[夜](previews/informatics-west/engine-night.jpg)同机位，另见[停车区和水池](previews/informatics-west/engine-pool.jpg)。用隔离浏览器临时存档定位，保持公开角色、普通跟随相机和阴影。以西门广场约 (−329.39, −1982.40) 为起点，初始朝向 −167°，按 W 上行、B 掉头、T 切换天气，三段各约 20.4 秒。雨天段走反向，天气之间不作严格性能对比。
+- RTX 4060 Laptop GPU、1920×1080、1 倍渲染。开发服务器首进约 4.34 秒，读档至地块挂载约 128 毫秒。预热后 61.24 秒采样 3675 帧，三段均约 60 FPS，P95 均为 16.8 毫秒。最慢 1% 帧平均耗时折算分别为 59.0、58.8、59.0 FPS。路线峰值 497 次绘制、约 131 万三角面，未出现超过 45 毫秒的帧。模型 395398 三角面，压缩后 7962152 字节。未取得可靠的显存驻留读数。楼座为[图面估算](../refs/来源.md)，反向窗格和挡墙高差仍需现场复核。
 
 ## 敬贤路斑马线 · 行人避车和通行恢复
 

@@ -1,0 +1,10 @@
+[
+  {"id":"iw-1","bounds":[-498,-437,-1998,-1932],"height":4.19,"transition":15},
+  {"id":"iw-2-4-gate","bounds":[-428,-180,-2048,-1955],"height":-0.16,"transition":9},
+  {"id":"iw-6","bounds":[-205,-62,-2030,-1932],"height":-0.16,"transition":10},
+  {"id":"iw-6-court","bounds":[-172,-90,-1944,-1906],"height":-0.16,"transition":9},
+  {"id":"iw-4-court","bounds":[-272,-225,-1960,-1946],"height":-0.16,"transition":8},
+  {"id":"iw-3-east","bounds":[-411,-303,-1880,-1834],"height":2.24,"transition":38},
+  {"id":"iw-3","bounds":[-413,-282,-1946,-1827],"height":2.24,"transition":9},
+  {"id":"iw-5","bounds":[-282,-215,-1890,-1801],"height":2.24,"transition":43}
+]

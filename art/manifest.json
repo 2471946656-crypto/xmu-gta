@@ -211,6 +211,42 @@
       ]
     },
     {
+      "id": "informatics-west",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/InformaticsWest.blend",
+      "export": "art/exports/InformaticsWest.glb",
+      "output": "public/InformaticsWest.glb",
+      "sources": [
+        "art/source/informatics_west.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/informatics-west.json",
+        "src/scene/survey.json",
+        "public/materials/campus-granite.webp",
+        "public/materials/campus-roof.webp",
+        "public/materials/campus-roof-n.webp",
+        "public/materials/campus-brick.webp",
+        "public/materials/masonry.webp",
+        "public/materials/cut.webp",
+        "public/materials/grass.webp",
+        "public/materials/sidewalk.webp"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Xiangan west gate, Informatics 1–6 and terraces. XMU 2024 plan and 2022 aerial views, footprint checks © OpenStreetMap contributors, project GLO-30 relief. See refs/来源.md.",
+      "license": "Project-original meshes; map data © OpenStreetMap contributors (ODbL), https://www.openstreetmap.org/copyright",
+      "usedBy": [
+        "src/scene/campus.ts"
+      ]
+    },
+    {
       "id": "xmu-kit",
       "visibility": "public",
       "kind": "runtime-glb",
