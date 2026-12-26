@@ -436,6 +436,35 @@
         "src/scene/campus.ts",
         "src/scene/southLab.ts"
       ]
+    },
+    {
+      "id": "xa-ocean-eco",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/XA_OceanEco.blend",
+      "export": "art/exports/XA_OceanEco.glb",
+      "output": "public/XA_OceanEco.glb",
+      "sources": [
+        "art/source/xa_ocean_eco.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py",
+        "tests/terrain/ocean_profile.mjs"
+      ],
+      "inputs": [
+        "src/scene/xiangan.json",
+        "src/scene/survey.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Project-original science courts and bridges. Placement estimates from the campus map and OpenStreetMap contributors (ODbL 1.0), see refs/来源.md.",
+      "license": "Project-original",
+      "usedBy": [
+        "src/scene/ocean.ts"
+      ]
     }
   ],
   "materialSets": [

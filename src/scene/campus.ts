@@ -2,6 +2,7 @@ import {prepareSports,sportsDistrict} from './sports'
 import {nanguangDistrict,prepareNanguang} from './nanguang'
 import {furongDistrict,prepareFurong} from './furong'
 import {southLabDistrict,prepareSouthLab} from './southLab'
+import {oceanDistrict,prepareOcean} from './ocean'
 import * as T from 'three'
 import { world, cam, renderer, loader, prepare, normalSurfaces, glow, texture, sheet, darkness, wetness } from './engine'
 import {elevation} from './terrain'
@@ -341,8 +342,8 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
  scene.name=d.id
  prepare(scene)
  if(d.id===nanguangDistrict.id)return prepareNanguang(scene,glazing)
- const sports=d.id===sportsDistrict.id,furong=d.id===furongDistrict.id,infoWest=d.id==='informatics-west',southLab=d.id===southLabDistrict.id
- if(!d.parcels&&!sports&&!furong&&!infoWest&&!southLab)return
+ const sports=d.id===sportsDistrict.id,furong=d.id===furongDistrict.id,infoWest=d.id==='informatics-west',southLab=d.id===southLabDistrict.id,ocean=d.id===oceanDistrict.id
+ if(!d.parcels&&!sports&&!furong&&!infoWest&&!southLab&&!ocean)return
  const seen=new Set<T.Material>()
  scene.traverse(node=>{
   if (!(node instanceof T.Mesh)) return
@@ -360,6 +361,7 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
  if(furong)return prepareFurong(scene)
  if(infoWest)return
  if(southLab)return prepareSouthLab(scene)
+ if(ocean)return prepareOcean(scene)
  const parts:T.Object3D[]=[]
  const plots=new Map<string,T.Group>()
  instancePlantings(scene)
@@ -452,6 +454,7 @@ export const districts:CampusDistrict[]=[
  nanguangDistrict,
  furongDistrict,
  southLabDistrict,
+ oceanDistrict,
  {
   id:'informatics-west',url:'/InformaticsWest.glb',
   bounds:westPads.map(p=>p.bounds as [number,number,number,number]),
