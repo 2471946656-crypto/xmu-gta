@@ -1,3 +1,4 @@
+import { header, labelStrip } from './sortingLabels'
 import * as T from 'three'
 import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 import { loader, world } from './engine'
@@ -38,10 +39,22 @@ function bake(node: T.Object3D) {
     for (const key of Object.keys(g.attributes))
       if (key !== 'normal' && key !== 'position') g.deleteAttribute(key)
     const data = new Float32Array(g.attributes.position.count * 3)
-    for (let i = 0; i < data.length; i += 3) o.material.color.toArray(data, i)
+    const pos = g.attributes.position
+    const uv = new T.BufferAttribute(new Float32Array(pos.count * 2), 2)
+    const paint = o.material.color as T.Color
+    for (let i = 0; i < pos.count; i++) {
+      const y = pos.getY(i)
+      // Contact shade on the plinth and the return below the drip edge.
+      const shade = .77 + .23 * T.MathUtils.smoothstep(y, .05, .32)
+        - .18 * T.MathUtils.smoothstep(y, .82, 1.05) * (1 - T.MathUtils.smoothstep(y, 1.06, 1.2))
+      data.set([paint.r*shade, paint.g*shade, paint.b*shade], 3*i)
+      uv.setXY(i, .5, .08)
+    }
+    g.setAttribute('uv', uv)
     g.setAttribute('color', new T.BufferAttribute(data, 3))
     parts.push(g)
   })
+  if (node.name === 'PropsSorting') parts.push(header())
   const result = mergeGeometries(parts)
   for (const part of parts) part.dispose()
   if (!result?.attributes.position) throw Error('Invalid sorting station')
@@ -50,7 +63,8 @@ function bake(node: T.Object3D) {
 export async function installSorting() {
   const { scene } = await loader.loadAsync('/PropsSorting.glb')
   scene.updateMatrixWorld(true)
-  const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.56 })
+  const ink = labelStrip()
+  const material = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.56, map: ink })
   const meshes = ['PropsSorting', 'SortingFar'].map((key) => {
     const root = scene.getObjectByName(key)
     if (!root) throw Error('Missing ' + key)
@@ -103,6 +117,7 @@ export async function installSorting() {
         m.geometry.dispose()
         m.dispose()
       }
+      ink?.dispose()
       material.dispose()
     },
   }

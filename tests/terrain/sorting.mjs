@@ -42,6 +42,19 @@ try {
     } = await installSorting()
     const triangles = [near, far].map((m) => m.geometry.attributes.position.count / 3)
     assert(triangles[1] < triangles[0] * 0.25)
+    // Only the near mesh carries ink. Every unprinted vertex uses the
+    // uncoloured bottom margin, including the distant replacement.
+    for (const mesh of [near, far]) {
+      const { uv, position } = mesh.geometry.attributes
+      assert.equal(uv.count, position.count)
+      const printed = []
+      for (let i = 0; i < uv.count; i++) if (uv.getY(i) > 0.25) printed.push(i)
+      assert.equal(printed.length, mesh === near ? 6 : 0)
+      for (const i of printed) {
+        assert(position.getY(i) > 1.05)
+        assert.equal(uv.getX(i) > 0.5, position.getX(i) > 0)
+      }
+    }
     update(north, -39)
     assert.equal(near.count, 2)
     for (const z of stations) {
