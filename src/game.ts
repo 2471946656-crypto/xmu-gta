@@ -14,11 +14,14 @@ import {
 import { group, cycle, human, car, shadow } from "./people";
 import { bag } from "./scene/cast";
 import { loadPlayer } from "./scene/player";
+import { welcomeCat } from "./scene/npc";
+import * as environment from "./world";
 const hud = document.querySelector("main")!,
   tip = document.querySelector("footer")!,
   info = document.querySelector("aside")!,
   toast = document.querySelector("#toast")!;
 const [player, updateCampus] = await Promise.all([loadPlayer(), architecture()]);
+const updateCat = welcomeCat(environment);
 const root = group(), person = player.root;
 root.add(person);
 shadow(root);
@@ -264,6 +267,7 @@ let camLen = 4.9,
 function frame(dt: number) {
   t += dt;
   updateCampus(p.x, p.z);
+  updateCat(t, p);
   if (t > timer) toast.textContent = "";
   let forward = auto ? 1 : key("KeyW") - key("KeyS"),
     side = key("KeyD") - key("KeyA");

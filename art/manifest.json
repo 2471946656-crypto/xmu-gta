@@ -209,6 +209,28 @@
       ]
     },
     {
+      "id": "npc-tabby",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/NPC_Tabby.blend",
+      "export": "art/exports/NPC_Tabby.glb",
+      "output": "public/npc/Tabby.glb",
+      "sources": [
+        "art/source/npc_tabby.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16"
+      ],
+      "origin": "Original low-poly Xiang'an tabby and sliding rain canopy, procedural geometry and vertex colours",
+      "license": "Project-original",
+      "usedBy": [
+        "src/scene/npc.ts"
+      ]
+    },
+    {
       "id": "nailong-local",
       "visibility": "local-only",
       "kind": "runtime-glb",
