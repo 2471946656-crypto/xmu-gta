@@ -1,0 +1,16 @@
+{
+  "outputs": [
+    {
+      "sha256": "6920083f51bddeb517189196da81288cbdcc7b495ca42126d64fc75ffdfa0f0b",
+      "path": "check.json"
+    }
+  ],
+  "taskId": "glb-check",
+  "schemaVersion": 1,
+  "notes": "Base 28fae04. No Blender required.",
+  "platform": "win32-x64",
+  "toolVersions": {
+    "python": "3.14.8",
+    "node": "24.20.0"
+  }
+}

@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { world, loader, prepare, normalSurfaces, glow, texture, sheet, darkness, wetness } from './engine'
 import {elevation} from './terrain'
+import {addWalkSurface,bounds} from './site'
+import {streamDistricts,type District} from './stream'
 
 Object.assign(normalSurfaces, {
  CampusPearl: ['campus-granite', 4.16, 3.57, .62],
@@ -112,6 +114,37 @@ export const eastSteps=[
  ...[-79.52,-87.5,-95.48].map(z=>({z,x:-31.78,width:6.47,count:2}))
 ].map(p=>({...p,rise:.119,run:.365}))
 
+// E05_North and E05_Court are mirrored about the centre of the building.
+// The Blender model places both on a 14 cm pavement above the surveyed pad.
+function entranceCollisions(){
+ const {bounds:[back,front],pad}=campusParcels.E05
+ const mirror=back+front
+ const base=elevation(...pad)+.14
+ const remove=[addWalkSurface((x,z)=>{
+  const u=Math.max(x,mirror-x)
+  if(u<front||u>-31)return
+  for(const s of eastSteps){
+   if(u>s.x||Math.abs(z-s.z)>s.width/2)continue
+   const tread=Math.min(s.count,1+Math.floor((s.x-u)/s.run))
+   return base+s.rise*tread
+  }
+ })]
+ // Keep projecting piers solid, but recess the blocker at entrances so even
+ // the shorter two-step doors can be approached with a 43 cm player radius.
+ let start=-139.36
+ for(const s of [...eastSteps].sort((a,b)=>a.z-b.z)){
+  const left=s.z-s.width/2,right=s.z+s.width/2
+  remove.push(bounds(-55.41,-32.65,start,left),bounds(back,front,left,right))
+  for(const z of [left,right]){
+   remove.push(bounds(front,s.x+.045,z-.174,z+.174),
+               bounds(mirror-s.x-.045,back,z-.174,z+.174))
+  }
+  start=right
+ }
+ remove.push(bounds(-55.41,-32.65,start,-35.64))
+ return ()=>remove.forEach(fn=>fn())
+}
+
 let signs:T.Texture
 function signage(){
  if(signs)return signs
@@ -184,7 +217,7 @@ class Frontage extends T.LOD{
   }
  }
 }
-function mount(scene:T.Object3D) {
+function mount(scene:T.Object3D,ground:typeof elevation) {
  prepare(scene)
  const seen=new Set<T.Material>()
  scene.traverse(node=>{
@@ -210,7 +243,7 @@ function mount(scene:T.Object3D) {
    root=new T.Group()
    plots.set(id,root)
    root.name='Jingxian_'+id
-   root.position.y=elevation(...plot.pad)
+   root.position.y=ground(...plot.pad)
    scene.add(root)
   }
   root.add(node)
@@ -231,20 +264,58 @@ function mount(scene:T.Object3D) {
  scene.updateMatrixWorld(true)
  world.add(scene)
 }
+// New world-space GLBs need only a URL and streaming bounds. The existing
+// architecture exports also have per-building pads and authored facade LODs.
+type CampusDistrict=District & {parcels?:boolean}
+export const districts:CampusDistrict[]=[
+ {
+  id:'campus',url:'/Campus.glb',parcels:true,
+  bounds:[campusParcels.E05.bounds],loadRadius:145,unloadRadius:185,
+  collisions(){
+   return entranceCollisions()
+  },
+ },
+ {
+  id:'campus-west',url:'/CampusWest.glb',parcels:true,
+  bounds:['E04','E05R','HMA','HMB','HMC','HMS'].map(id=>campusParcels[id].bounds),
+  loadRadius:105,unloadRadius:145,
+  collisions(){
+   const remove=[
+    ...['E04','E05R','HMB','HMS'].map(id=>bounds(...campusParcels[id].bounds)),
+    bounds(-110.5,-33.82,-213.16,-178.84),
+    bounds(-55.36,-34.46,-310.54,-237.46),
+    bounds(-35,-33.12,-281.92,-275.08),
+   ]
+   return ()=>remove.forEach(fn=>fn())
+  },
+ },
+]
+
+function release(scene:T.Group){
+ scene.removeFromParent()
+ const meshes=new Set<T.BufferGeometry>(),materials=new Set<T.Material>()
+ scene.traverse(o=>{
+  if(!(o instanceof T.Mesh))return
+  meshes.add(o.geometry)
+  for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)
+ })
+ // Surface maps and signage are shared by both districts.
+ meshes.forEach(g=>g.dispose())
+ materials.forEach(m=>m.dispose())
+}
+
+function attach(d:CampusDistrict,scene:T.Group,ground:typeof elevation){
+ scene.name=d.id
+ if(d.parcels)mount(scene,ground)
+ else world.add(prepare(scene))
+}
+
+// Game and architecture viewer use the same surveyed pads.
+export function streamCampus(){
+ return streamDistricts(districts,async d=>(await loader.loadAsync(d.url)).scene,
+  (d,scene)=>attach(d,scene,elevation),release)
+}
+
 export async function campus(){
- const assets=await Promise.all(['Campus','CampusWest'].map(name=>loader.loadAsync('/'+name+'.glb')))
- for (const asset of assets) mount(asset.scene)
- const solids:number[][]=[
-  [-55.41,-32.65,-139.36,-35.64],
-  [-110.5,-33.82,-213.16,-178.84],
-  [-55.36,-34.46,-310.54,-237.46],
-  [-35,-33.12,-281.92,-275.08],
- ]
- for (const step of eastSteps){
-  for (const direction of [-1,1]){
-   const z=step.z+direction*(step.width*.5)
-   solids.push([-33,step.x+.045,z-.174,z+.174])
-  }
- }
- return {solids}
+ await Promise.all(districts.map(async d=>attach(d,(await loader.loadAsync(d.url)).scene,elevation)))
 }

@@ -7,15 +7,15 @@
     "test": "tests"
   },
   "scripts": {
-    "test:terrain": "node --experimental-strip-types --test tests/terrain-mesh.mjs && node tests/terrain.mjs && node tests/terrain/bridges.mjs && node tests/terrain/shore.mjs && node tests/terrain/paving.mjs",
+    "test:terrain": "node --experimental-strip-types --test tests/terrain-mesh.mjs && node tests/terrain.mjs && node tests/terrain/bridges.mjs && node tests/terrain/shore.mjs && node tests/terrain/paving.mjs && node tests/terrain/entrances.mjs",
     "pretest": "npm run test:terrain",
     "budget": "python3 tools/budget.py",
-    "pilot": "tools/slot --budget 1940,940,220 blender -b -t 3 --python-exit-code 1 -P tools/pilot.py -- model 1 2",
+    "pilot": "python3 tools/slot --budget 1940,940,220 blender --factory-startup -b -t 3 --disable-autoexec --python-exit-code 1 -P tools/pilot.py -- 1 2",
     "audit:blend": "python3 tools/check.py --blend",
     "pack": "python3 tools/pack.py",
     "check": "python3 tools/check.py --ci",
     "test:types": "tsc --noEmit",
-    "test": "tsc --noEmit && python3 -m unittest discover -s tests/framework -v && python3 tools/check.py --ci",
+    "test": "tsc --noEmit && node --experimental-strip-types --test tests/stream.test.mjs && python3 -m unittest discover -s tests/framework -v && python3 tools/check.py --ci",
     "dev": "vite",
     "build": "tsc --noEmit && vite build && python3 tools/check.py --dist",
     "preview": "vite preview",

@@ -1,0 +1,69 @@
+import test from 'node:test'
+import assert from 'node:assert/strict'
+import {streamDistricts} from '../src/scene/stream.ts'
+
+const district={
+ id:'test',url:'/test.glb',bounds:[[0,10,0,10],[100,110,100,110]],
+ loadRadius:5,unloadRadius:8,
+}
+
+test('nearest footprint, hysteresis and collision lifetime',async()=>{
+ const events=[]
+ const update=streamDistricts([{
+  ...district,
+  collisions(){events.push('walls');return ()=>events.push('remove')},
+ }],async d=>{events.push(d.url);return 1},()=>events.push('mount'),()=>events.push('release'))
+ update(50,50)
+ update(-4,-4)
+ assert.deepEqual(events,[])
+ update(-3,-4)
+ update(0,0)
+ await Promise.resolve()
+ update(18,10)
+ assert.deepEqual(events,['/test.glb','mount','walls'])
+ update(18.01,10)
+ update(20,10)
+ assert.deepEqual(events.slice(3),['remove','release'])
+ update(101,103)
+ await Promise.resolve()
+ assert.deepEqual(events.slice(5),['/test.glb','mount','walls'])
+})
+
+test('moving away during decode releases the asset without mounting it',async()=>{
+ const events=[]
+ const update=streamDistricts([district],async()=>1,()=>events.push('mounted'),()=>events.push('released'))
+ update(1,1)
+ update(50,50)
+ await Promise.resolve()
+ assert.deepEqual(events,['released'])
+})
+
+test('re-entering before completion reuses the pending load',async()=>{
+ let loads=0,mounts=0
+ const update=streamDistricts([district],async()=>++loads,()=>mounts++,()=>{})
+ update(1,1)
+ update(50,50)
+ update(1,1)
+ await Promise.resolve()
+ assert.equal(loads,1)
+ assert.equal(mounts,1)
+})
+
+test('a failed request backs off and retries without interrupting the frame loop',async t=>{
+ const warn=t.mock.method(console,'warn',()=>{})
+ const clock=t.mock.method(performance,'now',()=>100)
+ let attempts=0,mounts=0
+ const update=streamDistricts([district],async()=>{
+  if(++attempts===1)throw Error('offline')
+  return 1
+ },()=>mounts++,()=>{})
+ update(1,1)
+ await Promise.resolve()
+ update(1,1)
+ assert.equal(attempts,1)
+ assert.equal(warn.mock.callCount(),1)
+ clock.mock.mockImplementation(()=>5100)
+ update(1,1)
+ await Promise.resolve()
+ assert.equal(mounts,1)
+})

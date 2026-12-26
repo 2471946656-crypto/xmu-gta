@@ -8,6 +8,18 @@
 2. 不收集任何个人身份信息（禁止在 `result.json` 或提交说明中填写邮箱、手机号、姓名、IP、主机名、用户名或本机绝对路径）。
 3. 任务产物禁止包含 `.blend`、可执行脚本（`.py` / `.sh` / `.js` / `.exe` 等）、`.zip`、私钥、原始参考图或私人模型（`NaiLong` / `Jingxian.glb`）。
 
+## Windows 校准与审计
+
+先确认命令行可以运行 Blender 和 Python 3。若系统只有 `python` 命令，可在仓库根目录依次运行以下命令，分别对应预算检查、校准和只读审计。
+
+```powershell
+python tools/budget.py
+python tools/slot --budget 1940,940,220 blender --factory-startup -b -t 3 --disable-autoexec --python-exit-code 1 -P tools/pilot.py -- 1 2
+python tools/check.py --blend
+```
+
+校准默认读取仓库内的 `art/Calibration.blend`，只向 `.work/` 写入结果。仅在需要重建场景时使用 `npm run pilot -- model`，它会覆盖校准源文件并重新导出 `Hoop.glb`。提交前请用下方的 `verify` 检查图片，旧版渲染的 PNG 可能含有记录本机路径的 `File` 字段，遇到此提示请重新校准。
+
 ## 目录结构与版本隔离
 
 手动提交结果时，请按以下结构存放：
@@ -41,6 +53,8 @@ submissions/<task-id>/<os>-blender<ver>-node<ver>/
   "notes": "Optional sanitized summary with no personal paths."
 }
 ```
+
+`outputs` 须列出该任务在 `tasks/catalog.json` 中 `expectedOutputs` 的全部文件，漏写任何一项都不能通过校验。
 
 ## 校验命令
 

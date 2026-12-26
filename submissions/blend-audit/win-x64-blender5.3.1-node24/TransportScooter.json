@@ -1,0 +1,41 @@
+{
+  "objects": 70,
+  "open_ms": 23.74,
+  "materials": 31,
+  "actions": 0,
+  "meshes": 48,
+  "linked_uses": 0,
+  "collection_instances": 0,
+  "textures": [],
+  "duplicates": [
+    [
+      "Plate_Commuter-1",
+      "Plate_CommuterPark-1"
+    ],
+    [
+      "Commuter_SideStand",
+      "Mini_SideStand"
+    ],
+    [
+      "Mini_StopLight",
+      "MiniPark_StopLight"
+    ],
+    [
+      "Plate_Mini-1",
+      "Plate_MiniPark-1"
+    ],
+    [
+      "CommuterPark_SideStand",
+      "MiniPark_SideStand"
+    ]
+  ],
+  "unused": [],
+  "expensive": [],
+  "uncached": [],
+  "errors": [],
+  "warnings": [],
+  "faces": 36981,
+  "triangles": 77744,
+  "unique_triangles": 77744,
+  "modified_triangles_estimate": 77744
+}

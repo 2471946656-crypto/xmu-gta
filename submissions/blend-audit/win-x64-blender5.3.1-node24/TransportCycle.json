@@ -1,0 +1,25 @@
+{
+  "objects": 21,
+  "open_ms": 21.78,
+  "materials": 27,
+  "actions": 0,
+  "meshes": 13,
+  "linked_uses": 0,
+  "collection_instances": 0,
+  "textures": [],
+  "duplicates": [
+    [
+      "SeatBadge-1",
+      "SeatBadge1"
+    ]
+  ],
+  "unused": [],
+  "expensive": [],
+  "uncached": [],
+  "errors": [],
+  "warnings": [],
+  "faces": 22585,
+  "triangles": 45126,
+  "unique_triangles": 45126,
+  "modified_triangles_estimate": 45126
+}

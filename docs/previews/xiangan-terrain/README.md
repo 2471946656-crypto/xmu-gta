@@ -32,7 +32,7 @@
 
 [![群贤北路桥上骑行起步，晴天](ride-bridge.jpg)](ride-bridge.jpg)
 
-联调时让 `streamCampus()` 使用与预览相同的 `elevation`，为 E04、E05R、HMB、HMS 四片补登记碰撞。离开敬贤路后旧地块已卸载，返回后七组楼座恢复到各自的台地。此时 E04 楼内坐标的碰撞检查返回“建筑”。上述调整仅存在于联调工作区，待上游合并 #28 后同步。
+联调时让 `streamCampus()` 使用与预览相同的 `elevation`，为 E04、E05R、HMB、HMS 四片补登记碰撞。离开敬贤路后旧地块已卸载，返回后七组楼座恢复到各自的台地。此时 E04 楼内坐标的碰撞检查返回“建筑”。上述截图与运行观察来自原联调版本。主线合入 #28 后，本次候选已在 `792e372` 基础上沿用这些接地和碰撞调整。
 
 ## 复验
 
@@ -50,7 +50,7 @@ tools/slot --budget 3300,0,420 blender -b -t 3 --python-exit-code 1 -P tests/ter
 tools/slot --budget 4050,1300,512 node tests/terrain-preview.mjs http://127.0.0.1:5187/
 ```
 
-主游戏在基线 `28fae04` 上仍依赖本地角色。使用可运行的主游戏或与 #28 联调时，运行下列命令从东门按 W 步行 60 秒。将 URL 改为 `http://127.0.0.1:5187/tests/terrain.html` 可单测地形与静态地块。软件渲染需另加 `--swiftshader`。报告标明运行场景、渲染器、实际画布、首载、预热、帧数和计时。样本不足 20 帧时不报 P95，不足 100 帧时不报 1% low。
+主线已采用 #28 的公开角色。启动完整游戏后，运行下列命令从东门按 W 步行 60 秒。将 URL 改为 `http://127.0.0.1:5187/tests/terrain.html` 可单测地形与静态地块。软件渲染需另加 `--swiftshader`。报告标明运行场景、渲染器、实际画布、首载、预热、帧数和计时。样本不足 20 帧时不报 P95，不足 100 帧时不报 1% low。
 
 ```sh
 tools/slot --budget 4050,1300,512 node tests/terrain/performance.mjs http://127.0.0.1:5187/ 60

@@ -10,6 +10,7 @@ import tempfile
 import unittest
 import zlib
 from pathlib import Path
+from unittest.mock import patch
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
@@ -65,15 +66,32 @@ class BudgetTests(unittest.TestCase):
 class SlotTests(unittest.TestCase):
     def test_slot_runs_and_enforces_budget(self):
         slot = ROOT / "tools" / "slot"
-        ok = subprocess.run([str(slot), "--budget", "64,0,8", sys.executable, "-c", "print('ok')"], capture_output=True, text=True)
+        ok = subprocess.run([sys.executable, str(slot), "--budget", "64,0,8", sys.executable, "-c", "print('ok')"], capture_output=True, text=True)
         self.assertEqual(ok.returncode, 0, ok.stderr)
         self.assertIn("ok", ok.stdout)
 
-        bad = subprocess.run([str(slot), "--budget", "9999999,0,8", sys.executable, "-c", "print('no')"], capture_output=True, text=True)
+        bad = subprocess.run([sys.executable, str(slot), "--budget", "9999999,0,8", sys.executable, "-c", "print('no')"], capture_output=True, text=True)
         self.assertNotEqual(bad.returncode, 0)
 
 
 class CheckTests(unittest.TestCase):
+    def test_blender_audit_runs_public_assets_through_python_slot(self):
+        with tempfile.TemporaryDirectory(prefix="audit test ") as td:
+            root = Path(td)
+            public = root / "public scene.blend"
+            public.touch()
+            (root / "private.blend").touch()
+            manifest = {"assets": [
+                {"visibility": "public", "blend": public.name},
+                {"visibility": "local-only", "blend": "private.blend"},
+            ]}
+            with patch("check.subprocess.run") as run:
+                run.return_value.returncode = 0
+                self.assertEqual(check.run_blender_audit(manifest, root, root / "reports"), [])
+                cmd = run.call_args.args[0]
+                self.assertEqual(cmd[:3], [sys.executable, str(root / "tools" / "slot"), "blender"])
+                self.assertEqual(cmd[cmd.index("--") + 1:], [str(root / "reports"), str(public)])
+
     def test_glb_valid_and_nan_detection(self):
         with tempfile.TemporaryDirectory() as td:
             good = Path(td) / "good.glb"
@@ -116,6 +134,45 @@ class CheckTests(unittest.TestCase):
         issues = check.scan_text_for_leaks(f'p = "{sample_home}"\nt = "{sample_tok}"\n', "sample.py")
         self.assertEqual(len(issues), 2)
 
+    def test_home_path_scan_covers_common_forms(self):
+        unix, windows = "/" + "Users/{}/xmu/", "C:\\" + "Users\\{}\\xmu\\"
+        for line in (
+            f"see `{unix.format('alice')}`",
+            f"file://{unix.format('alice')}a.png",
+            unix.format("张三"),
+            windows.format("张三"),
+            windows.format("Alice Smith"),
+        ):
+            self.assertEqual(len(check.scan_text_for_leaks(line, "a.md")), 1, line)
+        for line in ("https://example.com/home/news/", unix.format("<name>"), windows.format("%USERNAME%")):
+            self.assertEqual(check.scan_text_for_leaks(line, "a.md"), [], line)
+
+    def test_candidate_scan_covers_dotfiles(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            workflow = root / ".github" / "workflows" / "ci.yml"
+            workflow.parent.mkdir(parents=True)
+            workflow.write_text("token: ghp_" + "A" * 24 + "\n", encoding="utf-8")
+            blocked = [".env", ".env.local", "web/.env", ".work/job.log", ".cache/deps/three.js"]
+            errors, _ = check.scan_candidate_paths([*blocked, "./.env", ".github/workflows/ci.yml"], root)
+            self.assertEqual(errors, [
+                *(f"forbidden path in git candidate set: {rel}" for rel in [*blocked, ".env"]),
+                ".github/workflows/ci.yml:1: possible secret/token detected",
+            ])
+
+    def test_staged_scan_reads_the_index(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            self.assertEqual(check.scan_staged(root), ([], []))
+            note = root / "docs" / "记录.md"
+            note.parent.mkdir()
+            note.write_text("ghp_" + "A" * 24 + "\n", encoding="utf-8")
+            subprocess.run(["git", "add", "docs"], cwd=root, check=True, capture_output=True)
+            note.write_text("cleaned up but not staged again\n", encoding="utf-8")
+            errors, _ = check.scan_staged(root)
+            self.assertEqual(errors, ["docs/记录.md:1: possible secret/token detected"])
+
     def test_compare_metric_warns_above_ratio(self):
         warns = []
         check.compare_metric("gate", 125, 100, 0.2, warns)
@@ -125,6 +182,28 @@ class CheckTests(unittest.TestCase):
 
 
 class CollabTests(unittest.TestCase):
+    def test_blender_file_stamp_rejected_only_for_submission(self):
+        with tempfile.TemporaryDirectory() as td:
+            sub = Path(td)
+            meta = {
+                "schemaVersion": 1, "taskId": "pilot-calibrate", "toolVersions": {},
+                "platform": "win32-x64", "outputs": [{"path": "1.png"}],
+            }
+            (sub / "result.json").write_text(json.dumps(meta), encoding="utf-8")
+            png = _make_png()
+            source = b"private/scene.blend"
+            for kind, data in [
+                (b"tEXt", b"File\0" + source),
+                (b"zTXt", b"File\0\0" + zlib.compress(source)),
+                (b"iTXt", b"File\0\0\0\0\0" + source),
+            ]:
+                with self.subTest(kind=kind):
+                    (sub / "1.png").write_bytes(png[:33] + _png_chunk(kind, data) + png[33:])
+                    self.assertTrue(collab.check_frames(sub)["ok"])
+                    errors = collab.verify_submission(sub)["errors"]
+                    self.assertTrue(any("File stamp" in e for e in errors))
+                    self.assertNotIn(source.decode(), str(errors))
+
     def test_frame_checker_valid_corrupt_and_stale(self):
         with tempfile.TemporaryDirectory() as td:
             d = Path(td)
@@ -173,6 +252,29 @@ class CollabTests(unittest.TestCase):
             self.assertFalse(bad["ok"])
             self.assertTrue(any("identity field" in e for e in bad["errors"]))
             self.assertTrue(any("disallowed file type" in e for e in bad["errors"]))
+
+    def test_verify_submission_requires_every_expected_output(self):
+        with tempfile.TemporaryDirectory() as td:
+            catalog = Path(td) / "catalog.json"
+            catalog.write_text(json.dumps({"tasks": [{"id": "demo", "expectedOutputs": ["1.json", "1.png"]}]}), encoding="utf-8")
+            sub = Path(td) / "sub"
+            sub.mkdir()
+            (sub / "1.json").write_text("{}", encoding="utf-8")
+            (sub / "1.png").write_bytes(_make_png())
+
+            def verify(*names: str) -> dict:
+                meta = {"schemaVersion": 1, "taskId": "demo", "toolVersions": {}, "platform": "linux-x86_64", "outputs": [{"path": n} for n in names]}
+                (sub / "result.json").write_text(json.dumps(meta), encoding="utf-8")
+                return collab.verify_submission(sub, catalog)
+
+            missing = "expected output not declared in result.json: "
+            self.assertEqual(verify()["errors"], [missing + "1.json", missing + "1.png"])
+            # Present on disk but left out of outputs: its content was never checked.
+            self.assertEqual(verify("1.json")["errors"], [missing + "1.png"])
+            self.assertTrue(verify("1.json", "1.png")["ok"])
+
+            (sub / "1.png").unlink()
+            self.assertEqual(verify("1.json", "1.png")["errors"], ["declared output missing: 1.png"])
 
 
 if __name__ == "__main__":

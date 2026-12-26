@@ -64,14 +64,28 @@ export const normalSurfaces:Record<string,[string,number,number,number]>={
  ChiselStone:['cut',1.53,1.53,1.6],SillStone:['cut',1.55,1.55,.78],SeaBasalt:['cut',1.9,1.9,.42],
  Limestone:['clad',4.1,4.1,.3],Plaster:['cut',2.1,2.1,.24],G603:['masonry',3.2,3.2,.43],WarmTile:['cut',1.48,1.48,.4]
 }
-const treated=new Set<T.Material>()
+const treated=new WeakSet<T.Material>()
 export const lights:{m:T.MeshStandardMaterial;hue:number;intensity:number}[]=[]
-export function glow(m:T.MeshStandardMaterial,hue=0xffdfab,intensity=2){lights.push({m,hue,intensity});return m}
+export function glow(m:T.MeshStandardMaterial,hue=0xffdfab,intensity=2){
+ m.emissive.setHex(hue)
+ m.emissiveIntensity=darkness.value*intensity
+ const lamp={m,hue,intensity}
+ lights.push(lamp)
+ m.addEventListener('dispose',()=>{
+  const i=lights.indexOf(lamp)
+  if(i>=0)lights.splice(i,1)
+ })
+ return m
+}
 export function prepare(root:T.Object3D){
  root.traverse(o=>{
   if(!(o instanceof T.Mesh))return
-  const m=o.material as T.MeshStandardMaterial
   o.receiveShadow=o.castShadow=true
+  for(const m of Array.isArray(o.material)?o.material:[o.material])prepareMaterial(m)
+ })
+ return root
+}
+function prepareMaterial(m:T.MeshStandardMaterial){
   if(treated.has(m))return
   treated.add(m)
   const data=normalSurfaces[m.name]
@@ -83,8 +97,6 @@ export function prepare(root:T.Object3D){
   if(m.name==='SpotGlass')glow(m,0xffddac,2.4)
   if(m.name==='Brass'){m.metalness=.46;m.color.multiplyScalar(1.28)}
   if(m.name==='CoastalGlass'){m.color.setHex(0x28333f);m.roughness=.17;m.metalness=.47;m.envMapIntensity=1.67}
- })
- return root
 }
 const skies=['day','rain','night'].map(name=>{
  const t=sheet('sky-'+name)
@@ -129,6 +141,4 @@ export function light(m:number,t:number){
  fog.color.setHex([0xe0e9eb,0xa3b3b9,0x16253a][m]);fog.density=[.00115,.0035,.0040][m]
  for(const l of lights){l.m.emissive.setHex(l.hue);l.m.emissiveIntensity=m===2?l.intensity:0}
 }
-// Survey and architecture viewers only need the landscape, not the player.
-export const actor=()=>loader.loadAsync('/NaiLong.glb')
 export const gate=loader.loadAsync('/Gate.glb').then(g=>prepare(g.scene))

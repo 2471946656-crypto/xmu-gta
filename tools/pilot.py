@@ -1,4 +1,4 @@
-"""Model, save, reopen, and render two proof frames, only. Run inside Blender."""
+"""Render two proof frames in Blender. Only rebuild the source scene on explicit 'model'."""
 import os,sys,time,math,json
 from pathlib import Path
 import bpy as B
@@ -47,6 +47,7 @@ def model():
    pts.append((k*(.398-R+R*math.cos(a)),0,.67+R*math.sin(a)))
  rack.sweep('Steel',pts,.032,24)
  rack.finish('Cycle hoop • 60 mm','Cycle rack')
+ (root/'art/exports').mkdir(exist_ok=True)
  export('Hoop')
  for n in range(1,4):
   ob=B.data.objects['Cycle hoop • 60 mm'].copy()
@@ -72,6 +73,8 @@ def model():
 if 'model' in args:model()
 B.ops.wm.open_mainfile(filepath=str(root/'art/Calibration.blend'),load_ui=False,use_scripts=False)
 scene=B.context.scene
+scene.render.use_stamp_filename=False  # Keep the local .blend path out of submitted PNG metadata.
+scene.render.use_stamp_date=False
 pref=B.context.preferences.addons['cycles'].preferences
 devices=[]
 try:
@@ -92,4 +95,4 @@ for n in [1,2]:
  start=time.monotonic()
  B.ops.render.render(write_still=True)
  result=dict(frame=n,engine=scene.render.engine,device=scene.cycles.device,devices=devices,seconds=round(time.monotonic()-start,3),metal_before=gpu,metal_after=metal(),objects=len(scene.objects),meshes=len(B.data.meshes))
- (out/f'{n}.json').write_text(json.dumps(result,ensure_ascii=False,indent=2));print('MEASURE',result,flush=True)
+ (out/f'{n}.json').write_text(json.dumps(result,ensure_ascii=False,indent=2),encoding='utf-8');print('MEASURE',result,flush=True)

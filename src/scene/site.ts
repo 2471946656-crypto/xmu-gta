@@ -15,11 +15,23 @@ export const walls:Wall[]=[]
 const cells=new Map<number,Wall[]>(),cell=8
 export function bounds(l:number,r:number,a:number,b:number,height=6,tag='建筑'){
  const q={l,r,a,b,height,tag};walls.push(q)
+ const keys:number[]=[]
  for(let i=Math.floor(l/cell);i<=Math.floor(r/cell);i++){
   for(let j=Math.floor(a/cell);j<=Math.floor(b/cell);j++){
    const k=1000*i+j
    let c=cells.get(k);if(!c){c=[];cells.set(k,c)}
    c.push(q)
+   keys.push(k)
+  }
+ }
+ return ()=>{
+  const index=walls.indexOf(q)
+  if(index<0)return
+  walls.splice(index,1)
+  for(const k of keys){
+   const bucket=cells.get(k)!
+   bucket.splice(bucket.indexOf(q),1)
+   if(!bucket.length)cells.delete(k)
   }
  }
 }
@@ -111,7 +123,23 @@ export function terrainFloor(x:number,z:number){
 let sample=terrainFloor,paving=streetHeight
 export function setPavingSampler(fn:typeof paving){paving=fn}
 export function setTerrainSampler(fn:typeof sample){sample=fn}
+// District steps and decks are present only while their model is loaded.
+// Keep them out of the raw paving sampler used to build the street mesh.
+type WalkSurface=(x:number,z:number)=>number|undefined
+const surfaces=new Set<WalkSurface>()
+export function addWalkSurface(fn:WalkSurface){
+ surfaces.add(fn)
+ return ()=>{surfaces.delete(fn)}
+}
 export function level(x:number,z:number){
+ let y=groundLevel(x,z)
+ for(const fn of surfaces){
+  const top=fn(x,z)
+  if(top!==undefined)y=Math.max(y,top)
+ }
+ return y
+}
+function groundLevel(x:number,z:number){
  if(streetInset(x,z)>=0)return paving(x,z)
  if(cityInset(x,z)>=0)return 0
  const ground=sample(x,z)
