@@ -17,11 +17,11 @@ try {
   await page.goto(server.resolvedUrls.local[0]);
   await page.waitForFunction(() => document.querySelector("footer")?.innerText.includes("WASD"));
   const results = await page.evaluate(async () => {
-    const { world } = await import("/src/world.ts");
+    const { world, obstacle } = await import("/src/world.ts");
+    const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
     const press = code => {
-      for (const type of ["keydown", "keyup"]) {
-        window.dispatchEvent(new KeyboardEvent(type, { code }));
-      }
+      key("keydown", code);
+      key("keyup", code);
     };
     const save = () => {
       press("KeyK");
@@ -61,7 +61,30 @@ try {
     }
     const waiting = await handoff(4);
     const arrived = await handoff(2);
-    return { far, near, corner, parked, occupied, exit, trapped, clear, waiting, arrived };
+    // At x=9.77 there is only 5 mm of spare clearance beside the plinth.
+    // A rejected turn must not leave the front or rear wheel inside it.
+    async function steer(x, drive, turn, escape) {
+      const mounted = await attempt(10.7, 0, x, 0);
+      key("keydown", drive);
+      key("keydown", turn);
+      await new Promise(resolve => setTimeout(resolve, 400));
+      key("keyup", turn);
+      key("keyup", drive);
+      const pose = save();
+      const hits = [0.55, -0.55].map(q => obstacle(
+        pose.x + Math.sin(pose.heading) * q, pose.z - Math.cos(pose.heading) * q, 0.39,
+      ));
+      key("keydown", escape);
+      await new Promise(resolve => setTimeout(resolve, 650));
+      key("keyup", escape);
+      return { riding: mounted.riding, hits, heading: pose.heading, travel: save().z - pose.z };
+    }
+    const forward = await steer(9.77, "KeyW", "KeyD", "KeyW");
+    const reverse = await steer(9.77, "KeyS", "KeyD", "KeyS");
+    const backOut = await steer(9.77, "KeyW", "KeyA", "KeyS");
+    const open = await steer(10.82, "KeyW", "KeyD", "KeyW");
+    return { far, near, corner, parked, occupied, exit, trapped, clear, waiting, arrived,
+      forward, reverse, backOut, open };
   });
   console.log(results);
   assert.deepEqual(errors, []);
@@ -77,6 +100,13 @@ try {
   assert.ok(!clear.riding && clear.x > 10.82, "Use the usual side when clear");
   assert.deepEqual(results.waiting, { offered: false, status: 1 });
   assert.deepEqual(results.arrived, { offered: true, status: 2 });
+  for (const sample of [results.forward, results.reverse, results.backOut, results.open]) {
+    assert.ok(sample.riding);
+    assert.deepEqual(sample.hits, ["", ""]);
+  }
+  assert.ok(results.forward.travel < -0.1, "Can ride past the plinth");
+  assert.ok(results.reverse.travel > 0.1 && results.backOut.travel > 0.1, "Can reverse away");
+  assert.ok(results.open.heading > 0.05, "Steering still works in open space");
 } finally {
   await browser?.close();
   await server.close();

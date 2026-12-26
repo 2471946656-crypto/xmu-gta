@@ -85,12 +85,25 @@ function blocked(x: number, z: number, r: number, camera = false) {
   return Boolean(obstacle(x,z,r,camera?1:0,!camera))
 }
 const bikeReach = 2.6, bikeRadius = 0.39;
-const bikeOffsets = [0, 0.55, -0.55], footOffsets = [0];
+const wheelOffsets = [0.55, -0.55];
+const bikeOffsets = [0, ...wheelOffsets], footOffsets = [0];
 // Positive values mean the point is inside the car's movement clearance.
 function overlap(c: T.Object3D, x: number, z: number) {
   return Math.min(
     1.36 - Math.abs(c.position.x - x),
     2.6 - Math.abs(c.position.z - z),
+  );
+}
+// A braking car can roll onto the player. Allow movement out of its footprint.
+function blockedMove(x: number, z: number, fromX: number, fromZ: number) {
+  return blocked(x, z, p.ride ? bikeRadius : 0.43) ||
+    cars.some(c => overlap(c, x, z) > Math.max(0, overlap(c, fromX, fromZ)));
+}
+function canSteer(heading: number) {
+  const dx = Math.sin(heading), dz = -Math.cos(heading);
+  const oldX = Math.sin(p.heading), oldZ = -Math.cos(p.heading);
+  return !wheelOffsets.some(q =>
+    blockedMove(p.x + dx * q, p.z + dz * q, p.x + oldX * q, p.z + oldZ * q),
   );
 }
 function bikeBlocker() {
@@ -317,10 +330,13 @@ function frame(dt: number) {
       p.yaw += delta;
       speed = 0;
     }
-    let da =
+    const da =
       side * dt * 1.63 * Math.min(1, Math.abs(speed) * 0.74) * Math.sign(speed);
-    p.heading += da;
-    p.yaw += da;
+    // Reject just the turn if either wheel would clip a wall. Keep rolling.
+    if (da && canSteer(p.heading + da)) {
+      p.heading += da;
+      p.yaw += da;
+    }
     dx = Math.sin(p.heading);
     dz = -Math.cos(p.heading);
   } else {
@@ -337,16 +353,9 @@ function frame(dt: number) {
     dx = Math.sin(p.heading);
     dz = -Math.cos(p.heading);
   }
-  // A braking car can still roll onto the player, so only stop moves that go deeper.
   const test = (x: number, z: number) =>
     (p.ride ? bikeOffsets : footOffsets).some(
-      (q) =>
-        blocked(x + dx * q, z + dz * q, p.ride ? bikeRadius : 0.43) ||
-        cars.some(
-          (c) =>
-            overlap(c, x + dx * q, z + dz * q) >
-            Math.max(0, overlap(c, p.x + dx * q, p.z + dz * q)),
-        ),
+      q => blockedMove(x + dx * q, z + dz * q, p.x + dx * q, p.z + dz * q),
     );
   let X = p.x + dx * speed * dt,
     Z = p.z + dz * speed * dt;
