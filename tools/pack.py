@@ -73,12 +73,12 @@ def pack_one(asset: dict, state: dict, force: bool, check_blend: bool) -> bool:
         print(f"[UP-TO-DATE] {aid} -> {out_rel}")
         return True
 
-    slot = str(ROOT / "tools" / "slot")
+    slot = [sys.executable, str(ROOT / "tools" / "slot")]
     if check_blend and blend_rel and (ROOT / blend_rel).is_file():
         CHECK_DIR.mkdir(parents=True, exist_ok=True)
         res = subprocess.run(
             [
-                slot, "blender", "-b", "-t", "3", "--python-exit-code", "1",
+                *slot, "blender", "--factory-startup", "-b", "-t", "3", "--disable-autoexec", "--python-exit-code", "1",
                 "-P", str(ROOT / "tools" / "inspect_blend.py"),
                 "--", str(CHECK_DIR), str(ROOT / blend_rel),
             ],
@@ -104,7 +104,7 @@ def pack_one(asset: dict, state: dict, force: bool, check_blend: bool) -> bool:
 
     CACHE_DIR.mkdir(parents=True, exist_ok=True)
     tmp_out = CACHE_DIR / f"{aid}-packed.glb"
-    cmd = [slot, str(gltf_bin), "meshopt", str(export_path), str(tmp_out), *pack_opts]
+    cmd = [*slot, str(gltf_bin), "meshopt", str(export_path), str(tmp_out), *pack_opts]
     res = subprocess.run(cmd, cwd=ROOT, check=False)
     if res.returncode != 0 or not tmp_out.is_file():
         print(f"[ERROR] {aid}: gltf-transform failed (code {res.returncode})")

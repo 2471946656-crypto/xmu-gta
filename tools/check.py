@@ -428,8 +428,8 @@ def run_blender_audit(manifest: dict[str, Any], root: Path = ROOT, check_dir: Pa
     if not blends:
         return []
     cmd = [
-        str(root / "tools" / "slot"),
-        "blender", "-b", "-t", "3", "--python-exit-code", "1",
+        sys.executable, str(root / "tools" / "slot"),
+        "blender", "--factory-startup", "-b", "-t", "3", "--disable-autoexec", "--python-exit-code", "1",
         "-P", str(root / "tools" / "inspect_blend.py"),
         "--", str(check_dir), *blends,
     ]
