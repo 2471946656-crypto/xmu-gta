@@ -1,0 +1,71 @@
+.siming button,
+.siming a {
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  pointer-events: auto;
+  text-decoration: none;
+}
+.siming button,
+.siming aside a {
+  border: 1px solid #ffffff45;
+  border-radius: 5px;
+  background: #142833de;
+  padding: 0.5em 0.8em;
+}
+.siming nav {
+  position: absolute;
+  top: 16%;
+  left: 3.4%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  pointer-events: auto;
+  max-height: 60%;
+  overflow: auto;
+}
+.siming aside {
+  display: flex;
+  gap: 8px;
+}
+.siming button[aria-pressed='true'] {
+  background: #ffce67;
+  color: #152d36;
+}
+.siming button:hover,
+.siming aside a:hover {
+  outline: 1px solid white;
+}
+.siming .attribution {
+  position: absolute;
+  bottom: 0;
+  right: 0;
+  background: #101e29cc;
+  padding: 5px 8px;
+  font-size: 11px;
+}
+@media (max-width: 760px), (max-height: 580px) {
+  .siming nav {
+    top: auto;
+    bottom: 28px;
+    max-width: 94%;
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+  .siming footer {
+    display: none;
+  }
+  .siming button,
+  .siming aside a {
+    font-size: 12px;
+    padding: 6px;
+  }
+  .siming header {
+    font-size: 14px;
+    letter-spacing: 0;
+  }
+  .siming header small {
+    font-size: 10px;
+    letter-spacing: 0;
+  }
+}

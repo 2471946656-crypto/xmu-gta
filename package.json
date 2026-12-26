@@ -17,7 +17,9 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && python3 tools/check.py --dist",
     "preview": "vite preview",
-    "collab:tasks": "python3 tools/collab.py tasks"
+    "collab:tasks": "python3 tools/collab.py tasks",
+    "test:siming": "node --experimental-strip-types --test tests/siming.test.mjs",
+    "posttest": "npm run test:siming"
   },
   "keywords": [],
   "author": "",
