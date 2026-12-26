@@ -131,6 +131,34 @@
       ]
     },
     {
+      "id": "xa-north-core",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/XA_NorthCore.blend",
+      "export": "art/exports/XA_NorthCore.glb",
+      "output": "public/XA_NorthCore.glb",
+      "sources": [
+        "art/source/xa_north_core.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/xiangan.json",
+        "src/scene/survey.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Project-original north campus sports and academic buildings. Placement estimates from the campus map and OpenStreetMap contributors (ODbL 1.0), see refs/来源.md.",
+      "license": "Project-original",
+      "usedBy": [
+        "src/scene/northCore.ts"
+      ]
+    },
+    {
       "id": "xmu-kit",
       "visibility": "public",
       "kind": "runtime-glb",

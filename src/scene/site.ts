@@ -1,3 +1,4 @@
+import {northCoreBlocked} from './northCoreSite'
 // Metropolitan survey. Origin projects to the middle arch. One world unit = one metre.
 import {gradeAt} from './terrain'
 import {land,campusLimit} from './xiangan'
@@ -41,6 +42,7 @@ export function bounds(l:number,r:number,a:number,b:number,height=6,tag='建筑'
 export function solid(x:number,z:number,w:number,d:number,height=6,tag='设施'){bounds(x-w*.5,x+w*.5,z-d*.5,z+d*.5,height,tag)}
 let ringBuilt=false
 export function obstacle(x:number,z:number,r:number,y=0,checkLimit:boolean|'restore'=true){
+ if(northCoreBlocked(x,z,r,y,checkLimit==='restore'))return '北区场馆'
  const ring=plan.ring
  if(ringBuilt&&y<=.28&&(x-ring.x)**2+(z-ring.z)**2<(ring.radius+r)**2)return '环岛'
  if(checkLimit){
