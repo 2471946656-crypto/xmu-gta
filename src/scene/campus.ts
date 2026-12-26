@@ -1,3 +1,4 @@
+import {dressJingxian} from './jingxianTrim'
 import * as T from 'three'
 import { world, cam, renderer, loader, prepare, normalSurfaces, glow, texture, sheet, darkness, wetness } from './engine'
 import {elevation} from './terrain'
@@ -368,6 +369,7 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
    lod.addLevel(new T.Group(),node.name.includes('North')||node.name.includes('Crest')?87:56,.12)
   } else parts.push(node)
  }
+ dressJingxian(plots)
  scene.add(new Frontage(parts))
  // Visibility runs before child projection during Three's recursive scene walk.
  scene.children.unshift(scene.children.pop()!)
