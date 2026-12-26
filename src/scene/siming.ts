@@ -7,6 +7,7 @@ import { settleCore } from './simingCoreSite'
 import { furongHills } from './furongHills'
 import { renderer, cam as camera } from './engine'
 import { furongWalk } from './furongWalk'
+import { installTransit } from './transit'
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { loadTerrain, sea, lakes, contains } from './simingTerrain'
@@ -98,6 +99,7 @@ const rain = new T.LineSegments(
 scene.add(rain)
 
 const stops: [string, number, number, number, number, number][] = [
+  ['群贤校门',0,0,-55,31,4],
   ['山海全景', -120, 646, -1130, 430, 920],
   ['芙蓉湖', -64, 519, -195, 76, 400],
   ['思源谷', 132, 1117, -108, 105, 1197],
@@ -129,7 +131,7 @@ const hud = document.querySelector('main')!
 hud.className = 'siming'
 hud.innerHTML = `
  <header>思明 · 山海地形<small>群贤校门为原点 · 高程为估算</small></header>
- <aside><button id="weather"></button><a href="?">返回翔安</a></aside>
+ <aside><button id="weather"></button></aside>
  <nav aria-label="地形位置"></nav>
  <footer>拖动环视　滚轮缩放　右键平移　T 切换天气　H 隐藏界面</footer>`
 // Keep attribution visible in photo mode. Xiang'an may already supply the OSM link.
@@ -146,6 +148,7 @@ osm.textContent = '© OpenStreetMap contributors'
 credit.append(osm, ' · Copernicus GLO-30')
 document.body.append(credit)
 const walk = await furongWalk(scene, camera)
+const transit = installTransit('siming',renderer,scene,floor)
 const weather = document.querySelector<HTMLButtonElement>('#weather')!
 let mode = 0
 function setWeather(m: number) {
@@ -228,6 +231,7 @@ function animate(ms: number) {
   target.x = T.MathUtils.clamp(target.x, -1120, 1430)
   target.z = T.MathUtils.clamp(target.z, -390, 2700)
   target.y = floor(target.x, target.z)
+  transit(target.x,target.z)
   const eye = camera.position
   eye.y = Math.max(eye.y, floor(eye.x, eye.z) + 3)
   camera.lookAt(target)
