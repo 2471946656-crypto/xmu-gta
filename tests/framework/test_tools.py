@@ -214,6 +214,29 @@ class CollabTests(unittest.TestCase):
             self.assertTrue(any("identity field" in e for e in bad["errors"]))
             self.assertTrue(any("disallowed file type" in e for e in bad["errors"]))
 
+    def test_verify_submission_requires_every_expected_output(self):
+        with tempfile.TemporaryDirectory() as td:
+            catalog = Path(td) / "catalog.json"
+            catalog.write_text(json.dumps({"tasks": [{"id": "demo", "expectedOutputs": ["1.json", "1.png"]}]}), encoding="utf-8")
+            sub = Path(td) / "sub"
+            sub.mkdir()
+            (sub / "1.json").write_text("{}", encoding="utf-8")
+            (sub / "1.png").write_bytes(_make_png())
+
+            def verify(*names: str) -> dict:
+                meta = {"schemaVersion": 1, "taskId": "demo", "toolVersions": {}, "platform": "linux-x86_64", "outputs": [{"path": n} for n in names]}
+                (sub / "result.json").write_text(json.dumps(meta), encoding="utf-8")
+                return collab.verify_submission(sub, catalog)
+
+            missing = "expected output not declared in result.json: "
+            self.assertEqual(verify()["errors"], [missing + "1.json", missing + "1.png"])
+            # Present on disk but left out of outputs: its content was never checked.
+            self.assertEqual(verify("1.json")["errors"], [missing + "1.png"])
+            self.assertTrue(verify("1.json", "1.png")["ok"])
+
+            (sub / "1.png").unlink()
+            self.assertEqual(verify("1.json", "1.png")["errors"], ["declared output missing: 1.png"])
+
 
 if __name__ == "__main__":
     unittest.main()

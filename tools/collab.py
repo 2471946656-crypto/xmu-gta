@@ -196,6 +196,11 @@ def verify_submission(sub_dir: Path, catalog_path: Path = CATALOG_PATH) -> dict[
             if got_hash != want_hash:
                 errors.append(f"{rel}: sha256 mismatch (declared {want_hash[:12]}, got {got_hash[:12]})")
 
+    # The checks above only see declared files, so an omitted output would otherwise pass unnoticed.
+    for name in valid_tasks.get(task_id, {}).get("expectedOutputs", []):
+        if name not in declared:
+            errors.append(f"expected output not declared in result.json: {name}")
+
     for p in sub_dir.rglob("*"):
         if not p.is_file():
             continue

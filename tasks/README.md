@@ -54,6 +54,8 @@ submissions/<task-id>/<os>-blender<ver>-node<ver>/
 }
 ```
 
+`outputs` 须列出该任务在 `tasks/catalog.json` 中 `expectedOutputs` 的全部文件，漏写任何一项都不能通过校验。
+
 ## 校验命令
 
 ```sh
