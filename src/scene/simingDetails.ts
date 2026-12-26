@@ -1,6 +1,7 @@
 import { haiyunTreeExclusion } from './haiyunSite'
 import {coastObstacle,coastTreeClear} from './simingCoastSite'
 import {coreObstacle} from './simingCoreSite'
+import {furongTreeExclusion} from './furongHills'
 import * as T from 'three'
 import { plantCrowns } from './simingCrowns'
 import {
@@ -250,7 +251,7 @@ export function details(scene: T.Scene, terrain: Terrain) {
     place(timber, x, y + height * 0.4, z, 0.55, height * 1.25, 0.55)
     place(canopy, x, y + height, z, r, r * (0.57 + rand() * 0.55), r * 0.91, rand() * Math.PI)
     crowns.push(new T.Color().setHSL(0.22 + 0.105 * rand(), 0.27 + rand() * 0.19, 0.075 + rand() * 0.11))
-    if (!coastTreeClear(x,z,r) || coreObstacle(x,z,r)) {timber.pop(); canopy.pop(); crowns.pop()}
+    if (!coastTreeClear(x,z,r) || coreObstacle(x,z,r) || furongTreeExclusion(x,z,r)) {timber.pop(); canopy.pop(); crowns.pop()}
   }
   function batch(data: T.Matrix4[], material: T.Material, geometry: T.BufferGeometry = new T.BoxGeometry()) {
     const mesh = new T.InstancedMesh(geometry, material, data.length)
