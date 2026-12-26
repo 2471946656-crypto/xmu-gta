@@ -175,7 +175,7 @@ try{
    for(const w of [227.5,249.5,271.5,293.5])check(x+3.5,w+1,courts)
   for(const [x,w] of gates)free(x,w)
   for(const [x,w] of blocked)assert.equal(obstacle(x,-w,.43),'一期运动场')
-  update(510,-100)
+  update(860,-82)
   absent()
   assert.equal(released.size,resources.size,'leaked geometry, material or instance buffer')
  }
