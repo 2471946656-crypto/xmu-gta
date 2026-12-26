@@ -1,3 +1,4 @@
+import {fieldFinish,fieldNoise} from './fieldFinish'
 import * as T from 'three'
 import { bounds } from './site'
 import { courts, sportsBlockedOnLoad, sportsMounted, sportsWalls, stadium } from './sportsSite'
@@ -10,14 +11,20 @@ import plan from './sports.json'
 function floodlight(m:T.MeshStandardMaterial){
  const dx=plan.lightColumns.map(x=>'abs(courtXZ.x-' + x.toFixed(4) + ')').reduce((a,b)=>'min('+a+','+b+')')
  const dy=plan.lightRows.map(z=>'abs(courtXZ.y+' + z.toFixed(4) + ')').reduce((a,b)=>'min('+a+','+b+')')
- m.customProgramCacheKey=()=>'sports-court-lights'
+ const finish=fieldFinish(m.name)
+ m.customProgramCacheKey=()=>'sports-court-lights-v2'+(finish ? m.name : '')
  m.onBeforeCompile=s=>{
   s.uniforms.courtNight=darkness
   s.vertexShader='varying vec2 courtXZ;\n'+s.vertexShader.replace('#include <begin_vertex>',`
    #include <begin_vertex>
-   courtXZ=(modelMatrix*vec4(transformed,1.)).xz;
+   #ifdef USE_INSTANCING
+     courtXZ=(modelMatrix*instanceMatrix*vec4(transformed,1.)).xz;
+   #else
+     courtXZ=(modelMatrix*vec4(transformed,1.)).xz;
+   #endif
   `)
-  s.fragmentShader='varying vec2 courtXZ; uniform float courtNight;\n'+s.fragmentShader
+  s.fragmentShader='varying vec2 courtXZ; uniform float courtNight;\n'+(finish ? fieldNoise : '')+s.fragmentShader
+   .replace('#include <color_fragment>', '#include <color_fragment>\n'+finish)
    .replace('#include <emissivemap_fragment>',`
     #include <emissivemap_fragment>
     if(courtNight>0. && courtXZ.y < -215.) {
