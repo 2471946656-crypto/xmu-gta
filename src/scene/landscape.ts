@@ -1,3 +1,4 @@
+import {sportsMounted,sportsCut} from './sportsSite'
 import * as T from 'three'
 import {clockTime,sheet,texture,wetness,world} from './engine'
 import {bake,box,rod} from './props'
@@ -43,6 +44,7 @@ function landscapeMaterial(){
  const mask=roadMask(),asphalt=sheet('tarmac',5.95),grass=sheet('grass',4.25)
  const material=new T.MeshStandardMaterial({map:grass,roughness:.96})
  material.onBeforeCompile=s=>{
+  s.uniforms.sportsReady=sportsMounted
   s.uniforms.paving={value:asphalt}
   s.uniforms.planView={value:mask}
   s.uniforms.rain=wetness
@@ -50,9 +52,10 @@ function landscapeMaterial(){
     #include <begin_vertex>
     ground=position.xz; altitude=position.y;
   `)
-  s.fragmentShader='uniform sampler2D paving,planView;uniform float rain;varying vec2 ground;varying float altitude;\n'+s.fragmentShader
+  s.fragmentShader='uniform float sportsReady;uniform sampler2D paving,planView;uniform float rain;varying vec2 ground;varying float altitude;\n'+s.fragmentShader
    .replace('#include <map_fragment>',`
     #include <map_fragment>
+    ${sportsCut}
     vec3 path=texture2D(planView,(ground+vec2(1024.,2240.))/2304.).rgb;
     vec3 mottling=texture2D(map,ground*.009).rgb;
     float patches=texture2D(map,ground*.0037+vec2(.41,.0)).g;

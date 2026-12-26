@@ -27,14 +27,14 @@ try{
  const parser=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
  const pending=[]
  loader.loadAsync=url=>{
-  assert.equal(url,'/Campus.glb')
-  const promise=readFile('public/Campus.glb').then(data=>
+  assert.ok(['/Campus.glb','/SportsPhase1.glb'].includes(url))
+  const promise=readFile('public'+url).then(data=>
    parser.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),''))
   pending.push(promise)
   return promise
  }
  const update=streamCampus()
- // This point requests Campus but stays outside the CampusWest load radius.
+ // Campus and the stadium share this sight line. CampusWest remains out of range.
  const enter=async()=>{
   update(70,-82)
   await Promise.all(pending.splice(0))
