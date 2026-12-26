@@ -1,4 +1,5 @@
 import { sportsFloor, sportsMounted } from "./scene/sportsSite";
+import { restoreSouthLab } from "./scene/southLab";
 import { cameraFloor, restoreBikeHeading } from "./scene/site";
 import { clearSouthOverlap, southRevision } from "./scene/campus";
 import { updateTerrain } from "./scene/landscape";
@@ -258,6 +259,7 @@ function load() {
       a.yaw += angle - a.heading;
       a.heading = angle;
     }
+    restoreSouthLab(a);
     updateTerrain(a.x, a.z);
     p = a;
     for (const helper of helpers) helper.root.userData.side = 0;

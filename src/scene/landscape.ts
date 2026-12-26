@@ -1,6 +1,8 @@
 import {sportsMounted,sportsCut} from './sportsSite'
 import {drawNanguangPaths,nanguangPaving,nanguangActive} from './nanguangSite'
 import {drawFurongPaths} from './furongSite'
+import {labApron} from './labDetails'
+import {southLabPaving} from './southLabSite'
 import * as T from 'three'
 import {clockTime,darkness,sheet,texture,wetness,world} from './engine'
 import {bake,box,rod} from './props'
@@ -45,6 +47,7 @@ function roadMask(){
    const dz=axis==='E'?3:axis==='W'?-3:0
    walk([x,-west],[x+dx,-west+dz])
   }
+  southLabPaving(c)
   // Blue fringe distinguishes pale stone banks from the inland grass.
   c.lineWidth=3.6
   c.strokeStyle='#0000aa'
@@ -57,6 +60,15 @@ function roadMask(){
   drawNanguangPaths(c)
   drawFurongPaths(c)
   for(const layer of ['edge','paving','paint']){
+   // The inspection island has two physical splitter lines. Mask out
+   // the underlying dashed line on the gate apron only.
+   c.save()
+   if(layer==='paint'){
+    c.beginPath()
+    c.rect(-1024,-2240,2304,2304)
+    c.rect(-433.4,-340,28,6)
+    c.clip('evenodd')
+   }
    for(const {points,width} of xiangan.roads){
     if(layer==='paint'&&width<8)continue
     c.beginPath()
@@ -66,6 +78,7 @@ function roadMask(){
     if(layer==='paint')c.setLineDash([3,5])
     c.stroke()
    }
+   c.restore()
   }
  })
  atlas.flipY=false
@@ -101,6 +114,7 @@ function landscapeMaterial(){
     vec3 tar=texture2D(paving,ground/5.95).rgb*vec3(.76,.79,.82);
     vec3 shoulder=mix(turf,vec3(.31,.29,.25),path.b);
     ${nanguangPaving}
+    ${labApron}
     diffuseColor.rgb=mix(shoulder,tar,path.r)+path.g*vec3(.76,.57,.27);
     diffuseColor.rgb*=1.-rain*(.18+.24*path.r);
    `).replace('#include <roughnessmap_fragment>',`
