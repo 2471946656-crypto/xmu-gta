@@ -1,3 +1,5 @@
+import { loadSimingCoast, mountSimingCoast } from './simingCoast'
+import { settleCoast } from './simingCoastSite'
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { loadTerrain, sea, lakes, contains } from './simingTerrain'
@@ -37,8 +39,9 @@ sun.shadow.bias = -0.0002
 const sky = new T.HemisphereLight(0xdcecff, 0xd6bba1)
 scene.add(sun, sun.target, sky)
 const loader = new T.TextureLoader()
-const [terrain, ...skies] = await Promise.all([
+const [terrain, coast, ...skies] = await Promise.all([
   loadTerrain(),
+  loadSimingCoast(),
   ...['day', 'rain', 'night'].map(async (name) => {
     const texture = await loader.loadAsync('/materials/sky-' + name + '.webp')
     texture.mapping = T.EquirectangularReflectionMapping
@@ -46,6 +49,9 @@ const [terrain, ...skies] = await Promise.all([
     return texture
   }),
 ] as const)
+settleCoast(terrain)
+const coastWeather = mountSimingCoast(coast,skies)
+scene.add(coast)
 const time = surface(scene, terrain)
 const bulb = details(scene, terrain)
 
@@ -78,6 +84,11 @@ const stops: [string, number, number, number, number, number][] = [
   ['凌云坡道', -46, 940, -178, 108, 841],
   ['海韵园', -699, 2026, -1060, 164, 2295],
   ['演武匝道', -562, 643, -633, 71, 704],
+  ['建南石阶', -327, 441, -420, 7, 403],
+  ['上弦望海', -405, 427, -340, 16, 437],
+  ['白城天桥', -514, 884, -583, 37, 815],
+  ['演武场', -215, 186, -357, 94, 200],
+  ['胡里山', -913, 1322, -1005, 45, 1411],
 ]
 const hud = document.querySelector('main')!
 hud.className = 'siming'
@@ -101,6 +112,7 @@ const weather = document.querySelector<HTMLButtonElement>('#weather')!
 let mode = 0
 function setWeather(m: number) {
   mode = m
+  coastWeather(m)
   weather.textContent = ['晴天', '雨天', '夜晚'][mode] + '  ↻'
   scene.background = skies[m]
   scene.backgroundIntensity = [1.05, 0.76, 0.175][m]
