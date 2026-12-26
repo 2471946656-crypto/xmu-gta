@@ -14,7 +14,7 @@ const server=await createServer({
   if(id.endsWith('/src/scene/engine.ts'))return `
    import {MathUtils,Scene,Texture} from 'three'
    export const {clamp,lerp}=MathUtils,ramp=x=>clamp(x,0,1)
-   export const world=new Scene(),loader={},normalSurfaces={},prepare=x=>x
+   export const world=new Scene(),cam={},renderer={compileAsync:async()=>{}},loader={},normalSurfaces={},prepare=x=>x
    export const glow=()=>{},sheet=()=>new Texture(),texture=()=>new Texture(),wetness={},darkness={}
   `
  }}]
