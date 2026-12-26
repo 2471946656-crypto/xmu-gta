@@ -5,7 +5,7 @@ import {
   cam,
   renderer,
   architecture,
-  obstacle, plan,
+  obstacle, clearLine, plan,
   level,
   light,
   pi,
@@ -84,13 +84,49 @@ function nearby() {
 function blocked(x: number, z: number, r: number, camera = false) {
   return Boolean(obstacle(x,z,r,camera?1:0,!camera))
 }
+const bikeReach = 2.6, bikeRadius = 0.39;
+const wheelOffsets = [0.55, -0.55];
+const bikeOffsets = [0, ...wheelOffsets], footOffsets = [0];
+// Positive values mean the point is inside the car's movement clearance.
+function overlap(c: T.Object3D, x: number, z: number) {
+  return Math.min(
+    1.36 - Math.abs(c.position.x - x),
+    2.6 - Math.abs(c.position.z - z),
+  );
+}
+// A braking car can roll onto the player. Allow movement out of its footprint.
+function blockedMove(x: number, z: number, fromX: number, fromZ: number) {
+  return blocked(x, z, p.ride ? bikeRadius : 0.43) ||
+    cars.some(c => overlap(c, x, z) > Math.max(0, overlap(c, fromX, fromZ)));
+}
+function canSteer(heading: number) {
+  const dx = Math.sin(heading), dz = -Math.cos(heading);
+  const oldX = Math.sin(p.heading), oldZ = -Math.cos(p.heading);
+  return !wheelOffsets.some(q =>
+    blockedMove(p.x + dx * q, p.z + dz * q, p.x + oldX * q, p.z + oldZ * q),
+  );
+}
+function bikeBlocker() {
+  // Keep the riding clearance so a bike parked beside a wall stays usable.
+  const dx = Math.sin(p.ba), dz = -Math.cos(p.ba);
+  for (const q of bikeOffsets) {
+    const x = p.bx + dx * q, z = p.bz + dz * q;
+    if (blocked(x, z, bikeRadius)) return "车卡住了，骑不上去";
+    if (cars.some(c => overlap(c, x, z) > 0)) return "请等汽车驶离再上车";
+  }
+  if (!clearLine(p.x, p.z, p.bx, p.bz, bikeRadius)) return "请绕到自行车旁";
+}
 function board() {
   if (p.ride) {
     if (pivot || Math.abs(speed) > 0.42) return say("先按空格刹停");
     for (let s of [1, -1]) {
       let x = p.x + s * 0.92 * Math.cos(p.heading),
         z = p.z + s * 0.92 * Math.sin(p.heading);
-      if (!blocked(x, z, 0.44)) {
+      if (
+        !blocked(x, z, 0.44) &&
+        clearLine(p.x, p.z, x, z, bikeRadius) &&
+        !cars.some(c => overlap(c, x, z) > 0)
+      ) {
         p.x = x;
         p.z = z;
         p.ride = false;
@@ -101,10 +137,10 @@ function board() {
     }
     return say("两侧空间不足");
   }
-  if (dist(p.bx, p.bz) > 2.6)
+  if (dist(p.bx, p.bz) > bikeReach)
     return say("凤凰自行车停在 " + Math.round(dist(p.bx, p.bz)) + " 米外");
-  // Same clearance as riding, or a bike left beside a wall could never be used again.
-  if (blocked(p.bx, p.bz, 0.39)) return say("车卡住了，骑不上去");
+  const reason = bikeBlocker();
+  if (reason) return say(reason);
   p.x = p.bx;
   p.z = p.bz;
   p.ride = true;
@@ -112,10 +148,16 @@ function board() {
   speed = 0;
   auto = false;
 }
+function atDesk() {
+  return dist(plan.desk.x, plan.desk.z) < 4;
+}
+function waitingForLuggage() {
+  return p.helper >= 0 && dist(...pair(p.people[p.helper])) > 2.8;
+}
 function interact() {
   if (p.ride) return say("下车后办理");
-  if (dist(plan.desk.x,plan.desk.z) < 4) {
-    if (p.helper >= 0 && dist(...pair(p.people[p.helper])) > 2.8)
+  if (atDesk()) {
+    if (waitingForLuggage())
       return say("行李还在路上，等一下同学");
     if (p.helper >= 0) {
       p.people[p.helper][0] = helpers[p.helper].root.position.x;
@@ -297,10 +339,13 @@ function frame(dt: number) {
       p.yaw += delta;
       speed = 0;
     }
-    let da =
+    const da =
       side * dt * 1.63 * Math.min(1, Math.abs(speed) * 0.74) * Math.sign(speed);
-    p.heading += da;
-    p.yaw += da;
+    // Reject just the turn if either wheel would clip a wall. Keep rolling.
+    if (da && canSteer(p.heading + da)) {
+      p.heading += da;
+      p.yaw += da;
+    }
     dx = Math.sin(p.heading);
     dz = -Math.cos(p.heading);
   } else {
@@ -317,22 +362,9 @@ function frame(dt: number) {
     dx = Math.sin(p.heading);
     dz = -Math.cos(p.heading);
   }
-  // How far a point is inside a car's footprint. Zero or less is clear of it.
-  const overlap = (c: T.Object3D, x: number, z: number) =>
-    Math.min(
-      1.36 - Math.abs(c.position.x - x),
-      2.6 - Math.abs(c.position.z - z),
-    );
-  // A braking car can still roll onto the player, so only stop moves that go deeper.
   const test = (x: number, z: number) =>
-    [0, ...(p.ride ? [0.55, -0.55] : [])].some(
-      (q) =>
-        blocked(x + dx * q, z + dz * q, p.ride ? 0.39 : 0.43) ||
-        cars.some(
-          (c) =>
-            overlap(c, x + dx * q, z + dz * q) >
-            Math.max(0, overlap(c, p.x + dx * q, p.z + dz * q)),
-        ),
+    (p.ride ? bikeOffsets : footOffsets).some(
+      q => blockedMove(x + dx * q, z + dz * q, p.x + dx * q, p.z + dz * q),
     );
   let X = p.x + dx * speed * dt,
     Z = p.z + dz * speed * dt;
@@ -455,16 +487,18 @@ function frame(dt: number) {
     c.rotation.y = i ? 0 : pi;
   });
   let prompt = "WASD 行走　Shift 跑　点击转视角　H 隐藏";
-  if (p.status === 3 && !p.ride && dist(p.bx, p.bz) > 3)
+  const nearBike = dist(p.bx, p.bz) <= bikeReach;
+  if (p.status === 3 && !p.ride && !nearBike)
     prompt = "已报到　·　自由探索敬贤路";
   else if (!p.status && near >= 0)
     prompt =
       ["阿芷", "小林", "嘉宁"][near] +
       "　同学，要帮你拉箱子吗？\nE 好呀　　 Q 不用了";
   else if (p.ride) prompt = "W 加速　A D 转向　空格 刹车　B 停车掉头　F 下车";
-  else if (p.status !== 3 && dist(plan.desk.x,plan.desk.z) < 4)
-    prompt = p.helper >= 0 ? "E　接回行李" : "E　办理新生报到";
-  else if (dist(p.bx, p.bz) < 3) prompt = "F　借用凤凰自行车";
+  else if (p.status !== 3 && atDesk()) {
+    if (waitingForLuggage()) prompt = "等同伴走近后接回行李";
+    else prompt = p.helper >= 0 ? "E　接回行李" : "E　办理新生报到";
+  } else if (nearBike) prompt = bikeBlocker() ?? "F　借用凤凰自行车";
   else if (p.status)
     prompt =
       p.z > -55
