@@ -1,3 +1,5 @@
+import {mountLandscape} from './landscape'
+import {gradeAt} from './terrain'
 import * as T from 'three'
 import {ramp,rand,world,pi,lerp,surface,wetness,darkness,V,texture,clockTime} from './engine'
 import {section,level,roadEdge,plan,junction,solid,roadJunctions} from './site'
@@ -68,32 +70,39 @@ export function streets(){
  const edgeBlocks=new T.Group()
  const service= (s:number,z:number)=>junction(s,z)<=0
  for(const s of [-1,1]){
-  for(let idx=-720;idx<58;idx++){
+  for(let idx=-640;idx<58;idx++){
    const z=idx/2,Z=z+.5,E=roadEdge(s,z),F=roadEdge(s,Z)
    const p=(d:number,v:number,h=0):Point=>[s*d,level(d*s,v)+h,v]
-   const strip=(g:Patches,left:number,farLeft:number,right:number,farRight:number,ao=1,off=0)=>g.add([p(left,z,off),p(farLeft,Z,off),p(farRight,Z,off),p(right,z,off)],undefined,ao)
+   const strip=(g:Patches,left:number,farLeft:number,right:number,farRight:number,ao=1,off=0)=>{
+    const n=left>=13.8?Math.ceil((right-left)/2):1
+    for(let i=0;i<n;i++){
+     const t=i/n,u=(i+1)/n
+     g.add([p(lerp(left,right,t),z,off),p(lerp(farLeft,farRight,t),Z,off),
+            p(lerp(farLeft,farRight,u),Z,off),p(lerp(left,right,u),z,off)],undefined,ao)
+    }
+   }
    const cross=service(s,z+.25)
    const roadMat=z>=-2?asphalt:roadway
    strip(roadMat,0,0,E-.38,F-.38)
    strip(gutter,E-.38,F-.38,E,F,.84)
    if(!cross){
-    const topZ=level(s*(E+.1),z),topF=level(s*(F+.1),Z)
+    const topZ=level(s*(E+.1),z)-gradeAt(z),topF=level(s*(F+.1),Z)-gradeAt(Z)
     const a=[p(E,z),p(F,Z),p(F+.085,Z),p(E+.085,z)] as Point[]
     curbs.add(a,[[0,0],[.5,0],[.5,topF],[0,topZ]],.78)
     strip(curbs,E+.085,F+.085,E+.34,F+.34,.82+.16*rand())
-    if(idx%2===0&&E<12&&topZ>.04)box(edgeBlocks,0x565451,(E+.21)*s,topZ+.0006,z,.235,.002,.009)
+    if(idx%2===0&&E<12&&topZ>.04)box(edgeBlocks,0x565451,(E+.21)*s,gradeAt(z)+topZ+.0006,z,.235,.002,.009)
     strip(paths,E+.34,F+.34,E+1.77,F+1.77,.95)
     strip(paths,E+1.77,F+1.77,13.8,13.8,1)
    }else{
     strip(z< -2?roadway:asphalt,E,F,13.8,13.8)
    }
    const wide=z>=-6
-   if(wide||cross){strip(cross?asphalt:paths,13.8,13.8,64,64)}
+   if(wide||cross){strip(cross?asphalt:paths,13.8,13.8,32,32)}
    else if(s<0&&z< -21&&z> -157){
     strip(fields,13.8,13.8,21.6,21.6);strip(asphalt,21.6,21.6,26.6,26.6)
-    strip(z<-63&&z>-101?paths:fields,26.6,26.6,31.8,31.8);strip(paths,31.8,31.8,64,64)
+    strip(z<-63&&z>-101?paths:fields,26.6,26.6,31.8,31.8);strip(paths,31.8,31.8,32,32)
    }else{
-    strip(fields,13.8,13.8,64,64)
+    strip(fields,13.8,13.8,32,32)
    }
    if(z< -20&&!cross&&junction(s,z)>4.5&&z> -316){
     strip(white,5.59,5.59,5.714,5.714,.89,.005)
@@ -120,9 +129,7 @@ export function streets(){
  for(let i=-25;i<25;i++)for(let z of [31.78,34.92,43.08,46.18]){
   const x=i*6;white.add([[x,.007,z],[x,.007,z+.11],[x+2.9,.007,z+.11],[x+2.9,.007,z]])
  }
- const far=new Patches()
- far.add([[-340,-.024,-500],[-340,-.024,260],[340,-.024,260],[340,-.024,-500]])
- far.finish(lawn,'Landscape • horizon');city.finish(tar,'沙美路')
+ city.finish(tar,'沙美路')
  asphalt.finish(tar,'Approach');roadway.finish(lane,'敬贤路 • granite slabs');paths.finish(pad,'Sidewalk')
  fields.finish(lawn,'Verges');curbs.finish(concrete,'Kerbstones');gutter.finish(concrete,'Channels')
  const worn=surface(new T.MeshStandardMaterial({color:0xf8ecd3,vertexColors:true,roughness:.83}),'cut',.78,.78,.46)
@@ -150,9 +157,9 @@ export function streets(){
  for(let s of [-1,1])for(let z=21;z> -324;z-=13){
   if(junction(s,z)<2.4)continue
   const x=s*(roadEdge(s,z)-.198)
-  box(edgeBlocks,0x242526,x,.005,z,.332,.014,.662)
-  for(let i=-6;i<=6;i++)box(edgeBlocks,metal,x,.016,z+i*.05,.302,.016,.024)
-  for(let u of [-.155,0,.155])box(edgeBlocks,metal,x+u,.016,z,.014,.018,.644)
+  box(edgeBlocks,0x242526,x,gradeAt(z)+.005,z,.332,.014,.662)
+  for(let i=-6;i<=6;i++)box(edgeBlocks,metal,x,gradeAt(z)+.016,z+i*.05,.302,.016,.024)
+  for(let u of [-.155,0,.155])box(edgeBlocks,metal,x+u,gradeAt(z)+.016,z,.014,.018,.644)
  }
  for(let z=7;z> -322;z-=22.8){
   if(junction(-1,z)<4)continue
@@ -164,5 +171,10 @@ export function streets(){
    box(edgeBlocks,metal,x+.242*Math.cos(a),h+.023,z+.242*Math.sin(a),.112,.008,.008).rotation.y=-a
   }
  }
+ // The central planting bed shares the radius of the ring collision hull.
+ const ring=gradeAt(plan.ring.z)
+ rod(edgeBlocks,0xb9b4a2,5.65,[0,ring-.35,-332],[0,ring+.23,-332])
+ rod(edgeBlocks,0x627f3e,5.46,[0,ring+.22,-332],[0,ring+.28,-332])
  bake(edgeBlocks)
+ mountLandscape()
 }

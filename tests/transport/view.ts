@@ -58,7 +58,7 @@ u.shot=(name:string,state:Partial<typeof rolling>={})=>{
   const stats=renderer.info.render
   return {calls:stats.calls,triangles:stats.triangles}
 }
-await Promise.all([transport.loadTransport(),gate,actor])
+await Promise.all([transport.loadTransport(),gate,actor()])
 const bike=transport.cycle()
 const checks=()=>{
   const point=(n:T.Object3D)=>n.getWorldPosition(new T.Vector3()).toArray().map(v=>+v.toFixed(4))

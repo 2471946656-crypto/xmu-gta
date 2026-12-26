@@ -1,3 +1,5 @@
+import { updateTerrain } from "./scene/landscape";
+import { campusLimit } from "./scene/xiangan";
 import { travel } from "./sound";
 import * as T from "three";
 import {
@@ -17,7 +19,7 @@ const hud = document.querySelector("main")!,
   tip = document.querySelector("footer")!,
   info = document.querySelector("aside")!,
   toast = document.querySelector("#toast")!;
-const [dragon] = await Promise.all([actor, architecture()]);
+const [dragon] = await Promise.all([actor(), architecture()]);
 const root = group(),
   person = group(root),
   hero = dragon.scene;
@@ -36,7 +38,7 @@ let motion = clips.Idle.play();
 const feet = ["Joint_51", "Joint_57"].map((n) => hero.getObjectByName(n)!);
 const arms = ["Joint_36", "Joint_44"].map((n) => hero.getObjectByName(n)!);
 const attendant = human(2, true);
-attendant.root.position.set(13.36, 0.14, -37);
+attendant.root.position.set(13.36, level(13.36, -37), -37);
 attendant.root.rotation.y = -pi / 2;
 const bike = cycle(),
   caseObj = bag(),
@@ -45,7 +47,8 @@ const bike = cycle(),
   cars = [car(0xe6e6db), car(0x355775)];
 for (let i = 0; i < 7; i++) {
   let parked = cycle();
-  parked.g.position.set(13.95, 0.14, 7.33 + i * 1.22);
+  const z = 7.33 + i * 1.22;
+  parked.g.position.set(13.95, level(13.95, z), z);
   parked.g.rotation.y = 1.13;
   parked.g.rotation.z = 0.1;
 }
@@ -180,13 +183,13 @@ function load() {
       ![0, 1, 2].includes(a.mode) ||
       !Number.isInteger(a.helper) ||
       (a.status === 1) !== a.helper >= 0 ||
-      Math.abs(a.x) > 35 ||
-      a.z < -350 ||
-      a.z > 29
+      campusLimit(a.x, a.z) ||
+      campusLimit(a.bx, a.bz)
     )
       throw Error();
     p = a;
     speed = vY = pivot = 0;
+    updateTerrain(p.x, p.z);
     y = level(p.x, p.z);
     auto = false;
     say("已回到保存位置");
@@ -269,6 +272,7 @@ let camLen = 4.9,
 function frame(dt: number) {
   t += dt;
   if (t > timer) toast.textContent = "";
+  updateTerrain(p.x, p.z);
   let forward = auto ? 1 : key("KeyW") - key("KeyS"),
     side = key("KeyD") - key("KeyA");
   p.yaw += (key("ArrowRight") - key("ArrowLeft")) * dt * 1.85;
@@ -322,17 +326,19 @@ function frame(dt: number) {
             Math.abs(c.position.z - z - dz * q) < 2.6,
         ),
     );
+  const grounded = vY <= 0 && y <= level(p.x, p.z) + 0.01;
   let X = p.x + dx * speed * dt,
     Z = p.z + dz * speed * dt;
   if (!test(X, p.z)) p.x = X;
   else if (p.ride) speed = 0;
   if (!test(p.x, Z)) p.z = Z;
   else if (p.ride) speed = 0;
-  if (y <= level(p.x, p.z) + 0.01)
+  const floor = level(p.x, p.z);
+  if (grounded)
     travel(dt, Math.abs(speed), p.ride, p.mode === 1, key("Space") !== 0);
   vY -= dt * 11;
-  y = Math.max(level(p.x, p.z), y + vY * dt);
-  if (y <= level(p.x, p.z)) vY = 0;
+  y = grounded ? floor : Math.max(floor, y + vY * dt);
+  if (y <= floor) vY = 0;
   if (!p.status && (p.z < -8 || (nearby() < 0 && p.z > 27.95))) p.status = 2;
   if (p.ride) {
     p.bx = p.x;
@@ -432,7 +438,7 @@ function frame(dt: number) {
   p.lz += (target.z - p.lz) * step;
   caseObj.position.set(
     p.lx,
-    p.ride && p.helper < 0 ? 0.734 : level(p.lx, p.lz),
+    p.ride && p.helper < 0 ? bike.g.position.y + 0.734 : level(p.lx, p.lz),
     p.lz,
   );
   caseObj.rotation.y = owner.rotation.y;
@@ -465,12 +471,12 @@ function frame(dt: number) {
     z += dir * c.userData.speed * dt;
     if (z < -307) z = -8;
     if (z > -7) z = -306;
-    c.position.set(x, 0, z);
+    c.position.set(x, level(x, z), z);
     c.rotation.y = i ? 0 : pi;
   });
   let prompt = "WASD 行走　Shift 跑　点击转视角　H 隐藏";
   if (p.status === 3 && !p.ride && dist(p.bx, p.bz) > 3)
-    prompt = "已报到　·　自由探索敬贤路";
+    prompt = "已报到　·　自由探索翔安校区";
   else if (!p.status && near >= 0)
     prompt =
       ["阿芷", "小林", "嘉宁"][near] +
@@ -489,7 +495,7 @@ function frame(dt: number) {
   if (tip.textContent !== prompt) tip.textContent = prompt;
   const readout =
     (p.status === 3
-      ? "敬贤路"
+      ? (Math.abs(p.x) <= 32 && p.z >= -360 ? "敬贤路" : "翔安校区")
       : (p.z < plan.desk.z ? "↩ " : "") + "报到点 " + Math.round(dist(plan.desk.x,plan.desk.z)) + " m") +
     (p.helper >= 0
       ? "　同伴 " + Math.round(dist(...pair(p.people[p.helper]))) + " m"

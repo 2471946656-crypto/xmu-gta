@@ -1,4 +1,7 @@
 // Metropolitan survey. Origin projects to the middle arch. One world unit = one metre.
+import {gradeAt} from './terrain'
+import {land,campusLimit,roadGrade} from './xiangan'
+import {mix,smooth} from './landform'
 import {clamp,lerp,ramp} from './engine'
 
 export const plan={
@@ -22,8 +25,10 @@ export function bounds(l:number,r:number,a:number,b:number,height=6,tag='建筑'
 }
 export function solid(x:number,z:number,w:number,d:number,height=6,tag='设施'){bounds(x-w*.5,x+w*.5,z-d*.5,z+d*.5,height,tag)}
 export function obstacle(x:number,z:number,r:number,y=0,checkLimit=true){
- // Traversable portion of the site. World continues visually behind these limits.
- if(checkLimit && (x>23.55-r||x< -34.67+r||z>28.25-r||z< -349+r))return '街区边界'
+ if(checkLimit){
+  const limit=campusLimit(x,z,r)
+  if(limit)return limit
+ }
  for(let i=Math.floor((x-r)/cell);i<=Math.floor((x+r)/cell);i++)for(let j=Math.floor((z-r)/cell);j<=Math.floor((z+r)/cell);j++){
   const c=cells.get(i*1000+j)
   if(!c)continue
@@ -57,7 +62,7 @@ export function section(s:number,z:number){
  const top=ramp(j/2.4)
  return {edge:roadEdge(s,z),top}
 }
-export function level(x:number,z:number){
+function crossfall(x:number,z:number){
  const ax=Math.abs(x),e=roadEdge(x,z),j=junction(x,z)
  let flat=ramp(j/2.4)
  const crown=.047*(1-ramp(ax/e))*ramp(j/3.1)
@@ -79,4 +84,30 @@ export function gateSolids(){
   solid(s*24.18,0,10.62,8.69,5,'门卫室')
  }
  solid(0,-332,10.55,10.55,1.01,'环岛')
+}
+// Keep the hand-built kerbs and tactile paving at full detail. Fade their
+// cross-section into the survey at the two verges and the roundabout.
+function streetHeight(x:number,z:number){
+ const t=smooth(Math.max((Math.abs(x)-13.8)/18.2,(-316-z)/4))
+ const y=gradeAt(z)+crossfall(x,z)
+ const side=t?mix(y,land.height(x,z)*smooth((29-z)/24),t):y
+ return mix(side,0,(1-t)*smooth((z-25)/4))
+}
+const streetInset=(x:number,z:number)=>Math.min(32-Math.abs(x),320+z,29-z)
+const cityInset=(x:number,z:number)=>Math.min(150-Math.abs(x),z-29,69-z)
+export function terrainFloor(x:number,z:number){
+ const inset=streetInset(x,z)
+ if(inset>=0)return streetHeight(x,z)-.24*smooth(inset/2)-.015
+ const city=cityInset(x,z)
+ if(city>=0)return -.025
+ const y=land.height(x,z,true)
+ return city<=-24?y:y*smooth(-city/24)
+}
+let sample=terrainFloor
+export function setTerrainSampler(fn:typeof sample){sample=fn}
+export function level(x:number,z:number){
+ if(streetInset(x,z)>=0)return streetHeight(x,z)
+ if(cityInset(x,z)>=0)return 0
+ if(land.onBridge(x,z))return roadGrade(x,z)+.003
+ return sample(x,z)
 }

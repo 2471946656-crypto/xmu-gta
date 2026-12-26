@@ -1,0 +1,57 @@
+<!doctype html>
+<html lang="zh">
+<meta charset="utf-8">
+<link rel="icon" href="data:,">
+<title>翔安地形实机复验</title>
+<style>body{margin:0;overflow:hidden}</style>
+<body>
+<script type="module">
+import {DefaultLoadingManager as assets} from 'three'
+
+// Install before importing the engine, which starts loading skies and the gate
+// immediately. A parcel may start a second batch of textures after GLB decoding.
+let loading
+const failed=[]
+assets.onStart=()=>{loading=new Promise(resolve=>{assets.onLoad=resolve})}
+assets.onError=url=>failed.push(url)
+async function settled(){
+ let batch
+ do{
+  batch=loading
+  await batch
+  await new Promise(requestAnimationFrame)
+ }while(batch!==loading)
+ if(failed.length)throw Error('Missing assets: '+failed.join(', '))
+}
+
+const {architecture,world,cam,renderer,light,level}=await import('/src/world.ts')
+const {land}=await import('/src/scene/xiangan.ts')
+const {updateTerrain}=await import('/src/scene/landscape.ts')
+const {campus}=await import('/src/scene/campus.ts')
+await Promise.all([architecture(),campus()])
+await document.fonts.ready
+await settled()
+
+window.captureTerrain=async({eye,target,mode,datum})=>{
+ const [x,y,z]=eye
+ updateTerrain(x,z)
+ await settled()
+ // Walkable and bridge views use the same contact surface as the game.
+ // Over water, measure from the surface of the lake rather than its bed.
+ const base=datum==='ground'?level(x,z):datum==='lake'?
+  land.waters.find(w=>w.name==='芙蓉湖').level:0
+ cam.position.set(x,y+base,z)
+ cam.lookAt(target[0],target[1]+base,target[2])
+ light(mode,2.5)
+ renderer.render(world,cam)
+ const {calls,triangles}=renderer.info.render
+ console.log('Frame',calls,triangles)
+ const canvas=renderer.domElement
+ if(canvas.width!==1920||canvas.height!==1080||renderer.getContext().isContextLost())
+  throw Error('Expected a live 1920×1080 canvas')
+ // Read immediately, before WebGL clears the drawing buffer for the next frame.
+ return canvas.toDataURL('image/png')
+}
+</script>
+</body>
+</html>
