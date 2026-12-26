@@ -65,11 +65,11 @@ class BudgetTests(unittest.TestCase):
 class SlotTests(unittest.TestCase):
     def test_slot_runs_and_enforces_budget(self):
         slot = ROOT / "tools" / "slot"
-        ok = subprocess.run([str(slot), "--budget", "64,0,8", sys.executable, "-c", "print('ok')"], capture_output=True, text=True)
+        ok = subprocess.run([sys.executable, str(slot), "--budget", "64,0,8", sys.executable, "-c", "print('ok')"], capture_output=True, text=True)
         self.assertEqual(ok.returncode, 0, ok.stderr)
         self.assertIn("ok", ok.stdout)
 
-        bad = subprocess.run([str(slot), "--budget", "9999999,0,8", sys.executable, "-c", "print('no')"], capture_output=True, text=True)
+        bad = subprocess.run([sys.executable, str(slot), "--budget", "9999999,0,8", sys.executable, "-c", "print('no')"], capture_output=True, text=True)
         self.assertNotEqual(bad.returncode, 0)
 
 

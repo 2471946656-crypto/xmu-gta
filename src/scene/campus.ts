@@ -1,6 +1,8 @@
 import * as T from 'three'
 import { world, loader, prepare, normalSurfaces, glow, texture, sheet, darkness, wetness } from './engine'
 import {elevation} from './terrain'
+import {bounds} from './site'
+import {streamDistricts,type District} from './stream'
 
 Object.assign(normalSurfaces, {
  CampusPearl: ['campus-granite', 4.16, 3.57, .62],
@@ -184,7 +186,7 @@ class Frontage extends T.LOD{
   }
  }
 }
-function mount(scene:T.Object3D) {
+function mount(scene:T.Object3D,ground:typeof elevation) {
  prepare(scene)
  const seen=new Set<T.Material>()
  scene.traverse(node=>{
@@ -210,7 +212,7 @@ function mount(scene:T.Object3D) {
    root=new T.Group()
    plots.set(id,root)
    root.name='Jingxian_'+id
-   root.position.y=elevation(...plot.pad)
+   root.position.y=ground(...plot.pad)
    scene.add(root)
   }
   root.add(node)
@@ -231,20 +233,62 @@ function mount(scene:T.Object3D) {
  scene.updateMatrixWorld(true)
  world.add(scene)
 }
+// New world-space GLBs need only a URL and streaming bounds. The existing
+// architecture exports also have per-building pads and authored facade LODs.
+type CampusDistrict=District & {parcels?:boolean}
+export const districts:CampusDistrict[]=[
+ {
+  id:'campus',url:'/Campus.glb',parcels:true,
+  bounds:[campusParcels.E05.bounds],loadRadius:145,unloadRadius:185,
+  collisions(){
+   const remove=[bounds(-55.41,-32.65,-139.36,-35.64)]
+   for(const step of eastSteps)for(const direction of [-1,1]){
+    const z=step.z+direction*(step.width*.5)
+    remove.push(bounds(-33,step.x+.045,z-.174,z+.174))
+   }
+   return ()=>remove.forEach(fn=>fn())
+  },
+ },
+ {
+  id:'campus-west',url:'/CampusWest.glb',parcels:true,
+  bounds:['E04','E05R','HMA','HMB','HMC','HMS'].map(id=>campusParcels[id].bounds),
+  loadRadius:105,unloadRadius:145,
+  collisions(){
+   const remove=[
+    bounds(-110.5,-33.82,-213.16,-178.84),
+    bounds(-55.36,-34.46,-310.54,-237.46),
+    bounds(-35,-33.12,-281.92,-275.08),
+   ]
+   return ()=>remove.forEach(fn=>fn())
+  },
+ },
+]
+
+function release(scene:T.Group){
+ scene.removeFromParent()
+ const meshes=new Set<T.BufferGeometry>(),materials=new Set<T.Material>()
+ scene.traverse(o=>{
+  if(!(o instanceof T.Mesh))return
+  meshes.add(o.geometry)
+  for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)
+ })
+ // Surface maps and signage are shared by both districts.
+ meshes.forEach(g=>g.dispose())
+ materials.forEach(m=>m.dispose())
+}
+
+function attach(d:CampusDistrict,scene:T.Group,ground:typeof elevation){
+ scene.name=d.id
+ if(d.parcels)mount(scene,ground)
+ else world.add(prepare(scene))
+}
+
+// The current game streets are flat. The architecture viewer uses surveyed pads.
+export function streamCampus(){
+ return streamDistricts(districts,async d=>(await loader.loadAsync(d.url)).scene,
+  (d,scene)=>attach(d,scene,()=>0),release)
+}
+
 export async function campus(){
- const assets=await Promise.all(['Campus','CampusWest'].map(name=>loader.loadAsync('/'+name+'.glb')))
- for (const asset of assets) mount(asset.scene)
- const solids:number[][]=[
-  [-55.41,-32.65,-139.36,-35.64],
-  [-110.5,-33.82,-213.16,-178.84],
-  [-55.36,-34.46,-310.54,-237.46],
-  [-35,-33.12,-281.92,-275.08],
- ]
- for (const step of eastSteps){
-  for (const direction of [-1,1]){
-   const z=step.z+direction*(step.width*.5)
-   solids.push([-33,step.x+.045,z-.174,z+.174])
-  }
- }
- return {solids}
+ await Promise.all(districts.map(async d=>attach(d,(await loader.loadAsync(d.url)).scene,elevation)))
 }

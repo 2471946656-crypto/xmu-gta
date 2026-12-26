@@ -180,19 +180,20 @@ export function human(index:number,role:Role='student'){
  const blinkHome=b.Lids.position.clone()
  const scratch=new V(),target=new V()
  let step=seed,previous=Number.NaN,didWave=0,didPull=0,level=-1
- function pose(t:number,speed:number,wave:boolean,pulling:boolean){
+ function pose(t:number,speed:number,wave:boolean,pulling:boolean,crank?:number){
+  const riding=crank!==undefined
   const first=!Number.isFinite(previous)||t<previous||t-previous>.45
   const dt=first?0:t-previous
   previous=t
-  const distance=cam.position.distanceToSquared(root.position)
+  const distance=cam.position.distanceToSquared(root.getWorldPosition(scratch))
   const next=distance<42?0:distance<289?1:2
   if(next!==level){
    lod.forEach((mesh,i)=>{mesh.visible=i===next;mesh.castShadow=next<2||distance<900})
    level=next
   }
-  const v=clamp(Math.abs(speed)/scale,0,2.65)
+  const v=riding?0:clamp(Math.abs(speed)/scale,0,2.65)
   const travel=ease(v/.76)
-  const hz=.72+.207*v
+  const hz=Math.max(.72+.207*v,riding?0:Math.abs(speed)/scale*.554/.647)
   step=((first?seed+t*hz:step+dt*hz*ease(v/.23))%1+1)%1
   didWave=mix(didWave,Number(wave),first?1:1-Math.exp(-7.2*dt))
   didPull=mix(didPull,Number(pulling),first?1:1-Math.exp(-10*dt))
@@ -202,12 +203,23 @@ export function human(index:number,role:Role='student'){
   const inhale=sin(t*2.21+offset)
   pelvis.position.set(.023*sway+.015*idle,.929-.008*travel-.018*travel*cos(2*a)+.0017*inhale,0)
   rotation(pelvis.quaternion,.003,-cycle*.091,.019*sway+.018*idle)
+  if(riding){
+   pelvis.position.set(0,1.065/scale,-.155/scale)
+   rotation(pelvis.quaternion,.11,0,0)
+  }
   const support=.554
   const span=min(.647,v*support/hz)
   // Resolve both foot contacts before solving the pelvis. Limiting hip height avoids
   // skating at heel-strike without shortening either femur or shin.
   for(const side of sides){
    const {s,hip,ankle,footRotation,thigh}=side
+   if(riding){
+    // Match people.cycle's crank and offset the ankle from the pedal surface.
+    hip.copy(thigh.position).applyQuaternion(pelvis.quaternion)
+    ankle.set(s*.167/waist,(.449+s*.16*cos(crank))/scale,(s*.16*sin(crank)-.066)/scale)
+    footRotation.identity()
+    continue
+   }
    const p=(step+(s<0?.5:0))%1
    const q=clamp((p-support)/(1-support))
    const z=p<=support?span*(.5-p/support):
@@ -222,6 +234,7 @@ export function human(index:number,role:Role='student'){
    pelvis.position.y=min(pelvis.position.y,ankle.y+sqrt(max(.1,.8408**2-x*x-(ankle.z-hip.z)**2))-hip.y)
   }
   rotation(chestBasis,.005+.032*travel+.006*inhale,.109*cycle+.03*sin(slow)-.067*pull,-.021*sway-.02*idle+.015*greet)
+  if(riding)rotation(chestBasis,.39+.006*inhale,0,0)
   chestPivot.copy(chest.position).applyQuaternion(pelvis.quaternion).add(pelvis.position)
   local(chest.quaternion,pelvis.quaternion,chestBasis)
   rotation(headBasis,.026+.017*sin(slow*1.7)+.016*cos(a*2)*travel+.029*greet*sin(t*5),(.145*sin(slow*.54)+.058*cos(slow*1.38))*(1-.9*greet)+.045*cycle,.022*idle-.052*greet)
@@ -239,22 +252,28 @@ export function human(index:number,role:Role='student'){
    wrist.set(s*dx,-sqrt(max(.025,length*length-dx*dx-dz*dz)),dz).add(shoulder)
    rotation(handRotation,-.096-.38*swing,s*.145,-s*.075)
    const up=s<0?greet:0,hold=s>0?pull:0
-   if(up>0){
+   if(riding){
+    // Rotate the palm over the bar and solve from the grip, not the wrist.
+    handRotation.setFromEuler(euler.set(-.85,-s*Math.PI/2,0,'XYZ'))
+    wrist.set(s*.293/waist,1.09/scale,.267/scale)
+    wrist.sub(scratch.set(s*grip.position.x,grip.position.y,grip.position.z).applyQuaternion(handRotation))
+   }
+   if(!riding&&up>0){
     const rock=.35*sin(t*8.45+offset)
     wrist.lerp(target.set(-.431+.077*sin(t*8+offset),1.472+.021*cos(2*t*8+offset),.158),up)
     lifted.setFromAxisAngle(scratch.set(0,0,1),rock).multiply(upright)
     handRotation.slerp(lifted,up)
    }
-   if(hold>0){
+   if(!riding&&hold>0){
     target.set(.414/waist,.917/scale,-.227/scale)
     target.sub(scratch.copy(grip.position).applyQuaternion(pullingQ))
     wrist.lerp(target,hold)
     handRotation.slerp(pullingQ,hold)
    }
    reach(chestBasis,shoulder,wrist,handRotation,s*(.24+up*.82),-.14-up*.72,-1+up*.58)
-   side.curl.rotation.z=-s*(.096-.412*up+.975*hold)
-   side.fold.rotation.z=-s*(.067-.229*up+.984*hold)
-   side.thumb.rotation.y=s*(.061+.384*hold-.21*up)
+   side.curl.rotation.z=-s*(riding?1.07:.096-.412*up+.975*hold)
+   side.fold.rotation.z=-s*(riding?1.05:.067-.229*up+.984*hold)
+   side.thumb.rotation.y=s*(riding?.44:.061+.384*hold-.21*up)
   }
  }
  pose(0,0,false,false)

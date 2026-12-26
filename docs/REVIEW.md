@@ -13,6 +13,16 @@
 | 空间关系 | 待复审 | 敬贤路纵坡与路面同源（不跟 30 m DSM 屋顶起伏）、环岛尺度、穿模 | — |
 | 性能 | 基线已建 | 1920×1080 / 60 FPS 目标、P95 22 ms 警戒线、1.8 M 可见三角面诊断线 | — |
 
+## 公开主角与敬贤路地块
+
+2026-12-26，#1，作者自测，待独立复验。环境为 Windows x64、Edge 159、RTX 5060 Ti、Blender 5.3.1、Node 24.24.0、Python 3.11.9，画布 1920×1080，1 倍渲染。
+
+- [修改前](previews/cast/before.webp)的公开克隆停在载入页，模型请求返回 HTML。[修改后](previews/cast/preview-start.webp)默认加载 Cast。开发和生产预览都完成了[步行](previews/cast/preview-walk.webp)、志愿者交接行李、报到、[骑行](previews/cast/preview-ride.webp)、刹停下车和存读档，未观察到未捕获异常。
+- 用 `npm run dev -- --host 127.0.0.1 --port 5187` 启动后运行 `python3 tools/slot --budget 3200,1300,320 node tests/inspect.mjs`。48 帧待机与步行采样中，近景网格最低点距平地 0.25–7.12 mm。另取 48 个曲柄角度，两脚踝、左手掌心握点与目标位置的误差均小于 1 mm。首轮斜面预览中手指浮在车把上，改为按掌心位置反算手腕。仍需独立检查斜坡和手指接触。
+- Blender Cycles 预览使用游戏近景网格在动作求值后的顶点与原有顶点色，采用独立棚灯。可查看[步行正面](previews/cast/front.webp)、[脚底近景](previews/cast/sole.webp)、[骑行斜面](previews/cast/ride.webp)和[后视](previews/cast/back.webp)。另附[雨天](previews/cast/dev-rain.webp)和[夜间](previews/cast/dev-night.webp)实机截图。
+- 开发版自东门向西行驶，先请求 Campus，再请求 CampusWest。到达环岛附近时东段模型和碰撞体已移除，折返时再次请求东段模型。
+- 生产预览预热 3.5 秒后，从东门沿敬贤路按 W 步行，约 4.4 秒时按 Q 拒绝帮忙。60.5 秒内采集 10,517 个动画帧间隔，平均 173.8 FPS，P95 为 5.7 ms，最慢 1% 帧的平均帧率为 53.4 FPS。最长间隔为 333 ms（第 10.7 秒，距报到点约 46 m），需复查西段首次加载与着色器编译耗时。开发版含截图和天气切换的交互测试另有一次 984 ms 间隔，未计入上述步行数据。
+
 ## 记录模板
 
 复制以下模板追加至本文件（或使用 GitHub Issue 的 `Review Finding` 模板）：

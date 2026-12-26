@@ -56,5 +56,23 @@ flowchart LR
 ## 打包与公开仓库注意事项
 
 - `art/pack`、`art/source/transport_build.sh` 与 `tests/arch/bake.sh` 均已委托至 `tools/pack.py`，确保所有入口走同一受检管线。
-- 历史遗留项：当前 `src/scene/engine.ts` 仍直接加载本地私有模型 `/NaiLong.glb`。在公开构建/发布前需将主角加载切换到公开资产 `Cast.glb`；`tools/check.py` 目前对此给出明确 `[WARN]` 提示。
 - Git LFS 暂未在本机启用；[.gitattributes](../.gitattributes) 已预留 LFS 注释配置，若公开资产体积持续增长再由发起人统一决定是否启用。
+
+## 角色与地块
+
+默认使用 `Cast.glb` 的 CampusB 学生和行李。仅开发模式下，可把原有带 Idle、Walk 动作的本地角色放到 `local/player.glb`，在根目录 `.env.local` 中写入 `VITE_LOCAL_PLAYER_URL=/local/player.glb` 后重启 Vite。加载失败会回退到学生。两个文件均已忽略。请将私有模型留在 `public/` 之外，Vite 会把整个 `public/` 复制到生产目录。
+
+新增静态地块时，在 `art/manifest.json` 登记资产，并向 `src/scene/campus.ts` 的 `districts` 添加一项。以下示例使用 glTF 世界坐标，单位为米。
+
+```ts
+{
+ id:'example', url:'/Example.glb',
+ bounds:[[-42,-20,-460,-390]],
+ loadRadius:140, unloadRadius:180,
+ collisions:()=>bounds(-42,-20,-460,-390),
+}
+```
+
+`bounds` 中每组依次是最小 X、最大 X、最小 Z、最大 Z。以玩家到最近矩形的距离判断进出，卸载半径应大于加载半径。普通 GLB 按导出位置挂载。现有两块使用 `parcels:true`，按节点前缀匹配 `campusParcels` 并应用立面细节分级。游戏沿用当前平坦道路基准，建筑校验页保留测绘高程。
+
+可选的 `collisions` 在挂载时注册碰撞体并返回清理函数。离开后移除碰撞体、几何体与材质，保留引擎共享贴图。加载失败后，仍在范围内时每隔 5 秒重试。运行 `npm test` 可检查跨界、异步返回和重试。

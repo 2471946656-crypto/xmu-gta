@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {world,cam,renderer,light,sun,loader,gate,actor} from '../../src/scene/engine'
+import {world,cam,renderer,light,sun,gate} from '../../src/scene/engine'
 import * as transport from '../../src/scene/transport'
 import {OrbitControls} from 'three/examples/jsm/controls/OrbitControls.js'
 
@@ -58,7 +58,7 @@ u.shot=(name:string,state:Partial<typeof rolling>={})=>{
   const stats=renderer.info.render
   return {calls:stats.calls,triangles:stats.triangles}
 }
-await Promise.all([transport.loadTransport(),gate,actor])
+await Promise.all([transport.loadTransport(),gate])
 const bike=transport.cycle()
 const checks=()=>{
   const point=(n:T.Object3D)=>n.getWorldPosition(new T.Vector3()).toArray().map(v=>+v.toFixed(4))
