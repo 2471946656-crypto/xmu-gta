@@ -1,0 +1,33 @@
+name: 固定协作者任务（Collab Task）
+description: 领取或提交 tasks/catalog.json 中已审阅的固定小任务
+labels: ["collab-task"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        请只运行自己已阅读并确认安全的固定命令，不要提交个人信息、邮箱、姓名、IP 或本机绝对路径。
+        不同版本的 Blender/Node 结果请分开提交。
+  - type: dropdown
+    id: task_id
+    attributes:
+      label: 任务 ID
+      options:
+        - pilot-calibrate
+        - blend-audit
+        - glb-check
+    validations:
+      required: true
+  - type: input
+    id: env_tag
+    attributes:
+      label: 环境标识（不含个人信息）
+      placeholder: linux-x86_64-blender5.2.2-node22
+    validations:
+      required: true
+  - type: textarea
+    id: summary
+    attributes:
+      label: 结果摘要与校验命令输出
+      description: 附上 `python3 tools/collab.py verify <dir>` 的结果摘要（注意脱敏）
+    validations:
+      required: true

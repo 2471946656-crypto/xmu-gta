@@ -1,0 +1,38 @@
+name: 独立交叉审查问题（Review Finding）
+description: 按模型结构 / 材质 / 光影 / 人物动作 / 空间关系 / 性能记录审查发现
+labels: ["review"]
+body:
+  - type: dropdown
+    id: category
+    attributes:
+      label: 审查维度
+      options:
+        - 模型结构
+        - 材质
+        - 光影
+        - 人物动作
+        - 空间关系
+        - 性能
+    validations:
+      required: true
+  - type: input
+    id: module
+    attributes:
+      label: 涉及模块或资产 ID
+      placeholder: gate / campus-west / cast / transport-scooter
+    validations:
+      required: true
+  - type: textarea
+    id: finding
+    attributes:
+      label: 问题与观察视角
+      description: 说明观察视角（正面 / 近处 / 斜面 / 反向 / 连续帧）与复现方式，不上传原始参考图或个人路径
+    validations:
+      required: true
+  - type: textarea
+    id: criteria
+    attributes:
+      label: 复验标准
+      description: 作者修复后，别组应按什么同机位或指标复看确认
+    validations:
+      required: true

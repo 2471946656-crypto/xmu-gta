@@ -1,0 +1,133 @@
+import { chromium } from "playwright-core";
+
+const browser = await chromium.launch({
+  channel: "chrome",
+  args: ["--enable-gpu", "--use-angle=metal"],
+});
+const page = await browser.newPage({
+    recordVideo: { dir: "tests/raw", size: { width: 1280, height: 720 } },
+    viewport: { width: 1920, height: 1080 },
+  }),
+  k = page.keyboard;
+page.on("pageerror", console.error);
+const wait = (n) => page.waitForTimeout(n),
+  press = (s) => k.press(s),
+  log = async () =>
+    console.log(
+      new Date().toISOString(),
+      await page.locator("main").innerText(),
+    );
+const until = async (expr) =>
+  page.waitForFunction(expr, null, { timeout: 85000 });
+await page.goto("http://localhost:4187/");
+await until(() => document.querySelector("footer").innerText.includes("WASD"));
+const snap = async (name) => {
+  await page.screenshot({ path: "tests/" + name + ".png" });
+  await log();
+};
+const hold = async (key, n) => {
+  await k.down(key);
+  await wait(n);
+  await k.up(key);
+};
+try {
+  await wait(1600);
+  await k.down("w");
+  await until(() =>
+    document.querySelector("footer").innerText.includes("箱子"),
+  );
+  await k.up("w");
+  await wait(1300);
+  await snap("ask");
+  await press("e");
+  await wait(1600);
+  await hold("w", 12600);
+  await wait(400);
+  await press("b");
+  await wait(1300);
+  await snap("back");
+  await wait(1600);
+  await press("b");
+  await k.down("w");
+  await until(() =>
+    document.querySelector("aside").innerText.startsWith("↩ 报到点 25 m"),
+  );
+  await k.up("w");
+  await wait(900);
+  await snap("bike");
+  await press("f");
+  await wait(850);
+  await snap("onboard");
+  await k.down("w");
+  await until(() =>
+    document.querySelector("aside").innerText.startsWith("↩ 报到点 115 m"),
+  );
+  await snap("junction");
+  await until(() =>
+    document.querySelector("aside").innerText.startsWith("↩ 报到点 258 m"),
+  );
+  await k.up("w");
+  await hold("Space", 1300);
+  await snap("brake");
+  await press("b");
+  await wait(2200);
+  await snap("return");
+  await k.down("w");
+  await until(() =>
+    /^↩ 报到点 [45] m/.test(document.querySelector("aside").innerText),
+  );
+  await k.up("w");
+  await hold("Space", 1300);
+  await press("f");
+  await wait(600);
+  await snap("desk");
+  await press("e");
+  await wait(1100);
+  await press("k");
+  await wait(1900);
+  await press("l");
+  await wait(1800);
+  await hold("ArrowLeft", 720);
+  await wait(1800);
+  await press("v");
+  await wait(1500);
+  await hold("ArrowLeft", 870);
+  await wait(1800);
+  await press("v");
+  await hold("w", 3900);
+  await wait(1700);
+  await hold("s", 3900);
+  await wait(1800);
+  await press("b");
+  await wait(2600);
+  await hold("ArrowLeft", 800);
+  await wait(1800);
+  await hold("ArrowLeft", 820);
+
+  await until(
+    () =>
+      document.querySelector("aside").innerText.includes("同伴 1 m") ||
+      document.querySelector("aside").innerText.includes("同伴 2 m"),
+  );
+  await wait(900);
+  await hold("ArrowRight", 800);
+  await press("e");
+  await wait(2200);
+  await press("e");
+  await wait(1400);
+  if ((await page.locator("footer").innerText()).includes("办理")) {
+    await press("e");
+    await wait(1200);
+  }
+  await until(() =>
+    document.querySelector("footer").innerText.includes("已报到"),
+  );
+  await snap("done");
+  await wait(2200);
+} finally {
+  const video = page.video();
+  await page.close();
+  await video.saveAs("tests/arrival.webm");
+  await video.delete();
+  await browser.close();
+}

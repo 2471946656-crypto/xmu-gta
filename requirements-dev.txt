@@ -1,0 +1,11 @@
+# Host Python helper dependencies for terrain inspection, material baking, and diagnostics.
+# Standard-library-only tools (budget.py, slot, check.py, collab.py, pack.py) do not require these.
+# Blender 5.2.2 LTS bundles its own Python/NumPy for tools/pilot.py and tools/inspect_blend.py.
+fonttools==4.69.1
+matplotlib==3.11.2
+numpy==2.5.5
+opencv-python-headless==5.1.0.95
+pillow==13.0.0
+rasterio==1.5.2
+scipy==1.18.1
+trimesh==5.2.6

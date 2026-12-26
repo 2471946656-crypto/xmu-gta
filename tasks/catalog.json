@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "tasks": [
+    {
+      "id": "pilot-calibrate",
+      "title": "Run two 640x400, 8-sample calibration frames and report device timing",
+      "expectedBlender": "5.2.2",
+      "command": "python3 tools/budget.py && npm run pilot",
+      "expectedOutputs": [
+        "1.json",
+        "2.json",
+        "1.png",
+        "2.png"
+      ],
+      "notes": "Copy sanitized 1.json/2.json/1.png/2.png from .work/pilot/ into your versioned submission directory. Do not submit raw machine paths or personal identifiers."
+    },
+    {
+      "id": "blend-audit",
+      "title": "Read-only Blender inspection of all public .blend assets",
+      "expectedBlender": "5.2.2",
+      "command": "npm run audit:blend",
+      "expectedOutputs": [
+        "Campus.json",
+        "CampusWest.json",
+        "Cast.json",
+        "Entry.json",
+        "Jingxian.json",
+        "TransportCycle.json",
+        "TransportScooter.json"
+      ],
+      "notes": "Runs tools/inspect_blend.py with load_ui=False and use_scripts=False. Copy only the public JSON reports from .work/check/ (never NaiLong.json)."
+    },
+    {
+      "id": "glb-check",
+      "title": "Pure-Python manifest, privacy, GLB binary/NaN, and baseline verification",
+      "expectedBlender": null,
+      "command": "python3 tools/check.py --ci --json > check.json",
+      "expectedOutputs": [
+        "check.json"
+      ],
+      "notes": "No Blender required. Safe to run in any Python 3.12+ environment."
+    }
+  ]
+}

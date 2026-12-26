@@ -1,0 +1,532 @@
+import { travel } from "./sound";
+import * as T from "three";
+import {
+  world,
+  cam,
+  renderer,
+  actor,
+  architecture,
+  solid, obstacle, plan,
+  level,
+  light,
+  pi,
+  V,
+} from "./world";
+import { group, bag, cycle, human, car, shadow } from "./people";
+const hud = document.querySelector("main")!,
+  tip = document.querySelector("footer")!,
+  info = document.querySelector("aside")!,
+  toast = document.querySelector("#toast")!;
+const [dragon] = await Promise.all([actor, architecture()]);
+const root = group(),
+  person = group(root),
+  hero = dragon.scene;
+person.add(hero);
+hero.traverse((o) => (o.castShadow = true));
+let bounds = new T.Box3().setFromObject(hero, true),
+  ratio = 1.78 / bounds.getSize(new V()).y;
+hero.scale.setScalar(ratio);
+hero.position.y = -bounds.min.y * ratio;
+shadow(root, 1.68, 1.32);
+const mixer = new T.AnimationMixer(hero),
+  clips = Object.fromEntries(
+    dragon.animations.map((a) => [a.name, mixer.clipAction(a)]),
+  );
+let motion = clips.Idle.play();
+const feet = ["Joint_51", "Joint_57"].map((n) => hero.getObjectByName(n)!);
+const arms = ["Joint_36", "Joint_44"].map((n) => hero.getObjectByName(n)!);
+const attendant = human(2, true);
+attendant.root.position.set(13.36, 0.14, -37);
+attendant.root.rotation.y = -pi / 2;
+const bike = cycle(),
+  caseObj = bag(),
+  helpers = [human(1, true), human(2, true), human(3, true)],
+  crowd = Array.from({ length: 14 }, (_, i) => human(i)),
+  cars = [car(0xe6e6db), car(0x355775)];
+for (let i = 0; i < 7; i++) {
+  let parked = cycle();
+  parked.g.position.set(13.95, 0.14, 7.33 + i * 1.22);
+  parked.g.rotation.y = 1.13;
+  parked.g.rotation.z = 0.1;
+}
+
+const fresh = () => ({
+  x: plan.spawn.x,
+  z: plan.spawn.z,
+  yaw: 0,
+  heading: 0,
+  mode: 0,
+  ride: false,
+  bx: plan.bike.x,
+  bz: plan.bike.z,
+  ba: 0,
+  status: 0,
+  helper: -1,
+  people: [
+    [9.48, 18.2],
+    [12.4, 13.6],
+    [12.39, -6.72],
+  ],
+  path: [] as number[][],
+  lx: plan.spawn.x-.66,
+  lz: plan.spawn.z,
+});
+let p = fresh(),
+  speed = 0,
+  vY = 0,
+  y = 0,
+  t = 0,
+  pitch = -0.014,
+  first = false,
+  auto = false,
+  keys = new Set<string>(),
+  timer = 0;
+const dist = (x: number, z: number, X = p.x, Z = p.z) =>
+  Math.hypot(x - X, z - Z);
+function say(s: string) {
+  toast.textContent = s;
+  timer = t + 3;
+}
+function nearby() {
+  return p.people.findIndex(([x, z]) => dist(x, z) < 3.35);
+}
+function blocked(x: number, z: number, r: number, camera = false) {
+  return Boolean(obstacle(x,z,r,camera?1:0,!camera))
+}
+function board() {
+  if (p.ride) {
+    if (pivot || Math.abs(speed) > 0.42) return say("先按空格刹停");
+    for (let s of [1, -1]) {
+      let x = p.x + s * 0.92 * Math.cos(p.heading),
+        z = p.z + s * 0.92 * Math.sin(p.heading);
+      if (!blocked(x, z, 0.44)) {
+        p.x = x;
+        p.z = z;
+        p.ride = false;
+        speed = 0;
+        auto = false;
+        return;
+      }
+    }
+    return say("两侧空间不足");
+  }
+  if (dist(p.bx, p.bz) > 2.6)
+    return say("凤凰自行车停在 " + Math.round(dist(p.bx, p.bz)) + " 米外");
+  if (blocked(p.bx, p.bz, 0.61)) return;
+  p.x = p.bx;
+  p.z = p.bz;
+  p.ride = true;
+  p.yaw = p.heading = p.ba;
+  speed = 0;
+  auto = false;
+}
+function interact() {
+  if (p.ride) return say("下车后办理");
+  if (dist(plan.desk.x,plan.desk.z) < 4) {
+    if (p.helper >= 0 && dist(...pair(p.people[p.helper])) > 2.8)
+      return say("行李还在路上，等一下同学");
+    if (p.helper >= 0) {
+      p.people[p.helper][0] = helpers[p.helper].root.position.x;
+      helpers[p.helper].root.userData.side = 0;
+      p.helper = -1;
+      p.status = 2;
+      p.path = [];
+      say("拿好箱子，欢迎来厦大！");
+      return;
+    }
+    if (p.status !== 3) {
+      p.status = 3;
+      say("登记完成，开学快乐！");
+      save();
+    }
+    return;
+  }
+  let i = nearby();
+  if (p.status === 0 && i >= 0) {
+    p.status = 1;
+    p.helper = i;
+    p.path = [[p.x, p.z]];
+    say("好呀！我拉箱子，咱们红棚见。");
+  }
+}
+function pair(a: number[]): [number, number] {
+  return [a[0], a[1]];
+}
+function save() {
+  try {
+    localStorage.setItem("jingxian1", JSON.stringify(p));
+    say(p.status === 3 ? "报到完成 · 已保存" : "已保存");
+  } catch {
+    say("存储不可用");
+  }
+}
+function validPoint(v: unknown) {
+  return Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
+}
+function load() {
+  try {
+    let a = JSON.parse(localStorage.getItem("jingxian1")!);
+    if (
+      !a ||
+      Object.keys(fresh()).some((k) => typeof a[k] !== typeof (p as any)[k]) ||
+      !Array.isArray(a.people) ||
+      a.people.length !== 3 ||
+      a.helper > 2 ||
+      a.helper < -1 ||
+      !Array.isArray(a.path) ||
+      !a.path.every(validPoint) ||
+      !a.people.every(validPoint) ||
+      ![0, 1, 2, 3].includes(a.status) ||
+      ![0, 1, 2].includes(a.mode) ||
+      !Number.isInteger(a.helper) ||
+      (a.status === 1) !== a.helper >= 0 ||
+      Math.abs(a.x) > 35 ||
+      a.z < -350 ||
+      a.z > 29
+    )
+      throw Error();
+    p = a;
+    speed = vY = pivot = 0;
+    y = level(p.x, p.z);
+    auto = false;
+    say("已回到保存位置");
+  } catch {
+    say("没有可用的存档");
+  }
+}
+window.addEventListener("keydown", (e) => {
+  if (e.repeat) return;
+  keys.add(e.code);
+  switch (e.code) {
+    case "KeyE":
+      interact();
+      break;
+    case "KeyQ":
+    case "Escape":
+      if (!p.status && nearby() >= 0) {
+        p.status = 2;
+        say("谢谢，我自己来！");
+      }
+      auto = false;
+      break;
+    case "KeyF":
+      board();
+      break;
+    case "KeyV":
+      first = !first;
+      break;
+    case "KeyH":
+      hud.hidden = !hud.hidden;
+      break;
+    case "KeyT":
+      p.mode = (p.mode + 1) % 3;
+      break;
+    case "KeyK":
+      save();
+      break;
+    case "KeyL":
+      load();
+      break;
+    case "KeyR":
+      auto = !auto;
+      break;
+    case "KeyW":
+    case "KeyS":
+      auto = false;
+      break;
+    case "KeyB":
+      if (!p.ride) p.yaw += pi;
+      else if (Math.abs(speed) < 0.1 && !blocked(p.x, p.z, 0.97) && !pivot)
+        pivot = pi;
+      else say("在空旷处刹停后掉头");
+      break;
+    case "Space":
+      auto = false;
+      if (!p.ride && y <= level(p.x, p.z) + 0.005) vY = 4;
+      break;
+  }
+});
+window.onkeyup = (e) => keys.delete(e.code);
+window.onblur = () => {
+  keys.clear();
+  auto = false;
+};
+renderer.domElement.onclick = () =>
+  renderer.domElement.requestPointerLock()?.catch(() => {});
+onmousemove = (e) => {
+  if (document.pointerLockElement || e.buttons) {
+    p.yaw += e.movementX * 0.003;
+    pitch = T.MathUtils.clamp(pitch + e.movementY * 0.0025, -0.68, 0.88);
+  }
+};
+const key = (k: string) => +keys.has(k);
+const approach = (a: number, b: number, d: number) =>
+  a + Math.sign(b - a) * Math.min(Math.abs(a - b), d);
+let pivot = 0;
+let camLen = 4.9,
+  phase = 0,
+  turn = 0;
+function frame(dt: number) {
+  t += dt;
+  if (t > timer) toast.textContent = "";
+  let forward = auto ? 1 : key("KeyW") - key("KeyS"),
+    side = key("KeyD") - key("KeyA");
+  p.yaw += (key("ArrowRight") - key("ArrowLeft")) * dt * 1.85;
+  pitch = T.MathUtils.clamp(
+    pitch + dt * (key("ArrowDown") - key("ArrowUp")),
+    -0.68,
+    0.88,
+  );
+  let dx = 0,
+    dz = 0;
+  if (p.ride) {
+    speed = approach(
+      speed,
+      key("Space") ? 0 : forward > 0 ? 7.6 : forward < 0 ? -1.5 : 0,
+      dt * (key("Space") ? 8 : !forward ? 0.8 : forward * speed < 0 ? 5 : 2.45),
+    );
+    if (pivot > 0) {
+      let delta = Math.min(pivot, dt * 2.42);
+      pivot -= delta;
+      p.heading += delta;
+      p.yaw += delta;
+      speed = 0;
+    }
+    let da =
+      side * dt * 1.63 * Math.min(1, Math.abs(speed) * 0.74) * Math.sign(speed);
+    p.heading += da;
+    p.yaw += da;
+    dx = Math.sin(p.heading);
+    dz = -Math.cos(p.heading);
+  } else {
+    turn = Math.atan2(side, forward);
+    speed = approach(
+      speed,
+      forward || side ? (key("ShiftLeft") ? 4.55 : 1.72) : 0,
+      dt * 10,
+    );
+    if (forward || side) {
+      let a = p.yaw + turn - p.heading;
+      p.heading += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 16);
+    }
+    dx = Math.sin(p.heading);
+    dz = -Math.cos(p.heading);
+  }
+  const test = (x: number, z: number) =>
+    [0, ...(p.ride ? [0.55, -0.55] : [])].some(
+      (q) =>
+        blocked(x + dx * q, z + dz * q, p.ride ? 0.39 : 0.43) ||
+        cars.some(
+          (c) =>
+            Math.abs(c.position.x - x - dx * q) < 1.36 &&
+            Math.abs(c.position.z - z - dz * q) < 2.6,
+        ),
+    );
+  let X = p.x + dx * speed * dt,
+    Z = p.z + dz * speed * dt;
+  if (!test(X, p.z)) p.x = X;
+  else if (p.ride) speed = 0;
+  if (!test(p.x, Z)) p.z = Z;
+  else if (p.ride) speed = 0;
+  if (y <= level(p.x, p.z) + 0.01)
+    travel(dt, Math.abs(speed), p.ride, p.mode === 1, key("Space") !== 0);
+  vY -= dt * 11;
+  y = Math.max(level(p.x, p.z), y + vY * dt);
+  if (y <= level(p.x, p.z)) vY = 0;
+  if (!p.status && (p.z < -8 || (nearby() < 0 && p.z > 27.95))) p.status = 2;
+  if (p.ride) {
+    p.bx = p.x;
+    p.bz = p.z;
+    p.ba = p.heading;
+    phase += (speed * dt) / 0.338;
+    if (forward > 0) bike.crank.rotation.x = phase * 0.44;
+  }
+  const f = level(p.bx + 0.55 * Math.sin(p.ba), p.bz - 0.55 * Math.cos(p.ba)),
+    b = level(p.bx - 0.55 * Math.sin(p.ba), p.bz + 0.55 * Math.cos(p.ba));
+  bike.g.position.set(p.bx, (f + b) / 2, p.bz);
+  bike.g.rotation.set(-Math.atan2(f - b, 1.1), pi - p.ba, 0, "YXZ");
+  bike.wheels.forEach((o) => (o.rotation.x = phase));
+  root.position.set(p.x, y, p.z);
+  root.rotation.y = pi - p.heading;
+  person.position.y = p.ride ? 0.57 : 0;
+  person.rotation.x = p.ride ? 0.17 : 0;
+  person.visible = !first;
+  let active = p.ride ? clips.Idle : speed > 0.08 ? clips.Walk : clips.Idle;
+  if (motion !== active) {
+    motion.fadeOut(0.19);
+    motion = active.reset().fadeIn(0.19).play();
+  }
+  mixer.update(dt * (speed > 3 && !p.ride ? 1.63 : 1));
+  if (p.ride) {
+    for (let i = 0; i < 2; i++) {
+      const side = i * 2 - 1,
+        a = bike.crank.rotation.x;
+      feet[i].position.set(
+        0.235 * side,
+        (0.34 + side * 0.16 * Math.cos(a) - 0.57) / ratio,
+        (side * 0.16 * Math.sin(a) + 0.11) / ratio,
+      );
+      arms[i].position.set(side * 0.53, 0.15, 0.32);
+      arms[i].rotation.x = -1;
+    }
+  } else if (p.helper < 0) {
+    arms[1].position.set(0.84, 0.33, -0.04);
+    arms[1].rotation.x = 0.47;
+  }
+  let near = nearby();
+  helpers.forEach((a, i) => {
+    let u = p.people[i],
+      walking = false;
+    if (i === p.helper) {
+      // At a retraced street or loop, trim the unvisited detour only.
+      // The walker keeps their position and follows the remaining breadcrumbs.
+      if (p.path.length > 10) {
+        const cross = p.path.findIndex(
+          ([x, z], j) => j < p.path.length - 9 && dist(x, z) < 0.65,
+        );
+        if (cross !== -1) p.path.length = cross + 1;
+      }
+      let last = p.path.at(-1);
+      if (!last || dist(last[0], last[1]) > 0.38) p.path.push([p.x, p.z]);
+      while (p.path.length && dist(...pair(p.path[0]), u[0], u[1]) < 0.14)
+        p.path.shift();
+      if (p.path.length && (p.path.length > 4 || dist(...pair(u)) > 1.44)) {
+        let [x, z] = p.path[0],
+          d = dist(x, z, u[0], u[1]),
+          r = Math.min(
+            1,
+            (dt * (p.ride || p.path.length > 9 ? 4.1 : 2.25)) / d,
+          );
+        u[0] += (x - u[0]) * r;
+        u[1] += (z - u[1]) * r;
+        walking = true;
+        a.root.rotation.y = Math.atan2(x - u[0], z - u[1]);
+      }
+    }
+    if (!walking) a.root.rotation.y = Math.atan2(p.x - u[0], p.z - u[1]);
+    let desired =
+      p.helper === i &&
+      dist(...pair(u)) < 3 &&
+      !blocked(u[0] - 0.94, u[1], 0.25)
+        ? -0.94
+        : 0;
+    let offset = (a.root.userData.side = approach(
+      a.root.userData.side ?? 0,
+      desired,
+      dt * 1.7,
+    ));
+    a.root.position.set(u[0] + offset, level(...pair(u)), u[1]);
+    a.pose(t, walking, !p.status && near === i);
+  });
+  const owner = p.helper >= 0 ? helpers[p.helper].root : root;
+  const target = owner.localToWorld(
+    new V(
+      p.helper >= 0 ? 0.47 : p.ride ? 0 : 0.648,
+      0,
+      p.ride && p.helper < 0 ? -0.58 : -0.05,
+    ),
+  );
+  let d = dist(target.x, target.z, p.lx, p.lz),
+    step = Math.min(1, ((d > 1 ? 4.2 : 10) * dt) / Math.max(d, 0.001));
+  p.lx += (target.x - p.lx) * step;
+  p.lz += (target.z - p.lz) * step;
+  caseObj.position.set(
+    p.lx,
+    p.ride && p.helper < 0 ? 0.734 : level(p.lx, p.lz),
+    p.lz,
+  );
+  caseObj.rotation.y = owner.rotation.y;
+  crowd.forEach((a, i) => {
+    let x = i === 0 ? Math.sin(t * 0.43) * 8 : i % 2 ? -7.2 : 10.18,
+      z = i === 0 ? -53 : -6 - ((i * 18 + t * 1.16) % 248);
+    a.root.position.set(x, level(x, z), z);
+    a.root.rotation.y = i === 0 ? (Math.sign(Math.cos(t * 0.43)) * pi) / 2 : pi;
+    a.pose(t + i, true);
+  });
+  cars.forEach((c, i) => {
+    let dir = i ? 1 : -1,
+      x = -dir * 2.81,
+      z = c.position.z;
+    if (!c.userData.ready) {
+      z = i ? -118 : -24;
+      c.userData.ready = true;
+    }
+    const stop = [root, crowd[0].root, ...helpers.map((h) => h.root)].some(
+      (o) =>
+        Math.abs(o.position.x - x) < 1.7 &&
+        (o.position.z - z) * dir > 0 &&
+        (o.position.z - z) * dir < 7,
+    );
+    c.userData.speed = approach(
+      c.userData.speed || 0,
+      stop ? 0 : 6.5,
+      dt * (stop ? 9 : 2.2),
+    );
+    z += dir * c.userData.speed * dt;
+    if (z < -307) z = -8;
+    if (z > -7) z = -306;
+    c.position.set(x, 0, z);
+    c.rotation.y = i ? 0 : pi;
+  });
+  let prompt = "WASD 行走　Shift 跑　点击转视角　H 隐藏";
+  if (p.status === 3 && !p.ride && dist(p.bx, p.bz) > 3)
+    prompt = "已报到　·　自由探索敬贤路";
+  else if (!p.status && near >= 0)
+    prompt =
+      ["阿芷", "小林", "嘉宁"][near] +
+      "　同学，要帮你拉箱子吗？\nE 好呀　　 Q 不用了";
+  else if (p.ride) prompt = "W 加速　A D 转向　空格 刹车　B 停车掉头　F 下车";
+  else if (p.status !== 3 && dist(plan.desk.x,plan.desk.z) < 4)
+    prompt = p.helper >= 0 ? "E　接回行李" : "E　办理新生报到";
+  else if (dist(p.bx, p.bz) < 3) prompt = "F　借用凤凰自行车";
+  else if (p.status)
+    prompt =
+      p.z > -55
+        ? "红棚报到　·　前方 " +
+          Math.round(dist(p.bx, p.bz)) +
+          " m 可借车　 K 保存　 L 读取"
+        : "沿敬贤路返回红棚　 K 保存　 L 读取";
+  if (tip.textContent !== prompt) tip.textContent = prompt;
+  const readout =
+    (p.status === 3
+      ? "敬贤路"
+      : (p.z < plan.desk.z ? "↩ " : "") + "报到点 " + Math.round(dist(plan.desk.x,plan.desk.z)) + " m") +
+    (p.helper >= 0
+      ? "　同伴 " + Math.round(dist(...pair(p.people[p.helper]))) + " m"
+      : "");
+  if (info.textContent !== readout) info.textContent = readout;
+  const eye = new V(p.x, y + (p.ride ? 2.14 : 1.68), p.z),
+    dir = new V(
+      Math.sin(p.yaw) * Math.cos(pitch),
+      -Math.sin(pitch),
+      -Math.cos(p.yaw) * Math.cos(pitch),
+    );
+  let len = p.ride ? 5.38 : 5.04;
+  for (let q = 0.14; q < len; q += 0.115) {
+    let v = eye.clone().addScaledVector(dir, -q);
+    if (v.y < level(v.x, v.z) + 0.19 || blocked(v.x, v.z, 0.2, true)) {
+      len = Math.max(0, q - 0.13);
+      break;
+    }
+  }
+  camLen = Math.min(len, camLen + dt * 6);
+  person.visible = !first;
+  if (!first && camLen < 2.4) {
+    let f = 1 - camLen / 2.4;
+    eye.y += f * 1.32;
+    dir.y -= f * 2.55;
+    dir.normalize();
+  }
+  cam.position.copy(eye).addScaledVector(dir, first ? 0 : -camLen);
+  cam.lookAt(cam.position.clone().add(dir));
+  if (!first) cam.rotateX(0.109);
+  light(p.mode, t);
+  renderer.render(world, cam);
+}
+let last = performance.now();
+function run(now: number) {
+  frame(Math.max(0.001, Math.min(0.05, (now - last) / 1000)));
+  last = now;
+  requestAnimationFrame(run);
+}
+requestAnimationFrame(run);

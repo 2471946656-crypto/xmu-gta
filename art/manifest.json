@@ -1,0 +1,303 @@
+{
+  "schemaVersion": 1,
+  "project": "xmu-east",
+  "coordinateSystem": {
+    "blender": "1 unit = 1 m; X north, Y west, Z up; East Gate center = origin",
+    "gltf": "+X north, -Z west, +Y up"
+  },
+  "diagnostics": {
+    "targetCanvas": "1920x1080",
+    "targetFps": 60,
+    "frameBudgetMs": 16.7,
+    "p95WarningMs": 22.0,
+    "visibleTrianglesHint": 1800000,
+    "drawCallsHint": 750,
+    "memoryHintMiB": 768,
+    "growthWarningRatio": 0.2
+  },
+  "assets": [
+    {
+      "id": "calibration",
+      "visibility": "public",
+      "kind": "pilot-blend",
+      "blend": "art/Calibration.blend",
+      "export": "art/exports/Hoop.glb",
+      "output": null,
+      "sources": [
+        "tools/pilot.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [],
+      "packOptions": [],
+      "origin": "Local device calibration and inverted-U bicycle hoop sample",
+      "license": "Project-original",
+      "usedBy": []
+    },
+    {
+      "id": "gate",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/Jingxian.blend",
+      "export": "art/exports/Gate.glb",
+      "output": "public/Gate.glb",
+      "sources": [
+        "art/build.py",
+        "art/source/gate.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "East Gate & street facade geometry built in Blender from photo-proportion estimates (exact dimensions pending field survey)",
+      "license": "Project-original",
+      "usedBy": [
+        "src/scene/engine.ts"
+      ]
+    },
+    {
+      "id": "entry",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/Entry.blend",
+      "export": "art/exports/Entry.glb",
+      "output": "public/Entry.glb",
+      "sources": [
+        "art/source/build_entry.py",
+        "art/source/entry.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "East Gate entry booth, service tent, and props built in Blender",
+      "license": "Project-original",
+      "usedBy": []
+    },
+    {
+      "id": "campus",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/Campus.blend",
+      "export": "art/exports/Campus.glb",
+      "output": "public/Campus.glb",
+      "sources": [
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Campus buildings along Jingxian Road (Phase 1 east segment) built in Blender from public plan estimates",
+      "license": "Project-original",
+      "usedBy": [
+        "src/scene/campus.ts"
+      ]
+    },
+    {
+      "id": "campus-west",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/CampusWest.blend",
+      "export": "art/exports/CampusWest.glb",
+      "output": "public/CampusWest.glb",
+      "sources": [
+        "art/source/campus_west.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Westward Jingxian Road & roundabout architectural blocks built in Blender from public plan estimates",
+      "license": "Project-original",
+      "usedBy": [
+        "src/scene/campus.ts"
+      ]
+    },
+    {
+      "id": "cast",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/Cast.blend",
+      "export": "art/exports/Cast.glb",
+      "output": "public/Cast.glb",
+      "sources": [
+        "art/source/cast.py",
+        "art/source/cast_base.py",
+        "art/source/cast_costume.py",
+        "art/source/cast_luggage.py",
+        "art/source/cast_portrait.py",
+        "art/source/cast_head_data.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "refs/cast/male.npz",
+        "refs/cast/female.npz"
+      ],
+      "packOptions": [],
+      "origin": "Original student/volunteer cast & luggage; face/hand topology derived from MakeHuman Community MPFB2 CC0 data (see refs/cast/README.md and refs/cast/LICENSE.ASSETS.md)",
+      "license": "Project-original + CC0-1.0 (MPFB2 data)",
+      "usedBy": [
+        "src/scene/cast.ts"
+      ]
+    },
+    {
+      "id": "transport-cycle",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/TransportCycle.blend",
+      "export": "art/exports/TransportCycle.glb",
+      "output": "public/TransportCycle.glb",
+      "sources": [
+        "art/source/transport_cycle.py",
+        "art/source/transport_tools.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-normal",
+        "11"
+      ],
+      "origin": "Campus bicycle prototype built in Blender",
+      "license": "Project-original",
+      "usedBy": [
+        "src/scene/transport.ts"
+      ]
+    },
+    {
+      "id": "transport-scooter",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/TransportScooter.blend",
+      "export": "art/exports/TransportScooter.glb",
+      "output": "public/TransportScooter.glb",
+      "sources": [
+        "art/source/transport_scooter.py",
+        "art/source/transport_tools.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-normal",
+        "11"
+      ],
+      "origin": "Campus e-bike/scooter prototypes built in Blender",
+      "license": "Project-original",
+      "usedBy": [
+        "src/scene/transport.ts"
+      ]
+    },
+    {
+      "id": "nailong-local",
+      "visibility": "local-only",
+      "kind": "runtime-glb",
+      "blend": "art/NaiLong.blend",
+      "export": "art/NaiLong.glb",
+      "output": "public/NaiLong.glb",
+      "sources": [],
+      "inputs": [],
+      "packOptions": [],
+      "origin": "Client-supplied character kept strictly local; excluded from public Git history. Public runtime swap to Cast.glb is pending integration.",
+      "license": "Private / local-only (not redistributed)",
+      "usedBy": [
+        "src/scene/engine.ts"
+      ]
+    },
+    {
+      "id": "jingxian-legacy",
+      "visibility": "local-only",
+      "kind": "runtime-glb",
+      "blend": null,
+      "export": null,
+      "output": "public/Jingxian.glb",
+      "sources": [],
+      "inputs": [],
+      "packOptions": [],
+      "origin": "Earlier unpacked East Gate GLB kept locally for side-by-side comparison; excluded from Git history.",
+      "license": "Local-only legacy artifact",
+      "usedBy": []
+    }
+  ],
+  "materialSets": [
+    {
+      "id": "materials-polyhaven-cc0",
+      "visibility": "public",
+      "sourceScript": "art/source/materials.py",
+      "fetchScript": "art/library/fetch.py",
+      "inputDir": "art/library",
+      "outputDir": "public/materials",
+      "outputs": [
+        "bark.webp",
+        "bark-n.webp",
+        "clad.webp",
+        "clad-n.webp",
+        "cut.webp",
+        "cut-n.webp",
+        "grass.webp",
+        "grass-n.webp",
+        "masonry.webp",
+        "masonry-n.webp",
+        "palm.webp",
+        "palm-n.webp",
+        "setts.webp",
+        "setts-n.webp",
+        "sidewalk.webp",
+        "sidewalk-n.webp",
+        "sky-day.webp",
+        "sky-night.webp",
+        "sky-rain.webp",
+        "sky.json",
+        "tarmac.webp",
+        "tarmac-n.webp"
+      ],
+      "license": "CC0-1.0 (Poly Haven raw maps baked to seamless WebP)",
+      "origin": "https://polyhaven.com/ (raw downloads stay ignored in art/library)"
+    },
+    {
+      "id": "materials-campus-procedural",
+      "visibility": "public",
+      "sourceScript": "art/source/campus_surface.py",
+      "fetchScript": null,
+      "inputDir": null,
+      "outputDir": "public/materials",
+      "outputs": [
+        "campus-brick.webp",
+        "campus-brick-n.webp",
+        "campus-canopy.webp",
+        "campus-granite.webp",
+        "campus-granite-n.webp",
+        "campus-roof.webp",
+        "campus-roof-n.webp"
+      ],
+      "license": "Project-original (procedural)",
+      "origin": "Generated by art/source/campus_surface.py"
+    }
+  ],
+  "terrainData": {
+    "id": "survey-dem",
+    "visibility": "public",
+    "sourceScript": "refs/terrain/profile.py",
+    "output": "src/scene/survey.json",
+    "note": "Raw DEM/OSM files stay ignored under refs/terrain/; road profiles must not inherit roof/canopy height from 30 m DSM."
+  }
+}

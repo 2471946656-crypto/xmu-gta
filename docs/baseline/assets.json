@@ -1,0 +1,156 @@
+{
+  "schemaVersion": 1,
+  "recordedAt": "2026-12-26",
+  "note": "Public asset baseline for regression comparison (excludes local-only assets). Recorded from current workspace before Git initial commit.",
+  "blends": {
+    "calibration": {
+      "path": "art/Calibration.blend",
+      "bytes": 184854,
+      "objects": 653,
+      "triangles": 82172,
+      "linked_uses": 646
+    },
+    "campus": {
+      "path": "art/Campus.blend",
+      "bytes": 927767,
+      "objects": 10,
+      "triangles": 45744,
+      "linked_uses": 0
+    },
+    "campus-west": {
+      "path": "art/CampusWest.blend",
+      "bytes": 1438495,
+      "objects": 25,
+      "triangles": 81592,
+      "linked_uses": 0
+    },
+    "cast": {
+      "path": "art/Cast.blend",
+      "bytes": 5259662,
+      "objects": 26,
+      "triangles": 245645,
+      "linked_uses": 0
+    },
+    "entry": {
+      "path": "art/Entry.blend",
+      "bytes": 1029228,
+      "objects": 21,
+      "triangles": 57372,
+      "linked_uses": 0
+    },
+    "gate": {
+      "path": "art/Jingxian.blend",
+      "bytes": 1179502,
+      "objects": 19,
+      "triangles": 94968,
+      "linked_uses": 0
+    },
+    "transport-cycle": {
+      "path": "art/TransportCycle.blend",
+      "bytes": 684460,
+      "objects": 21,
+      "triangles": 45126,
+      "linked_uses": 0
+    },
+    "transport-scooter": {
+      "path": "art/TransportScooter.blend",
+      "bytes": 911116,
+      "objects": 70,
+      "triangles": 76268,
+      "linked_uses": 0
+    }
+  },
+  "glbs": {
+    "campus": {
+      "path": "public/Campus.glb",
+      "bytes": 983260,
+      "meshes": 10,
+      "nodes": 10,
+      "materials": 9,
+      "images": 0,
+      "triangles": 45744,
+      "extensionsUsed": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ]
+    },
+    "campus-west": {
+      "path": "public/CampusWest.glb",
+      "bytes": 1912276,
+      "meshes": 25,
+      "nodes": 25,
+      "materials": 10,
+      "images": 0,
+      "triangles": 81592,
+      "extensionsUsed": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ]
+    },
+    "cast": {
+      "path": "public/Cast.glb",
+      "bytes": 1633896,
+      "meshes": 20,
+      "nodes": 159,
+      "materials": 1,
+      "images": 0,
+      "triangles": 245645,
+      "extensionsUsed": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ]
+    },
+    "entry": {
+      "path": "public/Entry.glb",
+      "bytes": 1456856,
+      "meshes": 21,
+      "nodes": 21,
+      "materials": 39,
+      "images": 0,
+      "triangles": 77020,
+      "extensionsUsed": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ]
+    },
+    "gate": {
+      "path": "public/Gate.glb",
+      "bytes": 1690276,
+      "meshes": 19,
+      "nodes": 19,
+      "materials": 18,
+      "images": 0,
+      "triangles": 139896,
+      "extensionsUsed": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ]
+    },
+    "transport-cycle": {
+      "path": "public/TransportCycle.glb",
+      "bytes": 289084,
+      "meshes": 13,
+      "nodes": 21,
+      "materials": 27,
+      "images": 0,
+      "triangles": 45126,
+      "extensionsUsed": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ]
+    },
+    "transport-scooter": {
+      "path": "public/TransportScooter.glb",
+      "bytes": 633184,
+      "meshes": 48,
+      "nodes": 70,
+      "materials": 31,
+      "images": 0,
+      "triangles": 77744,
+      "extensionsUsed": [
+        "EXT_meshopt_compression",
+        "KHR_mesh_quantization"
+      ]
+    }
+  }
+}

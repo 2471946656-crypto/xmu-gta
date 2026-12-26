@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="zh">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1"
+  /><link rel="icon" href="data:," /><title>鹭岛新生 · 敬贤路</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      overflow: hidden;
+      background: #9bc9de;
+      color: white;
+      font: 15px system-ui;
+      user-select: none;
+    }
+    canvas {
+      display: block;
+    }
+    main {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      text-shadow: 0 2px 6px #172638b0;
+    }
+    header {
+      position: absolute;
+      top: 5%;
+      left: 3.4%;
+      border-left: 3px solid #ffce67;
+      padding-left: 14px;
+      font-weight: 600;
+      letter-spacing: 2px;
+      font-size: 20px;
+    }
+    small {
+      display: block;
+      font-size: 12px;
+      letter-spacing: 1px;
+      margin-top: 4px;
+    }
+    footer {
+      position: absolute;
+      bottom: 5%;
+      left: 3.4%;
+      text-align: center;
+      background: #101e29cf;
+      backdrop-filter: blur(10px);
+      padding: 10px 20px;
+      border-radius: 5px;
+      white-space: pre-line;
+      line-height: 1.8;
+      width: max-content;
+      max-width: 95vw;
+    }
+    aside {
+      position: absolute;
+      right: 3%;
+      top: 5%;
+      font-size: 14px;
+      font-weight: 600;
+    }
+    #toast {
+      position: absolute;
+      top: 18%;
+      width: 100%;
+      text-align: center;
+      font-weight: bold;
+    }
+    @media (max-width: 700px) {
+      footer {
+        font-size: 12px;
+        max-width: 30%;
+        padding: 7px;
+      }
+      header {
+        font-size: 16px;
+      }
+    }
+  </style>
+  <main>
+    <header>翔安 · 东门<small>九月　/　新生报到日</small></header>
+    <aside></aside>
+    <div id="toast"></div>
+    <footer>正在载入敬贤路…</footer>
+  </main>
+  <script type="module" src="/src/game.ts"></script>
+</html>

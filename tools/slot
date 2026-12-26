@@ -1,0 +1,56 @@
+#!/usr/bin/env python3
+"""Serialize Blender, render, meshopt and browser jobs. Peak estimates in MiB."""
+import sys,os,subprocess,time,json,signal
+from pathlib import Path
+from budget import ROOT,WORK,load,risk,gpu_stats,MIB
+if os.name!='nt':
+ import fcntl,resource
+else:
+ import msvcrt
+WORK.mkdir(exist_ok=True);(WORK/'metrics').mkdir(exist_ok=True)
+args=sys.argv[1:]
+if not args:sys.exit('Usage: tools/slot [--budget RAM,GPU,DISK] COMMAND [ARG…]')
+budget=None
+if args[0]=='--budget':
+ budget=list(map(int,args[1].split(',')));args=args[2:]
+ if len(budget)!=3 or min(budget)<0:sys.exit('Need RAM,GPU,DISK in MiB')
+nested=os.getenv('XMU_SLOT')==str(ROOT)
+if nested and not budget:sys.exit(subprocess.call(args))
+name=Path(args[0]).name
+if not budget:budget={'blender':[1460,512,480],'node':[1650,880,480],'npm':[1750,780,650],'gltf-transform':[870,210,300]}.get(name,[1320,640,512])
+with (WORK/'job.lock').open('a+') as f:
+ if not nested:
+  if os.name!='nt':fcntl.flock(f,fcntl.LOCK_EX)
+  else:
+   f.seek(0)
+   while True:
+    try:msvcrt.locking(f.fileno(),msvcrt.LK_NBLCK,1);break
+    except OSError:time.sleep(.3)
+  os.environ['XMU_SLOT']=str(ROOT)
+  f.truncate(0);f.write(str(os.getpid())+' '+name+'\n');f.flush()
+ start=load()
+ errors,notes=risk(start,*budget)
+ if errors:sys.exit(' / '.join(errors))
+ os.environ.setdefault('OMP_NUM_THREADS','3')
+ os.environ.setdefault('OPENBLAS_NUM_THREADS','2')
+ os.environ.setdefault('VECLIB_MAXIMUM_THREADS','3')
+ if start.get('pressure',0)>=2 and name=='blender' and '-t' in args:
+  k=args.index('-t')+1;args[k]=str(min(3,int(args[k]) or 3))
+ t=time.monotonic()
+ proc=subprocess.Popen(args,**({'pass_fds':[f.fileno()]} if os.name!='nt' else {}))
+ peak=start.get('gpu_in_use') or 0
+ try:
+  while True:
+   try:rc=proc.wait(timeout=1.2);break
+   except subprocess.TimeoutExpired:
+    peak=max(peak,gpu_stats().get('gpu_in_use') or 0)
+ except BaseException:
+  proc.terminate();proc.wait();raise
+ duration=round(time.monotonic()-t,3)
+ rss=resource.getrusage(resource.RUSAGE_CHILDREN).ru_maxrss*(1 if sys.platform=='darwin' else 1024) if os.name!='nt' else 0
+ end=load();peak=max(peak,end.get('gpu_in_use') or 0)
+ entry=dict(utc=time.strftime('%Y-%m-%dT%H:%M:%SZ',time.gmtime()),job=name,est_mib=budget,seconds=duration,peak_child_rss=rss,gpu_system_high=peak,gpu_system_start=start.get('gpu_in_use'),disk_free_after=end['free'],exit=rc,notes=notes)
+ if rss>budget[0]*MIB:entry['notes'].append('最大单进程驻留超过预估，复核样本和并发配置')
+ with (WORK/'metrics/jobs.jsonl').open('a') as out:out.write(json.dumps(entry,ensure_ascii=False)+'\n')
+ if not nested:f.truncate(0)
+ sys.exit(rc if rc>=0 else 128-rc)

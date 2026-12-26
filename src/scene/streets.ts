@@ -1,0 +1,168 @@
+import * as T from 'three'
+import {ramp,rand,world,pi,lerp,surface,wetness,darkness,V,texture,clockTime} from './engine'
+import {section,level,roadEdge,plan,junction,solid,roadJunctions} from './site'
+import {box,rod,make,bake} from './props'
+
+type Point=[number,number,number]
+class Patches{
+ p:number[]=[];uv:number[]=[];c:number[]=[];i:number[]=[]
+ add(pts:Point[],uv?:number[][],ao=1){
+  const k=this.p.length/3
+  const a=pts[0],b=pts[1],c=pts[2]
+  const top=(b[2]-a[2])*(c[0]-a[0])>(b[0]-a[0])*(c[2]-a[2])
+  for(let j=0;j<pts.length;j++){
+   const [x,y,z]=pts[j];this.p.push(x,y,z)
+   this.uv.push(...(uv?uv[j]:[x,-z]));this.c.push(ao,ao,ao)
+   if(j>1)this.i.push(k,top?k+j-1:k+j,top?k+j:k+j-1)
+  }
+ }
+ patch(l:number,r:number,a:number,b:number,extra=.0,ao=1){
+  this.add([[l,level(l,a)+extra,a],[l,level(l,b)+extra,b],[r,level(r,b)+extra,b],[r,level(r,a)+extra,a]],undefined,ao)
+ }
+ finish(m:T.Material,name:string){
+  if(!this.p.length)return
+  let geo=new T.BufferGeometry()
+  geo.setAttribute('position',new T.Float32BufferAttribute(this.p,3));geo.setAttribute('uv',new T.Float32BufferAttribute(this.uv,2))
+  geo.setAttribute('color',new T.Float32BufferAttribute(this.c,3))
+  geo.setIndex(this.i);geo.computeVertexNormals();geo.computeBoundingSphere()
+  const o=new T.Mesh(geo,m)
+  o.name=name;o.receiveShadow=true;world.add(o)
+  return o
+ }
+}
+const surfaces:T.MeshStandardMaterial[]=[]
+function road(key:string,w:number,h:number,tint:number,r:number,norm:number,mult=1){
+ const m=surface(new T.MeshStandardMaterial({color:tint,roughness:r,vertexColors:true}),key,w,h,norm)
+ m.color.multiplyScalar(mult);surfaces.push(m)
+ const inner=m.onBeforeCompile
+ m.onBeforeCompile=(s,renderer)=>{
+  inner(s,renderer)
+  s.uniforms.wet=wetness;s.uniforms.t=clockTime
+  s.vertexShader='varying vec3 roadP;\n'+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\nroadP=position;')
+  s.fragmentShader='varying vec3 roadP;uniform float wet,t;\n'+s.fragmentShader.replace('#include <map_fragment>',`
+  #include <map_fragment>
+  vec2 street=roadP.xz;
+  // Vary the albedo over long distances. Mud at the gutter, irregular rain runoff.
+  vec3 detail=texture2D(map,(street+vec2(29.,17.))*.061).rgb;
+  float patchiness=detail.g*.85+.11*sin(street.y*1.24+sin(street.x*2.3))+.045*cos(street.x*5.7);
+  float gutter=(1.-smoothstep(.01,.77,abs(abs(street.x)-6.02)))*.68;
+  float water=wet*smoothstep(.30,.56,patchiness+.25*gutter);
+  float dirt=1.-.43*gutter;
+  diffuseColor.rgb*=dirt*mix(.87,1.13,smoothstep(.02,.58,detail.g))*(1.-.33*wet-.22*water);
+  `).replace('normal=normalize(tbn*vec3(slope,',`
+  slope*=1.-water*.93;
+  normal=normalize(tbn*vec3(slope,`).replace('#include <clearcoat_normal_fragment_maps>',`
+    #include <clearcoat_normal_fragment_maps>
+    roughnessFactor=mix(roughnessFactor,0.115,water*.88+.12*wet);
+  `)
+ }
+ m.customProgramCacheKey=()=>'roadPBR02'
+ return m
+}
+export function streets(){
+ const tar=road('tarmac',5.95,5.95,0xd1d2d5,.92,.62,1.12)
+ const pad=road('sidewalk',3.66,3.66,0xcac8c4,.83,.85,1.14)
+ const lane=road('setts',4.94,3.58,0xd4d4d4,.76,.82,1.12)
+ const concrete=road('cut',1.8,1.8,0xc2bcb5,.87,.51),lawn=road('grass',4.25,4.25,0x9ec772,.99,.94,1.13)
+ const asphalt=new Patches(),roadway=new Patches(),paths=new Patches(),fields=new Patches(),curbs=new Patches(),white=new Patches(),yellow=new Patches(),gutter=new Patches()
+ const edgeBlocks=new T.Group()
+ const service= (s:number,z:number)=>junction(s,z)<=0
+ for(const s of [-1,1]){
+  for(let idx=-720;idx<58;idx++){
+   const z=idx/2,Z=z+.5,E=roadEdge(s,z),F=roadEdge(s,Z)
+   const p=(d:number,v:number,h=0):Point=>[s*d,level(d*s,v)+h,v]
+   const strip=(g:Patches,left:number,farLeft:number,right:number,farRight:number,ao=1,off=0)=>g.add([p(left,z,off),p(farLeft,Z,off),p(farRight,Z,off),p(right,z,off)],undefined,ao)
+   const cross=service(s,z+.25)
+   const roadMat=z>=-2?asphalt:roadway
+   strip(roadMat,0,0,E-.38,F-.38)
+   strip(gutter,E-.38,F-.38,E,F,.84)
+   if(!cross){
+    const topZ=level(s*(E+.1),z),topF=level(s*(F+.1),Z)
+    const a=[p(E,z),p(F,Z),p(F+.085,Z),p(E+.085,z)] as Point[]
+    curbs.add(a,[[0,0],[.5,0],[.5,topF],[0,topZ]],.78)
+    strip(curbs,E+.085,F+.085,E+.34,F+.34,.82+.16*rand())
+    if(idx%2===0&&E<12&&topZ>.04)box(edgeBlocks,0x565451,(E+.21)*s,topZ+.0006,z,.235,.002,.009)
+    strip(paths,E+.34,F+.34,E+1.77,F+1.77,.95)
+    strip(paths,E+1.77,F+1.77,13.8,13.8,1)
+   }else{
+    strip(z< -2?roadway:asphalt,E,F,13.8,13.8)
+   }
+   const wide=z>=-6
+   if(wide||cross){strip(cross?asphalt:paths,13.8,13.8,64,64)}
+   else if(s<0&&z< -21&&z> -157){
+    strip(fields,13.8,13.8,21.6,21.6);strip(asphalt,21.6,21.6,26.6,26.6)
+    strip(z<-63&&z>-101?paths:fields,26.6,26.6,31.8,31.8);strip(paths,31.8,31.8,64,64)
+   }else{
+    strip(fields,13.8,13.8,64,64)
+   }
+   if(z< -20&&!cross&&junction(s,z)>4.5&&z> -316){
+    strip(white,5.59,5.59,5.714,5.714,.89,.005)
+    if(s===1&&Math.abs(idx)%20<8)strip(yellow,-.066,-.066,.066,.066,.85,.006)
+   }
+  }
+ }
+ // Worn zebra paint. Split at road crown to avoid floating or clipping.
+ for(let z of [17.2,-4.45,-19.25,-53,-73,-144,-160,-233,-314]){
+  const half=z>0?8:5.83
+  for(let i=-Math.floor(half/.86);i<=Math.floor(half/.86);i++){
+   const x=i*.86
+   for(let k=0;k<6;k++){
+    let a=z-1.65+k*.55
+    white.patch(x-.223,x+.223,a,a+.55,.009,.73+.19*rand())
+   }
+  }
+ }
+ // Sha Mei Road crosses the outer approach.
+ const city=new Patches()
+ for(const [a,b] of [[29,38],[38,40],[40,49],[49,69]]){
+  city.add([[-150,0,a],[-150,0,b],[150,0,b],[150,0,a]])
+ }
+ for(let i=-25;i<25;i++)for(let z of [31.78,34.92,43.08,46.18]){
+  const x=i*6;white.add([[x,.007,z],[x,.007,z+.11],[x+2.9,.007,z+.11],[x+2.9,.007,z]])
+ }
+ const far=new Patches()
+ far.add([[-340,-.024,-500],[-340,-.024,260],[340,-.024,260],[340,-.024,-500]])
+ far.finish(lawn,'Landscape • horizon');city.finish(tar,'沙美路')
+ asphalt.finish(tar,'Approach');roadway.finish(lane,'敬贤路 • granite slabs');paths.finish(pad,'Sidewalk')
+ fields.finish(lawn,'Verges');curbs.finish(concrete,'Kerbstones');gutter.finish(concrete,'Channels')
+ const worn=surface(new T.MeshStandardMaterial({color:0xf8ecd3,vertexColors:true,roughness:.83}),'cut',.78,.78,.46)
+ worn.color.multiplyScalar(1.52)
+ white.finish(worn,'Zebra crossings');let ypaint=worn.clone();ypaint.onBeforeCompile=worn.onBeforeCompile;ypaint.customProgramCacheKey=worn.customProgramCacheKey
+ ypaint.color.setHex(0xffcc66);yellow.finish(ypaint,'Median')
+ const tactile=new Patches(),caps=new Patches()
+ for(const s of [1,-1]){
+  for(let idx=-895;idx<70;idx++){
+   const z=idx*.36,Z=z+.354
+   if(junction(s,z)<.5||junction(s,Z)<.5||z< -318)continue
+   const x=s*(9.35+1.5*ramp((z+5)/10))
+   tactile.patch(x-.18,x+.18,z,Z,.006,.84+.14*rand())
+   if(junction(s,z)>1.12){
+    for(const q of [-.128,-.043,.043,.128])caps.patch(x+q-.016,x+q+.016,z+.022,Z-.024,.013)
+   }else{
+    for(let k=-1;k<=1;k++)for(let j=0;j<3;j++)rod(edgeBlocks,0xe9ad56,.018,[x+k*.106,level(x,z+j*.11)+.008,z+.04+j*.11],[x+k*.106,level(x,z+j*.11)+.017,z+.04+j*.11])
+   }
+  }
+ }
+ const tactileMat=surface(new T.MeshStandardMaterial({color:0xdaa054,roughness:.88,vertexColors:true}),'cut',1,1,.55)
+ tactileMat.color.multiplyScalar(1.53);tactile.finish(tactileMat,'Tactile slabs')
+ caps.finish(new T.MeshStandardMaterial({color:0xe9b96d,roughness:.91}),'Raised strips')
+ const metal=0x484849
+ for(let s of [-1,1])for(let z=21;z> -324;z-=13){
+  if(junction(s,z)<2.4)continue
+  const x=s*(roadEdge(s,z)-.198)
+  box(edgeBlocks,0x242526,x,.005,z,.332,.014,.662)
+  for(let i=-6;i<=6;i++)box(edgeBlocks,metal,x,.016,z+i*.05,.302,.016,.024)
+  for(let u of [-.155,0,.155])box(edgeBlocks,metal,x+u,.016,z,.014,.018,.644)
+ }
+ for(let z=7;z> -322;z-=22.8){
+  if(junction(-1,z)<4)continue
+  const x=(Math.round(z)%2?-1:1)*4.57
+  const h=level(x,z)
+  for(let [r,c,k] of [[.365,0x514e4b,.014],[.341,0x252525,.018],[.329,0x555350,.02],[.119,0x302e2d,.022]])rod(edgeBlocks,c,r,[x,h-.018,z],[x,h+k,z])
+  for(let i=0;i<36;i++){
+   let a=i*Math.PI/18
+   box(edgeBlocks,metal,x+.242*Math.cos(a),h+.023,z+.242*Math.sin(a),.112,.008,.008).rotation.y=-a
+  }
+ }
+ bake(edgeBlocks)
+}

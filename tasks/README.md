@@ -1,0 +1,52 @@
+# 外部协作者固定小任务说明
+
+本目录定义外部协作者可以自愿执行的**固定、已审阅、可重复核验的小任务**。
+
+## 安全原则
+
+1. 协作者只在自己的电脑上执行自己已阅读并确认安全的命令；本项目**不派发任意指令，不自动下载或执行陌生脚本**。
+2. 不收集任何个人身份信息（禁止在 `result.json` 或提交说明中填写邮箱、手机号、姓名、IP、主机名、用户名或本机绝对路径）。
+3. 任务产物禁止包含 `.blend`、可执行脚本（`.py` / `.sh` / `.js` / `.exe` 等）、`.zip`、私钥、原始参考图或私人模型（`NaiLong` / `Jingxian.glb`）。
+
+## 目录结构与版本隔离
+
+手动提交结果时，请按以下结构存放：
+
+```text
+submissions/<task-id>/<os>-blender<ver>-node<ver>/
+├── result.json
+└── <expected output files...>
+```
+
+工具版本不一致（例如 Blender 5.2.2 与 5.1.x）的结果必须放在不同的子目录中分开保留，禁止互相覆盖。
+
+## `result.json` 最小规范
+
+```json
+{
+  "schemaVersion": 1,
+  "taskId": "glb-check",
+  "toolVersions": {
+    "node": "22.x",
+    "python": "3.12.x",
+    "blender": "5.2.2 LTS"
+  },
+  "platform": "darwin-arm64",
+  "outputs": [
+    {
+      "path": "check.json",
+      "sha256": "<sha256 hex of check.json>"
+    }
+  ],
+  "notes": "Optional sanitized summary with no personal paths."
+}
+```
+
+## 校验命令
+
+```sh
+python3 tools/collab.py tasks
+python3 tools/collab.py verify submissions/<task-id>/<env-tag>
+```
+
+校验通过后，通过 PR 或对应 GitHub Issue 手动提交。

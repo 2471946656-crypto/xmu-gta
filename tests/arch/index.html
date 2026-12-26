@@ -1,0 +1,37 @@
+<!doctype html><html lang="zh"><link rel="icon" href="data:,"><title>敬贤路建筑校验</title><meta charset="utf-8"><style>body{margin:0;overflow:hidden}</style>
+<script type="module">
+ import * as T from 'three'
+ import {world,gate,light,cam,renderer} from '/src/scene/engine.ts'
+ import {elevation} from '/src/scene/terrain.ts'
+ import {campus} from '/src/scene/campus.ts'
+ import {streets} from '/src/scene/streets.ts'
+ const u=new URL(location.href)
+ let weather=Number(u.searchParams.get('mode')) || 0
+ const from=u.searchParams.get('point')?.split(',').map(Number)??[10,2.1,18,-31,9,-38]
+ const ground=new T.Mesh(new T.PlaneGeometry(800,920,200,230),new T.MeshStandardMaterial({color:0x80945a}))
+ ground.geometry.rotateX(-Math.PI/2)
+ const v=ground.geometry.getAttribute('position')
+ for(let i=0;i<v.count;i++)v.setY(i,elevation(v.getX(i),v.getZ(i)))
+ ground.geometry.computeVertexNormals()
+ ground.position.y=.139
+ ground.receiveShadow=true
+ if(u.searchParams.has('raw'))world.add(ground)
+ else{world.add(await gate); streets();ground.position.y=-.045;world.add(ground)}
+ await campus()
+ function place(p,mode){cam.position.set(p[0],p[1]+elevation(p[0],p[2]),p[2]);cam.lookAt(p[3],p[4]+elevation(p[3],p[5]),p[5]);weather=mode}
+ window.place=place
+ place(from,weather)
+ const c=renderer.domElement
+ let frame=0,stamp=performance.now()
+ function loop(t){
+  light(weather,t*.001)
+  renderer.render(world,cam)
+  if (++frame===14) window.ready=true
+  if(frame%25===0){
+   window.info={...renderer.info.render,fps:25e3/(t-stamp)}
+   stamp=t
+  }
+  requestAnimationFrame(loop)
+ }
+ requestAnimationFrame(loop)
+</script></html>
