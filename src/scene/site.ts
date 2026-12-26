@@ -7,11 +7,14 @@ export const plan={
  roadHalfWidth:6.18,sidewalk:13.8,building:{x:-35,z:-30}
 }
 // Top heights matter to the trailing camera. A kerbstone and a wall of a building should not block it equally.
-export type Wall={l:number;r:number;a:number;b:number;height:number;tag:string}
+// Opt in only if the owner can resolve a saved overlap before the next draw.
+type Recovery={recoverOnLoad?:boolean}
+export type Wall=Recovery & {l:number;r:number;a:number;b:number;height:number;tag:string}
 export const walls:Wall[]=[]
 const cells=new Map<number,Wall[]>(),cell=8
-export function bounds(l:number,r:number,a:number,b:number,height=6,tag='建筑'){
- const q={l,r,a,b,height,tag};walls.push(q)
+export function bounds(l:number,r:number,a:number,b:number,height=6,tag='建筑',
+ {recoverOnLoad=false}:Recovery={}){
+ const q={l,r,a,b,height,tag,recoverOnLoad};walls.push(q)
  const keys:number[]=[]
  for(let i=Math.floor(l/cell);i<=Math.floor(r/cell);i++){
   for(let j=Math.floor(a/cell);j<=Math.floor(b/cell);j++){
@@ -33,14 +36,15 @@ export function bounds(l:number,r:number,a:number,b:number,height=6,tag='建筑'
  }
 }
 export function solid(x:number,z:number,w:number,d:number,height=6,tag='设施'){bounds(x-w*.5,x+w*.5,z-d*.5,z+d*.5,height,tag)}
-export function obstacle(x:number,z:number,r:number,y=0,checkLimit=true){
+export function obstacle(x:number,z:number,r:number,y=0,checkLimit:boolean|'restore'=true){
  // Traversable portion of the site. World continues visually behind these limits.
  if(checkLimit && (x>23.55-r||x< -34.67+r||z>28.25-r||z< -349+r))return '街区边界'
  for(let i=Math.floor((x-r)/cell);i<=Math.floor((x+r)/cell);i++)for(let j=Math.floor((z-r)/cell);j<=Math.floor((z+r)/cell);j++){
   const c=cells.get(i*1000+j)
   if(!c)continue
   for(let k=0;k<c.length;k++){
-   const q=c[k];if(q.height<y)continue
+   const q=c[k]
+   if(q.height<y||(checkLimit==='restore'&&q.recoverOnLoad))continue
    let u=x-clamp(x,q.l,q.r),v=z-clamp(z,q.a,q.b)
    if(u*u+v*v<r*r)return q.tag
   }

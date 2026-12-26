@@ -5,7 +5,7 @@ import {human,loadCast} from './cast'
 
 type Player={
  root:T.Object3D
- pose:(t:number,dt:number,speed:number,wave:boolean,pulling:boolean,crank?:number)=>void
+ pose:(t:number,dt:number,speed:number,wave:boolean,pulling:boolean,crank?:number,rail?:T.Vector3)=>void
 }
 
 export async function loadPlayer():Promise<Player>{
@@ -19,8 +19,8 @@ export async function loadPlayer():Promise<Player>{
  student.root.name='Player'
  return {
   root:student.root,
-  pose(t,dt,speed,wave,pulling,crank){
-   student.pose(t,speed,wave,pulling,crank)
+  pose(t,dt,speed,wave,pulling,crank,rail){
+   student.pose(t,speed,wave,pulling,crank,rail)
   },
  }
 }
