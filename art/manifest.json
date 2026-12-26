@@ -131,6 +131,33 @@
       ]
     },
     {
+      "id": "south-lab",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/SouthLab.blend",
+      "export": "art/exports/SouthLab.glb",
+      "output": "public/SouthLab.glb",
+      "sources": [
+        "art/source/south_lab.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py",
+        "src/scene/southLab.json"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Tan Kah Kee laboratory courtyards, Qunxian East Road and South Gate 1. Xiamen University 2024.09 planning diagram, OSM contributors (ODbL, way 947167730/731 and gate/stop nodes). Details and heights estimated.",
+      "license": "Project-original geometry. OpenStreetMap contributors, ODbL 1.0 (survey control points).",
+      "usedBy": [
+        "src/scene/campus.ts",
+        "src/scene/southLab.ts"
+      ]
+    },
+    {
       "id": "xmu-kit",
       "visibility": "public",
       "kind": "runtime-glb",

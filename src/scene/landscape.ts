@@ -1,3 +1,4 @@
+import {southLabPaving} from './southLabSite'
 import * as T from 'three'
 import {clockTime,sheet,texture,wetness,world} from './engine'
 import {bake,box,rod} from './props'
@@ -14,6 +15,7 @@ function roadMask(){
   c.scale(4096/2304,4096/2304)
   c.translate(1024,2240)
   c.lineJoin=c.lineCap='round'
+  southLabPaving(c)
   // Blue fringe distinguishes pale stone banks from the inland grass.
   c.lineWidth=3.6
   c.strokeStyle='#0000aa'
@@ -24,6 +26,15 @@ function roadMask(){
    c.stroke()
   }
   for(const layer of ['edge','paving','paint']){
+   // The inspection island has two physical splitter lines. Mask out
+   // the underlying dashed line on the gate apron only.
+   c.save()
+   if(layer==='paint'){
+    c.beginPath()
+    c.rect(-1024,-2240,2304,2304)
+    c.rect(-433.4,-340,28,6)
+    c.clip('evenodd')
+   }
    for(const {points,width} of xiangan.roads){
     if(layer==='paint'&&width<8)continue
     c.beginPath()
@@ -33,6 +44,7 @@ function roadMask(){
     if(layer==='paint')c.setLineDash([3,5])
     c.stroke()
    }
+   c.restore()
   }
  })
  atlas.flipY=false
