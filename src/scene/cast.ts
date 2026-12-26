@@ -139,7 +139,7 @@ function sideRig(b:Record<string,Joint>,s:number){
  const thigh=b['Thigh'+k],shin=b['Shin'+k],foot=b['Foot'+k]
  const arm=b['Arm'+k],fore=b['Fore'+k],hand=b['Hand'+k]
  return {
-  s,thigh,arm,hand,curl:b['Curl'+k],fold:b['Fold'+k],thumb:b['Thumb'+k],
+  s,thigh,arm,hand,armLength:fore.position.length()+hand.position.length(),curl:b['Curl'+k],fold:b['Fold'+k],thumb:b['Thumb'+k],
   ankle:new V(),footRotation:new Q(),hip:new V(),shoulder:new V(),wrist:new V(),handRotation:new Q(),
   leg:chain(thigh,shin,foot),reach:chain(arm,fore,hand)
  }
@@ -176,11 +176,12 @@ export function human(index:number,role:Role='student'){
  const pelvis=b.Pelvis,chest=b.Chest,head=b.Head
  const chestBasis=new Q(),chestPivot=new V(),headBasis=new Q(),lifted=new Q()
  const pullingQ=new Q().setFromAxisAngle(new V(1,0,0),.74).multiply(new Q().setFromAxisAngle(new V(0,1,0),Math.PI/2))
+ const railQ=new Q()
  const upright=new Q().setFromAxisAngle(new V(0,1,0),Math.PI/2).multiply(new Q().setFromAxisAngle(new V(0,0,1),Math.PI))
  const blinkHome=b.Lids.position.clone()
  const scratch=new V(),target=new V()
  let step=seed,previous=Number.NaN,didWave=0,didPull=0,level=-1
- function pose(t:number,speed:number,wave:boolean,pulling:boolean,crank?:number){
+ function pose(t:number,speed:number,wave:boolean,pulling:boolean,crank?:number,rail?:T.Vector3){
   const riding=crank!==undefined
   const first=!Number.isFinite(previous)||t<previous||t-previous>.45
   const dt=first?0:t-previous
@@ -251,7 +252,8 @@ export function human(index:number,role:Role='student'){
    const length=.531-.019*max(0,swing)
    wrist.set(s*dx,-sqrt(max(.025,length*length-dx*dx-dz*dz)),dz).add(shoulder)
    rotation(handRotation,-.096-.38*swing,s*.145,-s*.075)
-   const up=s<0?greet:0,hold=s>0?pull:0
+   const up=s<0?greet:0
+   let hold=rail ? (s*rail.x>.08 && up<.01 ? pull : 0) : (s>0 ? pull : 0)
    if(riding){
     // Rotate the palm over the bar and solve from the grip, not the wrist.
     handRotation.setFromEuler(euler.set(-.85,-s*Math.PI/2,0,'XYZ'))
@@ -265,10 +267,18 @@ export function human(index:number,role:Role='student'){
     handRotation.slerp(lifted,up)
    }
    if(!riding&&hold>0){
-    target.set(.414/waist,.917/scale,-.227/scale)
-    target.sub(scratch.copy(grip.position).applyQuaternion(pullingQ))
+    // An obstacle can move the rail to either side. Mirror the palm offset,
+    // and let go if this wrist would require more than the full arm span.
+    const aim=rail ? railQ : pullingQ
+    if(rail){
+     target.set(rail.x/waist,rail.y/scale,rail.z/scale)
+     const tilt=Math.atan2(shoulder.z-target.z,shoulder.y-target.y)+.32
+     aim.setFromEuler(euler.set(clamp(tilt,-.6,1),s*Math.PI/2,0,'XYZ'))
+    }else target.set(.414/waist,.917/scale,-.227/scale)
+    target.sub(scratch.set(s*grip.position.x,grip.position.y,grip.position.z).applyQuaternion(aim))
+    if(rail && target.distanceTo(shoulder)>side.armLength-.0002)hold=0
     wrist.lerp(target,hold)
-    handRotation.slerp(pullingQ,hold)
+    handRotation.slerp(aim,hold)
    }
    reach(chestBasis,shoulder,wrist,handRotation,s*(.24+up*.82),-.14-up*.72,-1+up*.58)
    side.curl.rotation.z=-s*(riding?1.07:.096-.412*up+.975*hold)

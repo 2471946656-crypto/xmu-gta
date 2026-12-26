@@ -17,11 +17,14 @@ import {
 import { group, cycle, human, car, shadow } from "./people";
 import { bag } from "./scene/cast";
 import { loadPlayer } from "./scene/player";
+import { caseTargetShift, helperInShelter, helperOffset, nearShelter, slideCase, welcomeCat } from "./scene/npc";
+import * as environment from "./world";
 const hud = document.querySelector("main")!,
   tip = document.querySelector("footer")!,
   info = document.querySelector("aside")!,
   toast = document.querySelector("#toast")!;
 const [player, updateCampus] = await Promise.all([loadPlayer(), architecture()]);
+const updateCat = welcomeCat(environment);
 const root = group(), person = player.root;
 root.add(person);
 shadow(root);
@@ -237,6 +240,7 @@ function load() {
     }
     updateTerrain(a.x, a.z);
     p = a;
+    for (const helper of helpers) helper.root.userData.side = 0;
     speed = vY = pivot = waveUntil = 0;
     y = level(p.x, p.z);
     auto = false;
@@ -329,6 +333,7 @@ let camLen = 4.9,
 function frame(dt: number) {
   t += dt;
   updateCampus(p.x, p.z);
+  let shelter = updateCat(t, p);
   if (t > timer) toast.textContent = "";
   updateTerrain(p.x, p.z);
   let forward = auto ? 1 : key("KeyW") - key("KeyS"),
@@ -438,6 +443,9 @@ function frame(dt: number) {
           );
         u[0] += (x - u[0]) * r;
         u[1] += (z - u[1]) * r;
+        // A breadcrumb recorded before the shelter existed can run through it.
+        // Detach in the same frame, before drawing the helper or the suitcase.
+        if (shelter && helperInShelter(u)) shelter = updateCat(t, p);
         walking = true;
         a.root.rotation.y = Math.atan2(x - u[0], z - u[1]);
       }
@@ -449,11 +457,13 @@ function frame(dt: number) {
       !blocked(u[0] - 0.94, u[1], 0.25)
         ? -0.94
         : 0;
-    let offset = (a.root.userData.side = approach(
+    let offset = approach(
       a.root.userData.side ?? 0,
       desired,
       dt * 1.7,
-    ));
+    );
+    if (shelter && offset < 0) offset = helperOffset(u[0], u[1], offset);
+    a.root.userData.side = offset;
     a.root.position.set(u[0] + offset, level(u[0] + offset, u[1]), u[1]);
     a.pose(t, walking, !p.status && near === i);
   });
@@ -464,11 +474,22 @@ function frame(dt: number) {
     onRack ? new V(0, 0.739, -0.584) :
       p.helper >= 0 ? new V(0.47, 0, -0.05) : new V(0.414, 0, -0.32),
   );
+  // Turning can swing the suitcase under the canopy even when the player is clear.
+  // Correct only the ground case. Keep the player's position and steering intact.
+  const shift = shelter && !onRack && caseTargetShift(target.x, target.z, owner.position);
+  if (shift) {
+    target.x += shift[0];
+    target.z += shift[1];
+  }
   // Ease the hand-off, then follow the grip or rack without trailing behind.
   const gap = dist(target.x, target.z, p.lx, p.lz);
   const step = onRack || gap < 0.25 ? 1 : Math.min(1, 5 * dt / gap);
-  p.lx += (target.x - p.lx) * step;
-  p.lz += (target.z - p.lz) * step;
+  if (shelter && !onRack && step < 1) {
+    [p.lx, p.lz] = slideCase(p.lx, p.lz, target.x, target.z, step, owner.position);
+  } else {
+    p.lx += (target.x - p.lx) * step;
+    p.lz += (target.z - p.lz) * step;
+  }
   caseObj.position.set(p.lx, onRack ? target.y : level(p.lx, p.lz), p.lz);
   caseObj.quaternion.copy(owner.quaternion);
   const crossing = stepTraffic(walker, cars, roadUsers, dt, level);
@@ -534,8 +555,12 @@ function frame(dt: number) {
   cam.position.y = Math.max(cam.position.y, cameraFloor(cam.position.x, cam.position.z) + 0.19);
   cam.lookAt(cam.position.clone().add(dir));
   if (!first) cam.rotateX(0.109);
-  player.pose(t, dt, speed, t < waveUntil, p.helper < 0 && !p.ride,
-    p.ride ? bike.crank.rotation.x : undefined);
+  const pulling = p.helper < 0 && !p.ride;
+  const rail = pulling && shelter && (shift || (step < 1 && nearShelter(p.x, p.z)))
+    ? root.worldToLocal(luggage.grip.getWorldPosition(new V()))
+    : undefined;
+  player.pose(t, dt, speed, t < waveUntil, pulling,
+    p.ride ? bike.crank.rotation.x : undefined, rail);
   light(p.mode, t);
   renderer.render(world, cam);
 }
