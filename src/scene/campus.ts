@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { world, loader, prepare, normalSurfaces, glow, texture, sheet, darkness, wetness } from './engine'
+import { world, cam, renderer, loader, prepare, normalSurfaces, glow, texture, sheet, darkness, wetness } from './engine'
 import {elevation} from './terrain'
 import {bounds} from './site'
 import {streamDistricts,type District} from './stream'
@@ -186,8 +186,10 @@ class Frontage extends T.LOD{
   }
  }
 }
-function mount(scene:T.Object3D,ground:typeof elevation) {
+function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation) {
+ scene.name=d.id
  prepare(scene)
+ if(!d.parcels)return
  const seen=new Set<T.Material>()
  scene.traverse(node=>{
   if (!(node instanceof T.Mesh)) return
@@ -231,7 +233,6 @@ function mount(scene:T.Object3D,ground:typeof elevation) {
  // Visibility runs before child projection during Three's recursive scene walk.
  scene.children.unshift(scene.children.pop()!)
  scene.updateMatrixWorld(true)
- world.add(scene)
 }
 // New world-space GLBs need only a URL and streaming bounds. The existing
 // architecture exports also have per-building pads and authored facade LODs.
@@ -277,18 +278,21 @@ function release(scene:T.Group){
  materials.forEach(m=>m.dispose())
 }
 
-function attach(d:CampusDistrict,scene:T.Group,ground:typeof elevation){
- scene.name=d.id
- if(d.parcels)mount(scene,ground)
- else world.add(prepare(scene))
-}
-
 // The current game streets are flat. The architecture viewer uses surveyed pads.
 export function streamCampus(){
  return streamDistricts(districts,async d=>(await loader.loadAsync(d.url)).scene,
-  (d,scene)=>attach(d,scene,()=>0),release)
+  (_,scene)=>world.add(scene),release,
+  async (d,scene)=>{
+   prepareDistrict(d,scene,()=>0)
+   // Compile with the world's lights and fog before the first visible draw.
+   await renderer.compileAsync(scene,cam,world)
+  })
 }
 
 export async function campus(){
- await Promise.all(districts.map(async d=>attach(d,(await loader.loadAsync(d.url)).scene,elevation)))
+ await Promise.all(districts.map(async d=>{
+  const {scene}=await loader.loadAsync(d.url)
+  prepareDistrict(d,scene,elevation)
+  world.add(scene)
+ }))
 }

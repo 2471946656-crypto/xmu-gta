@@ -14,10 +14,12 @@ function distanceSquared([left,right,back,front]:Footprint,x:number,z:number){
 }
 
 // Keep a single in-flight request even if a saved game moves the player twice.
-// Recheck demand after decoding, before attaching anything to the world.
+// Recheck demand after decoding and shader warmup. Until mounted, the
+// pending request owns the asset and must release it if either step fails.
 export function streamDistricts<T extends District,Asset>(
  registry:T[],load:(district:T)=>Promise<Asset>,mount:(district:T,asset:Asset)=>void,
  release:(asset:Asset)=>void,
+ warmup?:(district:T,asset:Asset)=>Promise<void>,
 ){
  const states=registry.map(d=>({
   d,wanted:false,retryAt:0,pending:false,
@@ -28,12 +30,15 @@ export function streamDistricts<T extends District,Asset>(
   state.pending=true
   try{
    const asset=await load(d)
-   if(!state.wanted){release(asset);return}
    try{
+    if(state.wanted&&warmup)await warmup(d,asset)
+    if(!state.wanted)return
     mount(d,asset)
     const remove=d.collisions?.()
     state.detach=()=>{remove?.();release(asset)}
-   }catch(error){release(asset);throw error}
+   }finally{
+    if(!state.detach)release(asset)
+   }
   }catch(error){
    state.retryAt=performance.now()+5000
    console.warn('Failed to load district '+d.id,error)

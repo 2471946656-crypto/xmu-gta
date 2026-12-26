@@ -31,11 +31,65 @@ test('nearest footprint, hysteresis and collision lifetime',async()=>{
 
 test('moving away during decode releases the asset without mounting it',async()=>{
  const events=[]
- const update=streamDistricts([district],async()=>1,()=>events.push('mounted'),()=>events.push('released'))
+ const update=streamDistricts([district],async()=>1,()=>events.push('mounted'),()=>events.push('released'),
+  async()=>{events.push('warmup')})
  update(1,1)
  update(50,50)
  await Promise.resolve()
  assert.deepEqual(events,['released'])
+})
+
+function pendingWarmup(){
+ const events=[]
+ const ready=Promise.withResolvers()
+ let attempts=0
+ const update=streamDistricts([{
+  ...district,
+  collisions(){events.push('walls');return ()=>events.push('remove')},
+ }],async()=>{events.push('load');return 1},()=>events.push('mount'),()=>events.push('release'),
+  ()=>{events.push('warmup');return ++attempts===1?ready.promise:Promise.resolve()})
+ return {events,ready,update}
+}
+
+test('leaving during shader warmup releases the scene without adding walls',async()=>{
+ const {events,ready,update}=pendingWarmup()
+ update(1,1)
+ await Promise.resolve()
+ assert.deepEqual(events,['load','warmup'])
+ update(50,50)
+ ready.resolve()
+ await Promise.resolve()
+ assert.deepEqual(events,['load','warmup','release'])
+})
+
+test('re-entering during warmup mounts the same scene and walls together',async()=>{
+ const {events,ready,update}=pendingWarmup()
+ update(1,1)
+ await Promise.resolve()
+ update(50,50)
+ update(1,1)
+ assert.deepEqual(events,['load','warmup'])
+ ready.resolve()
+ await Promise.resolve()
+ update(50,50)
+ assert.deepEqual(events,['load','warmup','mount','walls','remove','release'])
+})
+
+test('a failed warmup releases the detached scene and backs off before reloading',async t=>{
+ t.mock.method(console,'warn',()=>{})
+ const clock=t.mock.method(performance,'now',()=>100)
+ const {events,ready,update}=pendingWarmup()
+ update(1,1)
+ await Promise.resolve()
+ ready.reject(Error('compile failed'))
+ await Promise.resolve()
+ update(1,1)
+ assert.deepEqual(events,['load','warmup','release'])
+ clock.mock.mockImplementation(()=>5100)
+ update(1,1)
+ await Promise.resolve()
+ await Promise.resolve()
+ assert.deepEqual(events,['load','warmup','release','load','warmup','mount','walls'])
 })
 
 test('re-entering before completion reuses the pending load',async()=>{
