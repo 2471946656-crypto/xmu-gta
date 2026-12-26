@@ -1,5 +1,6 @@
 import { sportsFloor, sportsMounted } from "./scene/sportsSite";
 import { restoreSouthLab } from "./scene/southLab";
+import { restoreAxis } from "./scene/axis";
 import { cameraFloor, restoreBikeHeading } from "./scene/site";
 import { clearSouthOverlap, southRevision } from "./scene/campus";
 import { updateTerrain } from "./scene/landscape";
@@ -260,6 +261,7 @@ function load() {
       a.heading = angle;
     }
     restoreSouthLab(a);
+    restoreAxis(a);
     updateTerrain(a.x, a.z);
     p = a;
     for (const helper of helpers) helper.root.userData.side = 0;

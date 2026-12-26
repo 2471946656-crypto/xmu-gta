@@ -5,6 +5,9 @@ import {labApron} from './labDetails'
 import {southLabPaving} from './southLabSite'
 import {drawOceanPaths,registerOceanRails} from './oceanSite'
 import {drawNortheastPaths} from './northeastSite'
+import {dewangPaving} from './dewangDetails'
+import {axisPaving} from './axisSite'
+import {axisSkyline} from './axisSkyline'
 import * as T from 'three'
 import {clockTime,darkness,sheet,texture,wetness,world} from './engine'
 import {bake,box,rod} from './props'
@@ -50,6 +53,7 @@ function roadMask(){
    walk([x,-west],[x+dx,-west+dz])
   }
   southLabPaving(c)
+  axisPaving(c)
   // Blue fringe distinguishes pale stone banks from the inland grass.
   c.lineWidth=3.6
   c.strokeStyle='#0000aa'
@@ -73,12 +77,13 @@ function roadMask(){
     c.rect(-433.4,-340,28,6)
     c.clip('evenodd')
    }
-   for(const {points,width} of xiangan.roads){
+   for(const {points,width,name} of xiangan.roads){
     if(layer==='paint'&&width<8)continue
     c.beginPath()
     for(const [x,z] of points)c.lineTo(x,z)
     c.lineWidth=layer==='edge'?width+1.4:layer==='paving'?width:.19
     c.strokeStyle=layer==='edge'?'#0000ff':layer==='paving'?'#ff0000':'#ffff00'
+    if(name==='芙蓉湖步行')c.strokeStyle='#0000ff'
     if(layer==='paint')c.setLineDash([3,5])
     c.stroke()
    }
@@ -119,6 +124,7 @@ function landscapeMaterial(){
     vec3 shoulder=mix(turf,vec3(.31,.29,.25),path.b);
     ${nanguangPaving}
     ${labApron}
+    ${dewangPaving}
     diffuseColor.rgb=mix(shoulder,tar,path.r)+path.g*vec3(.76,.57,.27);
     diffuseColor.rgb*=1.-rain*(.18+.24*path.r);
    `).replace('#include <roughnessmap_fragment>',`
@@ -246,6 +252,7 @@ export function updateTerrain(x:number,z:number){
  terrain.update(x,z)
 }
 export function mountLandscape(){
+ world.add(axisSkyline())
  const material=landscapeMaterial()
  terrain=createTerrainMesh(terrainFloor,material)
  addBridges(material)
