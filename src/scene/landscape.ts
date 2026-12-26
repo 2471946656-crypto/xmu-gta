@@ -4,6 +4,7 @@ import {drawFurongPaths} from './furongSite'
 import {labApron} from './labDetails'
 import {southLabPaving} from './southLabSite'
 import {drawOceanPaths,registerOceanRails} from './oceanSite'
+import {drawNortheastPaths} from './northeastSite'
 import * as T from 'three'
 import {clockTime,darkness,sheet,texture,wetness,world} from './engine'
 import {bake,box,rod} from './props'
@@ -61,6 +62,7 @@ function roadMask(){
   drawNanguangPaths(c)
   drawFurongPaths(c)
   drawOceanPaths(c)
+  drawNortheastPaths(c)
   for(const layer of ['edge','paving','paint']){
    // The inspection island has two physical splitter lines. Mask out
    // the underlying dashed line on the gate apron only.

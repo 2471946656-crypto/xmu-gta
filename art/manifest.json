@@ -465,6 +465,33 @@
       "usedBy": [
         "src/scene/ocean.ts"
       ]
+    },
+    {
+      "id": "xa-dorms-ne",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/XA_DormsNE.blend",
+      "export": "art/exports/XA_DormsNE.glb",
+      "output": "public/XA_DormsNE.glb",
+      "sources": [
+        "art/source/xa_dorms_ne.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/northeast.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Original linked apartment modules, Nanan 1-13 and Furong 4-10. Plan estimates from OpenStreetMap contributors (ODbL, refs/来源.md).",
+      "license": "Project-original geometry and signs, ODbL-1.0 for derived plan data",
+      "usedBy": [
+        "src/scene/northeast.ts"
+      ]
     }
   ],
   "materialSets": [
