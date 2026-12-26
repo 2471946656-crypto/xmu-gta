@@ -1,3 +1,5 @@
+import {axisPaving} from './axisSite'
+import {axisSkyline} from './axisSkyline'
 import * as T from 'three'
 import {clockTime,sheet,texture,wetness,world} from './engine'
 import {bake,box,rod} from './props'
@@ -14,6 +16,7 @@ function roadMask(){
   c.scale(4096/2304,4096/2304)
   c.translate(1024,2240)
   c.lineJoin=c.lineCap='round'
+  axisPaving(c)
   // Blue fringe distinguishes pale stone banks from the inland grass.
   c.lineWidth=3.6
   c.strokeStyle='#0000aa'
@@ -24,12 +27,13 @@ function roadMask(){
    c.stroke()
   }
   for(const layer of ['edge','paving','paint']){
-   for(const {points,width} of xiangan.roads){
+   for(const {points,width,name} of xiangan.roads){
     if(layer==='paint'&&width<8)continue
     c.beginPath()
     for(const [x,z] of points)c.lineTo(x,z)
     c.lineWidth=layer==='edge'?width+1.4:layer==='paving'?width:.19
     c.strokeStyle=layer==='edge'?'#0000ff':layer==='paving'?'#ff0000':'#ffff00'
+    if(name==='芙蓉湖步行')c.strokeStyle='#0000ff'
     if(layer==='paint')c.setLineDash([3,5])
     c.stroke()
    }
@@ -183,6 +187,7 @@ export function updateTerrain(x:number,z:number){
  terrain.update(x,z)
 }
 export function mountLandscape(){
+ world.add(axisSkyline())
  const material=landscapeMaterial()
  terrain=createTerrainMesh(terrainFloor,material)
  addBridges(material)
