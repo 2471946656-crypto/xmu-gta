@@ -131,6 +131,35 @@
       ]
     },
     {
+      "id": "xa-bamin-hill",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/XA_BaminHill.blend",
+      "export": "art/exports/XA_BaminHill.glb",
+      "output": "public/XA_BaminHill.glb",
+      "sources": [
+        "art/source/xa_bamin_hill.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/bamin.json",
+        "src/scene/baminPads.ts",
+        "tests/terrain/bamin_ground.mjs"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Original Bamin waterfront, labs, driving range and hillside landscaping. Plan estimates from OpenStreetMap contributors (ODbL, refs/来源.md).",
+      "license": "Project-original geometry and plants, ODbL-1.0 for derived plan data",
+      "usedBy": [
+        "src/scene/bamin.ts"
+      ]
+    },
+    {
       "id": "xmu-kit",
       "visibility": "public",
       "kind": "runtime-glb",
