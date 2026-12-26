@@ -3,6 +3,7 @@ import {inResidenceWall} from './nanguangSite'
 import {furongBlocked} from './furongSite'
 import {oceanBlocked} from './oceanSite'
 import {inNortheastWall} from './northeastSite'
+import {inBaminWall} from './baminSite'
 // Metropolitan survey. Origin projects to the middle arch. One world unit = one metre.
 import {gradeAt} from './terrain'
 import {land,campusLimit} from './xiangan'
@@ -48,7 +49,7 @@ let ringBuilt=false
 export function obstacle(x:number,z:number,r:number,y=0,checkLimit:boolean|'restore'=true){
  if(furongBlocked(x,z,r,y,checkLimit==='restore'))return '芙蓉生活区'
  if(oceanBlocked(x,z,r,y,checkLimit==='restore'))return '东园溪学院区'
- if(checkLimit==='restore'&&(sportsBlockedOnLoad(x,z,r)||inResidenceWall(x,z,r)||inNortheastWall(x,z,r)))return sportsBlockedOnLoad(x,z,r)?'一期运动场':inResidenceWall(x,z,r)?'南光生活区':'东北宿舍区'
+ if(checkLimit==='restore'&&(sportsBlockedOnLoad(x,z,r)||inResidenceWall(x,z,r)||inNortheastWall(x,z,r)||inBaminWall(x,z,r)))return sportsBlockedOnLoad(x,z,r)?'一期运动场':inResidenceWall(x,z,r)?'南光生活区':inNortheastWall(x,z,r)?'东北宿舍区':'八闽园'
  const ring=plan.ring
  if(ringBuilt&&y<=.28&&(x-ring.x)**2+(z-ring.z)**2<(ring.radius+r)**2)return '环岛'
  if(checkLimit){

@@ -4,6 +4,7 @@ import {southLabPads} from './southLabSite'
 import {oceanPads} from './oceanSite'
 import {northeastPads} from './northeastSite'
 import {axisPads,stoneCrossing} from './axisSite'
+import {baminPads} from './baminPads'
 import vectors from './xiangan.json'
 import {createLandform,mix,smooth,type CampusSurvey,type Pad} from './landform'
 import {elevation,gradeAt,relief} from './terrain'
@@ -54,6 +55,7 @@ export const buildingPads:Pad[]=[
  ...oceanPads(roadGrade),
  ...northeastPads(roadGrade),
  ...axisPads(roadGrade),
+ ...baminPads(roadGrade),
  ...westPads.map(({bounds:[l,r,a,b],...p}):Pad=>({...p,bounds:[l,r,a,b]})),
  {id:'labs',bounds:[-135,-31,-140,-35],height:elevation(-43,-82)+.14,transition:16},
  {id:'hemu-east',bounds:[-111,-33,-214,-178],height:elevation(-53,-190)+.14,transition:15},
