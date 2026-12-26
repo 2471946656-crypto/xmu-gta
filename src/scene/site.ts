@@ -10,11 +10,14 @@ export const plan={
  roadHalfWidth:6.18,sidewalk:13.8,building:{x:-35,z:-30}
 }
 // Top heights matter to the trailing camera. A kerbstone and a wall of a building should not block it equally.
-export type Wall={l:number;r:number;a:number;b:number;height:number;tag:string}
+// Opt in only if the owner can resolve a saved overlap before the next draw.
+type Recovery={recoverOnLoad?:boolean}
+export type Wall=Recovery & {l:number;r:number;a:number;b:number;height:number;tag:string}
 export const walls:Wall[]=[]
 const cells=new Map<number,Wall[]>(),cell=8
-export function bounds(l:number,r:number,a:number,b:number,height=6,tag='建筑'){
- const q={l,r,a,b,height,tag};walls.push(q)
+export function bounds(l:number,r:number,a:number,b:number,height=6,tag='建筑',
+ {recoverOnLoad=false}:Recovery={}){
+ const q={l,r,a,b,height,tag,recoverOnLoad};walls.push(q)
  const keys:number[]=[]
  for(let i=Math.floor(l/cell);i<=Math.floor(r/cell);i++){
   for(let j=Math.floor(a/cell);j<=Math.floor(b/cell);j++){
@@ -37,7 +40,7 @@ export function bounds(l:number,r:number,a:number,b:number,height=6,tag='建筑'
 }
 export function solid(x:number,z:number,w:number,d:number,height=6,tag='设施'){bounds(x-w*.5,x+w*.5,z-d*.5,z+d*.5,height,tag)}
 let ringBuilt=false
-export function obstacle(x:number,z:number,r:number,y=0,checkLimit=true){
+export function obstacle(x:number,z:number,r:number,y=0,checkLimit:boolean|'restore'=true){
  const ring=plan.ring
  if(ringBuilt&&y<=.28&&(x-ring.x)**2+(z-ring.z)**2<(ring.radius+r)**2)return '环岛'
  if(checkLimit){
@@ -48,7 +51,8 @@ export function obstacle(x:number,z:number,r:number,y=0,checkLimit=true){
   const c=cells.get(i*1000+j)
   if(!c)continue
   for(let k=0;k<c.length;k++){
-   const q=c[k];if(q.height<y)continue
+   const q=c[k]
+   if(q.height<y||(checkLimit==='restore'&&q.recoverOnLoad))continue
    let u=x-clamp(x,q.l,q.r),v=z-clamp(z,q.a,q.b)
    if(u*u+v*v<r*r)return q.tag
   }
@@ -144,6 +148,26 @@ function groundLevel(x:number,z:number){
  if(cityInset(x,z)>=0)return 0
  const ground=sample(x,z)
  return Math.max(ground,land.deckHeight(x,z)??ground)
+}
+// Older saves recorded a turn even if a wheel swung into a post. Keep the
+// centre fixed and try the smallest changes first. The two ends are symmetric.
+export function restoreBikeHeading(x:number,z:number,heading:number){
+ if(!Number.isFinite(heading)||obstacle(x,z,.39,0,'restore'))return
+ function clear(angle:number){
+  const dx=.55*Math.sin(angle),dz=.55*Math.cos(angle)
+  return !obstacle(x+dx,z-dz,.39,0,'restore')&&!obstacle(x-dx,z+dz,.39,0,'restore')
+ }
+ if(clear(heading))return heading
+ for(let i=1;i<=18;i++){
+  const turn=i*Math.PI/36
+  if(clear(heading+turn))return heading+turn
+  if(clear(heading-turn))return heading-turn
+ }
+ // A narrow gap beside a straight wall may only fit a parallel bicycle.
+ for(const axis of [0,Math.PI/2]){
+  const parallel=axis+Math.round((heading-axis)/Math.PI)*Math.PI
+  if(Number.isFinite(parallel)&&clear(parallel))return parallel
+ }
 }
 // A boom looking down from the bridge can cross open water outside its rail.
 export function cameraFloor(x:number,z:number){

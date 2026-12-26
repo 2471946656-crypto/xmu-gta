@@ -1,4 +1,4 @@
-import { cameraFloor } from "./scene/site";
+import { cameraFloor, restoreBikeHeading } from "./scene/site";
 import { updateTerrain } from "./scene/landscape";
 import { travel } from "./sound";
 import * as T from "three";
@@ -180,10 +180,17 @@ function load() {
       ![0, 1, 2].includes(a.mode) ||
       !Number.isInteger(a.helper) ||
       (a.status === 1) !== a.helper >= 0 ||
-      blocked(a.x, a.z, a.ride ? 0.39 : 0.43) ||
-      blocked(a.bx, a.bz, 0.39)
+      (a.ride && (a.x !== a.bx || a.z !== a.bz)) ||
+      obstacle(a.x, a.z, a.ride ? 0.39 : 0.43, 0, "restore")
     )
       throw Error();
+    const angle = restoreBikeHeading(a.bx, a.bz, a.ba);
+    if (angle === undefined) throw Error();
+    a.ba = angle;
+    if (a.ride) {
+      a.yaw += angle - a.heading;
+      a.heading = angle;
+    }
     updateTerrain(a.x, a.z);
     p = a;
     speed = vY = pivot = waveUntil = 0;
@@ -296,8 +303,14 @@ function frame(dt: number) {
     }
     let da =
       side * dt * 1.63 * Math.min(1, Math.abs(speed) * 0.74) * Math.sign(speed);
-    p.heading += da;
-    p.yaw += da;
+    // Turning can sweep a wheel into a wall even when translation is rejected.
+    const next = p.heading + da;
+    if (da && ![0.55, -0.55].some((q) =>
+      blocked(p.x + q * Math.sin(next), p.z - q * Math.cos(next), 0.39)
+    )) {
+      p.heading = next;
+      p.yaw += da;
+    }
     dx = Math.sin(p.heading);
     dz = -Math.cos(p.heading);
   } else {

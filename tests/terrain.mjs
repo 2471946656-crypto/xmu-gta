@@ -19,7 +19,23 @@ try{
  const {xiangan,land,campusLimit,roadGrade}=await load('xiangan')
  const {createLandform,polygonDistance}=await load('landform')
  const {gradeAt,elevation}=await load('terrain')
- const {level,cameraFloor,plan,terrainFloor,obstacle,gateSolids}=await load('site')
+ const {level,cameraFloor,plan,terrainFloor,obstacle,gateSolids,bounds,restoreBikeHeading}=await load('site')
+ // A load can arrive before or after props finish streaming. Only props that
+ // implement their own recovery may defer collision until the next frame.
+ for(const [x,z] of [[13.28,-33.2],[-12.75,-35]]){
+  const drop=bounds(x-.48,x+.48,z-.48,z+.48,.45,'prop',{recoverOnLoad:true})
+  assert.equal(restoreBikeHeading(x,z,1.75),1.75)
+  for(const radius of [.39,.43]){
+   assert.equal(obstacle(x,z,radius),'prop')
+   assert.equal(obstacle(x,z,radius,0,'restore'),'')
+   const wall=bounds(x-.1,x+.1,z-.1,z+.1)
+   assert.equal(obstacle(x,z,radius,0,'restore'),'建筑')
+   wall()
+   assert.equal(obstacle(x,z,radius),'prop')
+  }
+  drop()
+  assert.equal(obstacle(x,z,.43),'')
+ }
  const {campusParcels}=await load('campus')
  // Do not accidentally reintroduce the original narrow playable rectangle.
  for(const {x,z} of [plan.spawn,plan.desk,plan.bike,plan.ring])
@@ -79,6 +95,7 @@ try{
   assert.ok(terrainFloor(x,z)<water.level-.3)
   const [u,,v]=bridge.point(bridge.length/2,bridge.half)
   assert.equal(obstacle(u,v,.43),'桥栏')
+  assert.equal(obstacle(u,v,.39,0,'restore'),'桥栏')
   for(const s of [-1,1]){
    const [post,deck,at]=bridge.point(bridge.length/2,s*bridge.half)
    assert.ok(cameraFloor(post,at)>=deck+1,'camera inside '+bridge.name+' railing')
@@ -87,6 +104,28 @@ try{
   }
  }
  gateSolids()
+ // A laterally parked bicycle can have a clear centre and a wheel in a gate post.
+ assert.equal(obstacle(9.90,0,.39),'')
+ assert.ok(obstacle(9.35,0,.39))
+ assert.equal(restoreBikeHeading(9.766,0,Math.PI/72),0)
+ for(const heading of [Math.PI/2,-Math.PI/2]){
+  const angle=restoreBikeHeading(9.90,0,heading)
+  assert.ok(Number.isFinite(angle)&&Math.abs(angle-heading)<=Math.PI/2)
+  for(const q of [-.55,.55])assert.equal(obstacle(9.90+q*Math.sin(angle),-q*Math.cos(angle),.39),'')
+  assert.equal(restoreBikeHeading(9.90,0,angle),angle)
+ }
+ assert.equal(restoreBikeHeading(6.83,0,0),undefined)
+ assert.equal(restoreBikeHeading(1400,-400,0),undefined)
+ assert.equal(restoreBikeHeading(9.90,0,NaN),undefined)
+ // No direction can fit both wheels inside a 90 cm square.
+ const box=[bounds(-1,-.45,-41,-39),bounds(.45,1,-41,-39),
+  bounds(-1,1,-41,-40.45),bounds(-1,1,-39.55,-39)]
+ assert.equal(obstacle(0,-40,.39),'')
+ assert.equal(restoreBikeHeading(0,-40,0),undefined)
+ box.forEach(remove=>remove())
+ assert.equal(obstacle(1400,-400,.39,0,'restore'),'校区边界')
+ assert.equal(obstacle(6.83,0,.43,0,'restore'),'拱门墙体')
+ assert.equal(obstacle(0,plan.ring.z,.39,0,'restore'),'环岛')
  assert.equal(obstacle(5.55,plan.ring.z,.05),'环岛')
  assert.ok(cameraFloor(0,plan.ring.z)>=gradeAt(plan.ring.z)+.28)
  assert.equal(obstacle(5,plan.ring.z+5,.43),'')
@@ -99,6 +138,7 @@ try{
    for(let z=Math.min(...zs);z<Math.max(...zs);z+=2){
     if(w.distance(x,z,0)>-1.5||land.roadDistance(x,z)<5)continue
     assert.equal(obstacle(x,z,.4),w.name)
+    assert.equal(obstacle(x,z,.4,0,'restore'),w.name)
     assert.ok(land.height(x,z)<w.level-.3,w.name)
     bed=true
     break
