@@ -8,7 +8,7 @@
   },
   "scripts": {
     "budget": "python3 tools/budget.py",
-    "pilot": "tools/slot --budget 1940,940,220 blender -b -t 3 --python-exit-code 1 -P tools/pilot.py -- model 1 2",
+    "pilot": "python3 tools/slot --budget 1940,940,220 blender --factory-startup -b -t 3 --disable-autoexec --python-exit-code 1 -P tools/pilot.py -- 1 2",
     "audit:blend": "python3 tools/check.py --blend",
     "pack": "python3 tools/pack.py",
     "check": "python3 tools/check.py --ci",

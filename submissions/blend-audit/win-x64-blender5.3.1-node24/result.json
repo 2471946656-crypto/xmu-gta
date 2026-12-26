@@ -1,0 +1,41 @@
+{
+  "schemaVersion": 1,
+  "taskId": "blend-audit",
+  "toolVersions": {
+    "node": "24.24.0",
+    "python": "3.11.9",
+    "blender": "5.3.1"
+  },
+  "platform": "win32-x64",
+  "outputs": [
+    {
+      "path": "Campus.json",
+      "sha256": "e9be4b21354ed05e13612c567fa33fdda05ed19359594f835f980c1581589a86"
+    },
+    {
+      "path": "CampusWest.json",
+      "sha256": "3be61707630b700fa4cab2cb3e78de4f414d45028d0126d87781c1d5bb850ea9"
+    },
+    {
+      "path": "Cast.json",
+      "sha256": "c0b3aa3b5c29a3d94803aa096e8f1a9865261a448273a34d86ab65e5e774b8d8"
+    },
+    {
+      "path": "Entry.json",
+      "sha256": "3e921f4d6d585941db8aa5f30951fd862bea42ebbc7ec5348171f4421c0075d4"
+    },
+    {
+      "path": "Jingxian.json",
+      "sha256": "25680cd15cbed79f73dc0acb3c82acc7f342c4eab5a3d6f02bf03e9c925dc8e3"
+    },
+    {
+      "path": "TransportCycle.json",
+      "sha256": "6705b9b221f19a9a8c96bf4465846f1830532a6756fc33ed244ece423f7dcd56"
+    },
+    {
+      "path": "TransportScooter.json",
+      "sha256": "c4cd61fa9cb4aed988c24e37485efb80d75a0dc282e9d5dad2896a280758cfee"
+    }
+  ],
+  "notes": "Read-only inspection of all 8 public scenes, including Calibration. Attached the 7 reports requested by the task catalog."
+}

@@ -82,5 +82,5 @@ def inspect(path):
 args=sys.argv[sys.argv.index('--')+1:]
 for f in args[1:]:
  p=Path(f);report=inspect(p)
- Path(args[0],p.stem+'.json').write_text(json.dumps(report,ensure_ascii=False,indent=2))
+ Path(args[0],p.stem+'.json').write_text(json.dumps(report,ensure_ascii=False,indent=2),encoding='utf-8')
  print('AUDIT',p.name,report['objects'],report['triangles'],report['linked_uses'],report['errors'])

@@ -27,7 +27,7 @@ def sha256_file(path: Path) -> str:
     return h.hexdigest()
 
 
-def validate_png(path: Path) -> list[str]:
+def validate_png(path: Path, *, submission: bool = False) -> list[str]:
     errors: list[str] = []
     if not path.is_file():
         return ["file does not exist"]
@@ -50,6 +50,11 @@ def validate_png(path: Path) -> list[str]:
         actual_crc = zlib.crc32(ctype + payload) & 0xFFFFFFFF
         if expected_crc != actual_crc:
             errors.append(f"CRC mismatch in chunk {ctype!r}")
+        # Blender's File stamp contains the absolute .blend path. The keyword
+        # stays uncompressed in all three PNG text formats.
+        if submission and ctype in (b"tEXt", b"zTXt", b"iTXt"):
+            if payload.partition(b"\0")[0].lower() == b"file":
+                errors.append("PNG contains a File stamp; disable Blender's File Name metadata before sharing")
         if ctype == b"IHDR":
             if length != 13:
                 errors.append("invalid IHDR length")
@@ -180,10 +185,7 @@ def verify_submission(sub_dir: Path, catalog_path: Path = CATALOG_PATH) -> dict[
         if fpath.stat().st_size == 0:
             errors.append(f"declared output is empty: {rel}")
             continue
-        if fpath.suffix.lower() == ".png":
-            for issue in validate_png(fpath):
-                errors.append(f"{rel}: {issue}")
-        elif fpath.suffix.lower() == ".json":
+        if fpath.suffix.lower() == ".json":
             try:
                 load_json(fpath)
             except Exception as exc:
@@ -202,6 +204,9 @@ def verify_submission(sub_dir: Path, catalog_path: Path = CATALOG_PATH) -> dict[
             errors.append(f"forbidden file in submission: {rel}")
         if p.suffix.lower() in DISALLOWED_SUBMISSION_EXTS:
             errors.append(f"disallowed file type in submission: {rel}")
+        if p.suffix.lower() == ".png":
+            for issue in validate_png(p, submission=True):
+                errors.append(f"{rel}: {issue}")
         if rel != "result.json" and is_text_file(p) and p.stat().st_size <= 2 * 1024 * 1024:
             errors.extend(scan_text_for_leaks(p.read_text(encoding="utf-8", errors="replace"), rel))
         if rel != "result.json" and rel not in declared:

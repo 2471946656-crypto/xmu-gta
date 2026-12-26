@@ -1,0 +1,29 @@
+{
+  "schemaVersion": 1,
+  "taskId": "pilot-calibrate",
+  "toolVersions": {
+    "node": "24.24.0",
+    "python": "3.11.9",
+    "blender": "5.3.1"
+  },
+  "platform": "win32-x64",
+  "outputs": [
+    {
+      "path": "1.json",
+      "sha256": "460108441434cd990de17fcb4c4e9f488fec6e506aec918d325a3fed519919d9"
+    },
+    {
+      "path": "2.json",
+      "sha256": "f91377a64af645ab990f3f57a66ed62f4a55db6b830a6de15ee2d970316a58c0"
+    },
+    {
+      "path": "1.png",
+      "sha256": "805f97dccde0dd493bc4fb51ad082c946709f0458beaeee4c4f67d14f3f91d0a"
+    },
+    {
+      "path": "2.png",
+      "sha256": "fdbfd5ebdac6dda3981055ca5bd1c92371c45a3ecf2522f3f6d51db10dc1c991"
+    }
+  ],
+  "notes": "Cycles OptiX, 640x400, 8 samples. Times cover render and PNG write for each view in the same Blender process."
+}

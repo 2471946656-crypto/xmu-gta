@@ -1,0 +1,13 @@
+{
+  "frame": 1,
+  "engine": "CYCLES",
+  "device": "GPU",
+  "devices": [
+    "NVIDIA GeForce RTX 5060 Ti"
+  ],
+  "seconds": 4.521,
+  "metal_before": {},
+  "metal_after": {},
+  "objects": 653,
+  "meshes": 3
+}
