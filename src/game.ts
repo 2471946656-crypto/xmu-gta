@@ -1,4 +1,5 @@
 import { travel } from "./sound";
+import { createCrossing, crossingZ, stepTraffic } from "./scene/npcCrossing";
 import * as T from "three";
 import {
   world,
@@ -32,6 +33,7 @@ const bike = cycle(),
   helpers = [human(1, true), human(2, true), human(3, true)],
   crowd = Array.from({ length: 14 }, (_, i) => human(i)),
   cars = [car(0xe6e6db), car(0x355775)];
+const walker = createCrossing(), roadUsers = [root, ...helpers.map(h => h.root)];
 world.add(caseObj);
 shadow(caseObj, 0.7, 0.55);
 for (let i = 0; i < 7; i++) {
@@ -413,37 +415,13 @@ function frame(dt: number) {
   p.lz += (target.z - p.lz) * step;
   caseObj.position.set(p.lx, onRack ? target.y : level(p.lx, p.lz), p.lz);
   caseObj.quaternion.copy(owner.quaternion);
+  const crossing = stepTraffic(walker, cars, roadUsers, dt);
   crowd.forEach((a, i) => {
-    let x = i === 0 ? Math.sin(t * 0.43) * 8 : i % 2 ? -7.2 : 10.18,
-      z = i === 0 ? -53 : -6 - ((i * 18 + t * 1.16) % 248);
+    const x = i === 0 ? walker.x : i % 2 ? -7.2 : 10.18,
+      z = i === 0 ? crossingZ : -6 - ((i * 18 + t * 1.16) % 248);
     a.root.position.set(x, level(x, z), z);
-    a.root.rotation.y = i === 0 ? (Math.sign(Math.cos(t * 0.43)) * pi) / 2 : pi;
-    a.pose(t + i, true);
-  });
-  cars.forEach((c, i) => {
-    let dir = i ? 1 : -1,
-      x = -dir * 2.81,
-      z = c.position.z;
-    if (!c.userData.ready) {
-      z = i ? -118 : -24;
-      c.userData.ready = true;
-    }
-    const stop = [root, crowd[0].root, ...helpers.map((h) => h.root)].some(
-      (o) =>
-        Math.abs(o.position.x - x) < 1.7 &&
-        (o.position.z - z) * dir > 0 &&
-        (o.position.z - z) * dir < 7,
-    );
-    c.userData.speed = approach(
-      c.userData.speed || 0,
-      stop ? 0 : 6.5,
-      dt * (stop ? 9 : 2.2),
-    );
-    z += dir * c.userData.speed * dt;
-    if (z < -307) z = -8;
-    if (z > -7) z = -306;
-    c.position.set(x, 0, z);
-    c.rotation.y = i ? 0 : pi;
+    a.root.rotation.y = i === 0 ? walker.direction * pi / 2 : pi;
+    a.pose(t + i, i !== 0 || crossing);
   });
   let prompt = "WASD 行走　Shift 跑　点击转视角　H 隐藏";
   if (p.status === 3 && !p.ride && dist(p.bx, p.bz) > 3)
