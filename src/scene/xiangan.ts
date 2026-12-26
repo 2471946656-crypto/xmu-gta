@@ -7,6 +7,7 @@ import {axisPads,stoneCrossing} from './axisSite'
 import {baminPads} from './baminPads'
 import {medPads} from './medSite'
 import {hillRise,ridge,summit} from './medRidge'
+import {northPads} from "./northCoreSite"
 import vectors from './xiangan.json'
 import {createLandform,mix,smooth,type CampusSurvey,type Pad} from './landform'
 import {elevation,gradeAt} from './terrain'
@@ -59,6 +60,7 @@ export const buildingPads:Pad[]=[
  ...axisPads(roadGrade),
  ...baminPads(roadGrade),
  ...medPads(roadGrade),
+ ...northPads(roadGrade),
  ...westPads.map(({bounds:[l,r,a,b],...p}):Pad=>({...p,bounds:[l,r,a,b]})),
  {id:'labs',bounds:[-135,-31,-140,-35],height:elevation(-43,-82)+.14,transition:16},
  {id:'hemu-east',bounds:[-111,-33,-214,-178],height:elevation(-53,-190)+.14,transition:15},

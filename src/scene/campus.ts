@@ -7,6 +7,7 @@ import {northeastDistrict,prepareNortheast} from './northeast'
 import {axisDistrict,prepareAxis} from './axis'
 import {baminDistrict,prepareBamin} from './bamin'
 import {medDistrict,prepareMed} from './med'
+import {northCoreDistrict,prepareNorthCore} from './northCore'
 import * as T from 'three'
 import { world, cam, renderer, loader, prepare, normalSurfaces, glow, texture, sheet, darkness, wetness } from './engine'
 import {elevation} from './terrain'
@@ -348,8 +349,8 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
  if(d.id===nanguangDistrict.id)return prepareNanguang(scene,glazing)
  if(d.id===northeastDistrict.id)return prepareNortheast(scene,glazing)
  if(d.id===baminDistrict.id)return prepareBamin(scene,glazing)
- const sports=d.id===sportsDistrict.id,furong=d.id===furongDistrict.id,infoWest=d.id==='informatics-west',southLab=d.id===southLabDistrict.id,ocean=d.id===oceanDistrict.id,axis=d.id===axisDistrict.id,med=d.id===medDistrict.id
- if(!d.parcels&&!sports&&!furong&&!infoWest&&!southLab&&!ocean&&!axis&&!med)return
+ const sports=d.id===sportsDistrict.id,furong=d.id===furongDistrict.id,infoWest=d.id==='informatics-west',southLab=d.id===southLabDistrict.id,ocean=d.id===oceanDistrict.id,axis=d.id===axisDistrict.id,med=d.id===medDistrict.id,northCore=d.id===northCoreDistrict.id
+ if(!d.parcels&&!sports&&!furong&&!infoWest&&!southLab&&!ocean&&!axis&&!med&&!northCore)return
  const seen=new Set<T.Material>()
  scene.traverse(node=>{
   if (!(node instanceof T.Mesh)) return
@@ -370,6 +371,7 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
  if(ocean)return prepareOcean(scene)
  if(axis)return prepareAxis(scene)
  if(med)return prepareMed(scene)
+ if(northCore)return prepareNorthCore(scene)
  const parts:T.Object3D[]=[]
  const plots=new Map<string,T.Group>()
  instancePlantings(scene)
@@ -467,6 +469,7 @@ export const districts:CampusDistrict[]=[
  axisDistrict,
  baminDistrict,
  medDistrict,
+ northCoreDistrict,
  {
   id:'informatics-west',url:'/InformaticsWest.glb',
   bounds:westPads.map(p=>p.bounds as [number,number,number,number]),
