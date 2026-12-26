@@ -80,3 +80,6 @@ try{
  }
  console.log({treadSamples:points.length,maxError})
 }finally{await server.close()}
+
+// Run the courtyard and Hemu checks with fresh scene state after E05 unload.
+await import('./south.mjs')

@@ -2,6 +2,7 @@ import * as T from 'three'
 import {clockTime,sheet,texture,wetness,world} from './engine'
 import {bake,box,rod} from './props'
 import {land,xiangan} from './xiangan'
+import south from './jingxianSouth.json'
 import {setTerrainSampler,terrainFloor} from './site'
 import {createTerrainMesh} from './terrainMesh'
 
@@ -14,6 +15,33 @@ function roadMask(){
   c.scale(4096/2304,4096/2304)
   c.translate(1024,2240)
   c.lineJoin=c.lineCap='round'
+  // Use the existing shoulder channel so court paths and stone thresholds
+  // follow the same height samples, even across the 32 m street boundary.
+  c.lineWidth=3.1
+  c.strokeStyle='#0000ff'
+  function walk(...points:number[][]){
+   c.beginPath()
+   for(const [x,z] of points)c.lineTo(x,z)
+   c.stroke()
+  }
+  for(const {x,west,length,depth} of Object.values(south.links))
+   walk([x,-west-depth/2],[x+length,-west-depth/2])
+  walk([-60,-29],[-60,-100],[-82,-100],[-82,-126])
+  walk([-82,-46],[-82,-100])
+  walk([-108.5,-31],[-108.5,-126])
+  walk([-55,-58.945],[-60,-58.945])
+  walk([-55,-116.055],[-59,-116.055])
+  walk([-55,-87.5],[-82,-87.5])
+  walk([-79,-112.75],[-82,-112.75])
+  walk([-36,-177],[-111,-177])
+  walk([-36,-215],[-111,-215])
+  walk([-88,-262],[-88,-302])
+  walk([-125,-199],[-125,-265])
+  for(const {x,west,axis} of Object.values(south.landings)){
+   const dx=axis==='N'?3:axis==='S'?-3:0
+   const dz=axis==='E'?3:axis==='W'?-3:0
+   walk([x,-west],[x+dx,-west+dz])
+  }
   // Blue fringe distinguishes pale stone banks from the inland grass.
   c.lineWidth=3.6
   c.strokeStyle='#0000aa'

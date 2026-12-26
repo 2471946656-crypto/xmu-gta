@@ -133,12 +133,16 @@ export function streets(){
    const verge=cross?asphalt:z>=-6?paths:fields
    if(s<0){
     const serviceDrive=!cross&&z< -21&&z> -157
-    strip(verge,13.8,13.8,21.6,21.6)
-    strip(serviceDrive?asphalt:verge,21.6,21.6,26.6,26.6)
-    const labEdge=serviceDrive&&z<-63&&z>-101?paths:verge
+    // Route from the service drive and sidewalk to the lab and Hemu
+    // stairs. Reuse the existing triangles for rain, grade and contact.
+    const lobby=(z>=-62&&z<-56)||(z>=-119&&z<-113)||(z>=-101&&z<-63)
+    const hemu=z>=-277&&z<-271
+    const labEdge=(serviceDrive&&lobby)||hemu?paths:verge
+    strip(hemu?paths:verge,13.8,13.8,21.6,21.6)
+    strip(serviceDrive?asphalt:labEdge,21.6,21.6,26.6,26.6)
     strip(labEdge,26.6,26.6,31,31)
     strip(labEdge,31,31,31.8,31.8)
-    strip(serviceDrive?paths:verge,31.8,31.8,32,32)
+    strip(serviceDrive?paths:labEdge,31.8,31.8,32,32)
    }else{
     strip(verge,13.8,13.8,24,24)
     strip(verge,24,24,32,32)
