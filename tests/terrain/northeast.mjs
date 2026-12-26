@@ -74,6 +74,17 @@ try{
   world.updateMatrixWorld(true)
   const plot=world.getObjectByName('xa-dorms-ne')
   assert.ok(plot)
+  const details=plot.getObjectByName('Apartment entrance hardware')
+  const close={position:new Vector3(483,15,-406)}
+  details.update(close)
+  const fixture=details.children[0],active=fixture.count
+  assert.ok(active>0&&fixture.visible)
+  details.update({position:new Vector3(1600,70,-1550)})
+  assert.equal(fixture.count,0)
+  assert.equal(fixture.visible,false)
+  details.update(close)
+  assert.equal(fixture.count,active)
+  console.log({fixtures:active,total:fixture.instanceMatrix.count})
   const trim=plot.getObjectByName('Apartment trim')
   const labels=plot.getObjectByName('Apartment numbers')
   assert.equal(labels.geometry.attributes.position.count,41*6)
