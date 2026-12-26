@@ -1,3 +1,4 @@
+import {dewangTrim} from './dewangDetails'
 import * as T from 'three'
 import {texture,glow} from './engine'
 import {addWalkSurface,bounds,obstacle} from './site'
@@ -156,4 +157,5 @@ export function prepareAxis(scene:T.Group){
   })
   scene.add(batch)
  }
+ dewangTrim(scene)
 }
