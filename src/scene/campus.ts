@@ -1,3 +1,4 @@
+import {prepareSports,sportsDistrict} from './sports'
 import * as T from 'three'
 import { world, cam, renderer, loader, prepare, normalSurfaces, glow, texture, sheet, darkness, wetness } from './engine'
 import {elevation} from './terrain'
@@ -220,7 +221,8 @@ class Frontage extends T.LOD{
 function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation) {
  scene.name=d.id
  prepare(scene)
- if(!d.parcels)return
+ const sports=d.id===sportsDistrict.id
+ if(!d.parcels&&!sports)return
  const seen=new Set<T.Material>()
  scene.traverse(node=>{
   if (!(node instanceof T.Mesh)) return
@@ -233,6 +235,7 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
   if (m.name==='CampusLamp') glow(m,0xffddaa,2.65)
   if (m.name==='CampusInsignia') m.map=signage()
  })
+ if(sports)return prepareSports(scene)
  const parts:T.Object3D[]=[]
  const plots=new Map<string,T.Group>()
  for(const node of [...scene.children]){
@@ -269,6 +272,7 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
 // architecture exports also have per-building pads and authored facade LODs.
 type CampusDistrict=District & {parcels?:boolean}
 export const districts:CampusDistrict[]=[
+ sportsDistrict,
  {
   id:'campus',url:'/Campus.glb',parcels:true,
   bounds:[campusParcels.E05.bounds],loadRadius:145,unloadRadius:185,
@@ -297,6 +301,7 @@ function release(scene:T.Group){
  const meshes=new Set<T.BufferGeometry>(),materials=new Set<T.Material>()
  scene.traverse(o=>{
   if(!(o instanceof T.Mesh))return
+  if(o instanceof T.InstancedMesh)o.dispose()
   meshes.add(o.geometry)
   for(const m of Array.isArray(o.material)?o.material:[o.material])materials.add(m)
  })
@@ -321,5 +326,6 @@ export async function campus(){
   const {scene}=await loader.loadAsync(d.url)
   prepareDistrict(d,scene,elevation)
   world.add(scene)
+  if(d.id===sportsDistrict.id)d.collisions?.()
  }))
 }

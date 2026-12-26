@@ -1,3 +1,4 @@
+import { sportsFloor, sportsMounted } from "./scene/sportsSite";
 import { cameraFloor, restoreBikeHeading } from "./scene/site";
 import { updateTerrain } from "./scene/landscape";
 import { createCrossing, crossingZ, stepTraffic } from "./scene/npcCrossing";
@@ -350,9 +351,15 @@ let pivot = 0;
 let camLen = 4.9,
   phase = 0,
   turn = 0;
+let hadSports = false;
 function frame(dt: number) {
   t += dt;
   updateCampus(p.x, p.z);
+  // A cold save on the track initially sees the upper terrace. Attach
+  // grounded players to the newly loaded floor before drawing the bowl.
+  const hasSports = sportsMounted.value > 0;
+  if (!hadSports && hasSports && vY === 0) y = sportsFloor(p.x, p.z) ?? y;
+  hadSports = hasSports;
   let shelter = updateCat(t, p);
   if (t > timer) toast.textContent = "";
   updateTerrain(p.x, p.z);

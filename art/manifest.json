@@ -131,6 +131,32 @@
       ]
     },
     {
+      "id": "sports-phase1",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/SportsPhase1.blend",
+      "export": "art/exports/SportsPhase1.glb",
+      "output": "public/SportsPhase1.glb",
+      "sources": [
+        "art/source/sports_phase1.py",
+        "art/source/sports_stand.py",
+        "art/source/sports_fields.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Original Xiang’an Phase I stadium and court banks. Dimensions estimated from campus plans, sports department photos and the approved grandstand study.",
+      "license": "Project-original",
+      "usedBy": [
+        "src/scene/campus.ts"
+      ]
+    },
+    {
       "id": "xmu-kit",
       "visibility": "public",
       "kind": "runtime-glb",
