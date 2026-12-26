@@ -83,6 +83,18 @@ try{
   world.updateMatrixWorld(true)
   const plot=world.getObjectByName('xa-bamin-hill')
   assert.ok(plot)
+  const details=plot.getObjectByName('Engineering solar shades and portico')
+  const close={position:new Vector3(671,25,-920)}
+  details.update(close)
+  const fixture=details.children[0],active=fixture.count
+  assert.ok(active>0&&fixture.visible)
+  details.update({position:new Vector3(1600,70,-1550)})
+  assert.equal(fixture.count,0)
+  assert.equal(fixture.visible,false)
+  details.update(close)
+  // The north face starts inside the hysteresis band and only returns at 112 m.
+  assert.ok(fixture.count>0&&fixture.count<=active)
+  console.log({fixtures:active,total:fixture.instanceMatrix.count})
   const flock=plot.getObjectByName('Swan Pond')
   assert.equal(plot.children.filter(n=>n.name.startsWith('Swan')&&n!==flock).length,4)
   for(const tick of [0,1.6,3.2]){
