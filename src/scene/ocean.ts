@@ -1,3 +1,4 @@
+import {facadeTrim} from './facadeTrim'
 import * as T from 'three'
 import {addWalkSurface} from './site'
 import {buildingPads} from './xiangan'
@@ -62,5 +63,58 @@ export function prepareOcean(scene:T.Group){
   })
   batch.computeBoundingSphere()
   scene.add(batch)
+ }
+
+ // Set out each portico from its own rotated doorway. The marine
+ // laboratory is oblique to the other three facades.
+ for(const [id,x,y,a] of plan.gates){
+  const pad=pads.find(p=>p.id===id)!
+  const {bays,floors}=id==='NCD'?{bays:15,floors:5}:id==='ZLQ'?
+   {bays:30,floors:6}:{bays:id==='XP'?19:23,floors:id==='XP'?6:5}
+  facadeTrim(scene,String(id)+' arcade',+x,+y,pad.height,+a,86,box=>{
+   const limestone=0xe2d3bd,slate=0x38484a,pearl=0xeee3ce,brass=0xc7a266
+   for(const u of [-6,-2,2,6]){
+    for(const [z,size,h,c] of [[1.21,.71,.084,limestone],[1.292,.65,.055,slate],
+     [3.195,.675,.062,slate],[3.256,.766,.076,pearl],[3.54,.826,.084,limestone]]){
+     box(c,u,-3.47,z,size,size+.092,h)
+    }
+    for(const sign of [-1,1])box(0xa49a8b,u+sign*.194,-3.815,2.233,.036,.03,1.74)
+   }
+   for(const u of [-4,0,4]){
+    // Fan-shaped red brick archivolt, alternating cut stone and a
+    // projecting keystone. The inner radius leaves the opening clear.
+    for(let j=0;j<19;j++){
+     const t=(j+.5)*Math.PI/19,c=Math.cos(t),s=Math.sin(t)
+     box(j===9?pearl:j%2===0?0x9b4839:0xb8583c,u+c*1.72,-3.895,3.37+s*1.72,
+      .254,j===9?.242:.143,j===9?.343:.256,t-Math.PI/2)
+     box(limestone,u+c*1.878,-3.934,3.37+s*1.878,.318,.134,.083,t-Math.PI/2)
+    }
+    // Bronze framing and frosted push bars on the glass under each arch.
+    box(slate,u,-.113,2.978,3.142,.168,.128)
+    box(brass,u,-.093,1.476,3.052,.035,.064)
+    for(const sign of [-1,1])box(brass,u+sign*.77,-.094,1.8,.048,.076,2.42)
+   }
+   for(const sign of [-1,1]){
+    box(brass,sign*3.219,-4.245,5.64,.054,.04,1.22)
+    for(let i=0;i<9;i++)box(pearl,sign*(3.49+i*.362),-4.107,5.742,.154,.176,.203)
+   }
+   const width=({XP:3.11,JQ:2.65,ZLQ:3.25,NCD:2.96})[pad.id as 'XP'|'JQ'|'ZLQ'|'NCD']
+   for(let row=0;row<floors-1;row++){
+    const h=5.33+row*3.97
+    for(let bay=0;bay<bays;bay++){
+     const u=(bay-Math.floor(bays/2))*4
+     box(0x8c7260,u,-.253,h+.756,width+.22,.24,.055)
+     box(slate,u,-.315,h+3.318,width+.11,.252,.071)
+     if(id!=='ZLQ')box(limestone,u,-.299,h+3.459,width+.31,.676,.155)
+     for(const sign of [-1,1])
+      box(0x9c8a78,u+sign*(width/2-.204),-.252,h+3.223,.176,.428,.172)
+    }
+   }
+   const eave=5.33+(floors-1)*3.97
+   for(let j=0;j<bays*4;j++){
+    const u=j+.5-bays*2-(bays%2?0:2)
+    box(j%4===0?0x83422e:0xab573e,u,-.609,eave-.145,.208,1.175,.224)
+   }
+  })
  }
 }
