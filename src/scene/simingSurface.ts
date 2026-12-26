@@ -1,4 +1,6 @@
 import { haiyunPaths } from './haiyunSite'
+import {shangxianField} from './shangxianFinish'
+import {coastPaths} from './simingCoastSite'
 import * as T from 'three'
 import { xs, zs, roads, field, lakes, sea, walkLine, contains, type Terrain, type XY } from './simingTerrain'
 
@@ -28,6 +30,7 @@ function paintGround() {
     c.stroke()
   }
   haiyunPaths(c)
+  coastPaths(c)
   for (const r of roads) line(r.points, r.width + 3, '#d9d3bd')
   for (const r of roads) line(r.points, r.width, r.width >= 9 ? '#656361' : '#8c8881')
   c.setLineDash([4, 6])
@@ -164,6 +167,7 @@ export function surface(scene: T.Scene, { heights }: Terrain) {
   `,
     )
   }
+  shangxianField(ground)
   const land = new T.Mesh(mesh, ground)
   land.receiveShadow = land.castShadow = true
   scene.add(land)

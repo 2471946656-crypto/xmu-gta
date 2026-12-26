@@ -1,5 +1,7 @@
 import {loadHaiyun,mountHaiyun} from './haiyun'
 import {settleHaiyun} from './haiyunSite'
+import { loadSimingCoast, mountSimingCoast } from './simingCoast'
+import { settleCoast } from './simingCoastSite'
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { loadTerrain, sea, lakes, contains } from './simingTerrain'
@@ -39,9 +41,10 @@ sun.shadow.bias = -0.0002
 const sky = new T.HemisphereLight(0xdcecff, 0xd6bba1)
 scene.add(sun, sun.target, sky)
 const loader = new T.TextureLoader()
-const [terrain, haiyun, ...skies] = await Promise.all([
+const [terrain, haiyun, coast, ...skies] = await Promise.all([
   loadTerrain(),
   loadHaiyun(),
+  loadSimingCoast(),
   ...['day', 'rain', 'night'].map(async (name) => {
     const texture = await loader.loadAsync('/materials/sky-' + name + '.webp')
     texture.mapping = T.EquirectangularReflectionMapping
@@ -50,8 +53,10 @@ const [terrain, haiyun, ...skies] = await Promise.all([
   }),
 ] as const)
 settleHaiyun(terrain)
+settleCoast(terrain)
 const haiyunWeather = mountHaiyun(haiyun,skies)
-scene.add(haiyun)
+const coastWeather = mountSimingCoast(coast,skies)
+scene.add(haiyun, coast)
 const time = surface(scene, terrain)
 const { bulb, updateCrowns } = details(scene, terrain)
 
@@ -88,6 +93,11 @@ const stops: [string, number, number, number, number, number][] = [
   ['海韵公寓', 27, 2114, -115, 99, 2167],
   ['海韵五号', 9, 2008, -14, 21, 2002],
   ['隧道东口', -102, 2026, -122, 24, 1973],
+  ['建南石阶', -327, 441, -420, 7, 403],
+  ['上弦望海', -405, 427, -340, 16, 437],
+  ['白城天桥', -514, 884, -583, 37, 815],
+  ['演武场', -215, 186, -357, 94, 200],
+  ['胡里山', -913, 1322, -1005, 45, 1411],
 ]
 const hud = document.querySelector('main')!
 hud.className = 'siming'
@@ -112,6 +122,7 @@ let mode = 0
 function setWeather(m: number) {
   mode = m
   haiyunWeather(m)
+  coastWeather(m)
   weather.textContent = ['晴天', '雨天', '夜晚'][mode] + '  ↻'
   scene.background = skies[m]
   scene.backgroundIntensity = [1.05, 0.76, 0.175][m]

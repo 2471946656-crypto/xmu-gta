@@ -658,6 +658,33 @@
       "usedBy": [
         "src/scene/haiyun.ts"
       ]
+    },
+    {
+      "id": "sm-shangxian-baicheng",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/SM_ShangxianBaicheng.blend",
+      "export": "art/exports/SM_ShangxianBaicheng.glb",
+      "output": "public/sm/ShangxianBaicheng.glb",
+      "sources": [
+        "art/source/sm_shangxian_baicheng.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py",
+        "src/scene/simingCoast.json"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Siming campus. Jiannan Hall, Shangxian terraces, Yanwu sports ground and Baicheng bridge. OSM road vectors and building outlines. Heights tied to survey-siming and an inferred stand profile.",
+      "license": "Project-original geometry. OpenStreetMap contributors, ODbL 1.0 (survey control points). Copernicus GLO-30.",
+      "usedBy": [
+        "src/scene/siming.ts",
+        "src/scene/simingCoast.ts"
+      ]
     }
   ],
   "materialSets": [
