@@ -1,12 +1,12 @@
 // Metropolitan survey. Origin projects to the middle arch. One world unit = one metre.
 import {gradeAt} from './terrain'
-import {land,campusLimit,roadGrade} from './xiangan'
+import {land,campusLimit} from './xiangan'
 import {mix,smooth} from './landform'
 import {clamp,lerp,ramp} from './engine'
 
 export const plan={
  entrance:{x:10.84,z:0},spawn:{x:10.84,z:26.35},
- desk:{x:11.35,z:-37},bike:{x:10.82,z:-71.6},ring:{x:0,z:-332},
+ desk:{x:11.35,z:-37},bike:{x:10.82,z:-71.6},ring:{x:0,z:-332,radius:5.65},
  roadHalfWidth:6.18,sidewalk:13.8,building:{x:-35,z:-30}
 }
 // Top heights matter to the trailing camera. A kerbstone and a wall of a building should not block it equally.
@@ -24,7 +24,10 @@ export function bounds(l:number,r:number,a:number,b:number,height=6,tag='建筑'
  }
 }
 export function solid(x:number,z:number,w:number,d:number,height=6,tag='设施'){bounds(x-w*.5,x+w*.5,z-d*.5,z+d*.5,height,tag)}
+let ringBuilt=false
 export function obstacle(x:number,z:number,r:number,y=0,checkLimit=true){
+ const ring=plan.ring
+ if(ringBuilt&&y<=.28&&(x-ring.x)**2+(z-ring.z)**2<(ring.radius+r)**2)return '环岛'
  if(checkLimit){
   const limit=campusLimit(x,z,r)
   if(limit)return limit
@@ -65,7 +68,8 @@ export function section(s:number,z:number){
 function crossfall(x:number,z:number){
  const ax=Math.abs(x),e=roadEdge(x,z),j=junction(x,z)
  let flat=ramp(j/2.4)
- const crown=.047*(1-ramp(ax/e))*ramp(j/3.1)
+ // The two strips share the centre vertex, including at one-sided junctions.
+ const crown=.047*(1-ramp(ax/e))*ramp(Math.min(junction(-1,z),junction(1,z))/3.1)
  if(ax<=e)return crown
  if(j<=0)return 0
  // Broken curb face in front of the gate and at crossings.
@@ -83,31 +87,50 @@ export function gateSolids(){
   }
   solid(s*24.18,0,10.62,8.69,5,'门卫室')
  }
- solid(0,-332,10.55,10.55,1.01,'环岛')
+ ringBuilt=true
 }
 // Keep the hand-built kerbs and tactile paving at full detail. Fade their
 // cross-section into the survey at the two verges and the roundabout.
 function streetHeight(x:number,z:number){
- const t=smooth(Math.max((Math.abs(x)-13.8)/18.2,(-316-z)/4))
- const y=gradeAt(z)+crossfall(x,z)
- const side=t?mix(y,land.height(x,z)*smooth((29-z)/24),t):y
- return mix(side,0,(1-t)*smooth((z-25)/4))
+ // Blend out before the first foundation on each side of the street.
+ const limit=x<0?31:32-8*smooth((-z-190)/24)
+ const t=smooth(Math.max((Math.abs(x)-13.8)/(limit-13.8),(-316-z)/4))
+ const y=(gradeAt(z)+crossfall(x,z))*smooth((28-z)/3)
+ return t?mix(y,land.height(x,z)*smooth((28-z)/23),t):y
 }
 const streetInset=(x:number,z:number)=>Math.min(32-Math.abs(x),320+z,29-z)
 const cityInset=(x:number,z:number)=>Math.min(150-Math.abs(x),z-29,69-z)
 export function terrainFloor(x:number,z:number){
  const inset=streetInset(x,z)
- if(inset>=0)return streetHeight(x,z)-.24*smooth(inset/2)-.015
+ if(inset>=0)return streetHeight(x,z)-.255*smooth(inset/2)
  const city=cityInset(x,z)
- if(city>=0)return -.025
+ if(city>=0)return -.025*smooth(city)
  const y=land.height(x,z,true)
- return city<=-24?y:y*smooth(-city/24)
+ return city<=-24?y:y*smooth((-city-1)/23)
 }
-let sample=terrainFloor
+let sample=terrainFloor,paving=streetHeight
+export function setPavingSampler(fn:typeof paving){paving=fn}
 export function setTerrainSampler(fn:typeof sample){sample=fn}
 export function level(x:number,z:number){
- if(streetInset(x,z)>=0)return streetHeight(x,z)
+ if(streetInset(x,z)>=0)return paving(x,z)
  if(cityInset(x,z)>=0)return 0
- if(land.onBridge(x,z))return roadGrade(x,z)+.003
- return sample(x,z)
+ const ground=sample(x,z)
+ return Math.max(ground,land.deckHeight(x,z)??ground)
+}
+// A boom looking down from the bridge can cross open water outside its rail.
+export function cameraFloor(x:number,z:number){
+ let floor=level(x,z)
+ const ring=plan.ring
+ if(ringBuilt&&(x-ring.x)**2+(z-ring.z)**2<=ring.radius**2)
+  floor=Math.max(floor,gradeAt(ring.z)+.28)
+ // Camera rays step by 11.5 cm. Include the post half-width and a half
+ // step on either side so a ray cannot slip between successive probes.
+ for(const b of land.bridges){
+  const t=b.along(x,z),r=b.across(x,z)
+  if(t<-.18||t>b.length+.18||Math.abs(Math.abs(r)-b.half)>.18)continue
+  const [,rail]=b.point(clamp(t,0,b.length),Math.sign(r)*b.half)
+  floor=Math.max(floor,rail+1.05)
+ }
+ for(const w of land.waters)if(w.level>floor&&w.distance(x,z,0)<=0)floor=w.level
+ return floor
 }

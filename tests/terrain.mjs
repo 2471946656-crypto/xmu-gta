@@ -19,7 +19,7 @@ try{
  const {xiangan,land,campusLimit,roadGrade}=await load('xiangan')
  const {createLandform,polygonDistance}=await load('landform')
  const {gradeAt,elevation}=await load('terrain')
- const {level,plan,terrainFloor,obstacle}=await load('site')
+ const {level,cameraFloor,plan,terrainFloor,obstacle,gateSolids}=await load('site')
  const {campusParcels}=await load('campus')
  // Do not accidentally reintroduce the original narrow playable rectangle.
  for(const {x,z} of [plan.spawn,plan.desk,plan.bike,plan.ring])
@@ -39,13 +39,19 @@ try{
    assert.ok(Math.abs(land.height(x,z)-p.height)<1e-6,p.id+' '+x+','+z)
  }
  for(let z=-320;z<=25;z++)for(let x=-31;x<=31;x++)
-  assert.ok(terrainFloor(x,z)<level(x,z))
+  assert.ok(terrainFloor(x,z)<=level(x,z))
+ for(const z of [-81,-152,-235])
+  assert.ok(Math.abs(level(-.001,z)-level(.001,z))<.0001,'junction centre')
+ for(const p of xiangan.pads){
+  const [l,r,a,b]=p.bounds
+  for(const x of [l,r])for(const z of [a,b])assert.ok(Math.abs(level(x,z)-p.height)<.001,p.id)
+ }
  let length=0,maxSlope=0,bridges=0
  for(const {points,name,bridge} of xiangan.roads){
   let crosses=false
   for(let i=1;i<points.length;i++){
    const [x,z]=points[i-1],[u,v]=points[i]
-   const d=Math.hypot(u-x,v-z),n=Math.ceil(d)
+   const d=Math.hypot(u-x,v-z),n=Math.ceil(d*4)
    length+=d
    let prev=level(x,z)
    for(let j=1;j<=n;j++){
@@ -73,7 +79,18 @@ try{
   assert.ok(terrainFloor(x,z)<water.level-.3)
   const [u,,v]=bridge.point(bridge.length/2,bridge.half)
   assert.equal(obstacle(u,v,.43),'桥栏')
+  for(const s of [-1,1]){
+   const [post,deck,at]=bridge.point(bridge.length/2,s*bridge.half)
+   assert.ok(cameraFloor(post,at)>=deck+1,'camera inside '+bridge.name+' railing')
+   const [cx,,cz]=bridge.point(bridge.length/2,s*(bridge.half+2))
+   if(water.distance(cx,cz,0)<=0)assert.ok(cameraFloor(cx,cz)>=water.level)
+  }
  }
+ gateSolids()
+ assert.equal(obstacle(5.55,plan.ring.z,.05),'环岛')
+ assert.ok(cameraFloor(0,plan.ring.z)>=gradeAt(plan.ring.z)+.28)
+ assert.equal(obstacle(5,plan.ring.z+5,.43),'')
+ assert.equal(obstacle(0,plan.ring.z,.2,1,false),'')
  assert.ok(length>15000)
  for(const w of land.waters){
   const xs=w.points.map(p=>p[0]),zs=w.points.map(p=>p[1])

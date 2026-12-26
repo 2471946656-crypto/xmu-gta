@@ -40,9 +40,9 @@ try {
     if (o.name.startsWith('Terrain ')) {
       const b = g.boundingBox
       if (b.max.x < 0 || b.min.x > 810 || b.min.z > -200 || b.max.z < -1000) return
-    } else if (!o.isInstancedMesh && o.name !== '群贤北路桥' && !land.waters.some((w) => w.name === o.name))
+    } else if (!o.isInstancedMesh && o.name !== '群贤北路桥' && o.name !== 'Shoreline' && !land.waters.some((w) => w.name === o.name))
       return
-    const name = o.isInstancedMesh
+    const name = o.isInstancedMesh || o.name === 'Shoreline'
       ? 'rail_' + o.material.color.getHexString()
       : o.name.startsWith('Terrain ')
         ? 'terrain'

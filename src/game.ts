@@ -1,5 +1,5 @@
+import { cameraFloor } from "./scene/site";
 import { updateTerrain } from "./scene/landscape";
-import { campusLimit } from "./scene/xiangan";
 import { travel } from "./sound";
 import * as T from "three";
 import {
@@ -171,7 +171,9 @@ function load() {
     let a = JSON.parse(localStorage.getItem("jingxian1")!);
     if (
       !a ||
-      Object.keys(fresh()).some((k) => typeof a[k] !== typeof (p as any)[k]) ||
+      Object.entries(fresh()).some(([k, v]) =>
+        typeof v === "number" ? !Number.isFinite(a[k]) : typeof a[k] !== typeof v
+      ) ||
       !Array.isArray(a.people) ||
       a.people.length !== 3 ||
       a.helper > 2 ||
@@ -183,13 +185,13 @@ function load() {
       ![0, 1, 2].includes(a.mode) ||
       !Number.isInteger(a.helper) ||
       (a.status === 1) !== a.helper >= 0 ||
-      campusLimit(a.x, a.z) ||
-      campusLimit(a.bx, a.bz)
+      blocked(a.x, a.z, a.ride ? 0.39 : 0.43) ||
+      blocked(a.bx, a.bz, 0.39)
     )
       throw Error();
+    updateTerrain(a.x, a.z);
     p = a;
     speed = vY = pivot = 0;
-    updateTerrain(p.x, p.z);
     y = level(p.x, p.z);
     auto = false;
     say("已回到保存位置");
@@ -421,7 +423,7 @@ function frame(dt: number) {
       desired,
       dt * 1.7,
     ));
-    a.root.position.set(u[0] + offset, level(...pair(u)), u[1]);
+    a.root.position.set(u[0] + offset, level(u[0] + offset, u[1]), u[1]);
     a.pose(t, walking, !p.status && near === i);
   });
   const owner = p.helper >= 0 ? helpers[p.helper].root : root;
@@ -510,7 +512,7 @@ function frame(dt: number) {
   let len = p.ride ? 5.38 : 5.04;
   for (let q = 0.14; q < len; q += 0.115) {
     let v = eye.clone().addScaledVector(dir, -q);
-    if (v.y < level(v.x, v.z) + 0.19 || blocked(v.x, v.z, 0.2, true)) {
+    if (v.y < cameraFloor(v.x, v.z) + 0.19 || blocked(v.x, v.z, 0.2, true)) {
       len = Math.max(0, q - 0.13);
       break;
     }
@@ -524,6 +526,7 @@ function frame(dt: number) {
     dir.normalize();
   }
   cam.position.copy(eye).addScaledVector(dir, first ? 0 : -camLen);
+  cam.position.y = Math.max(cam.position.y, cameraFloor(cam.position.x, cam.position.z) + 0.19);
   cam.lookAt(cam.position.clone().add(dir));
   if (!first) cam.rotateX(0.109);
   light(p.mode, t);

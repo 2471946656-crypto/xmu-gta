@@ -7,7 +7,7 @@
 | 正向看两岸高差 | 近看护栏和桥面 |
 | --- | --- |
 | [![正向](blender-front.png)](blender-front.png) | [![桥面局部](blender-detail.png)](blender-detail.png) |
-| **斜看桥下过水和桥墩** | **反向看接坡** |
+| **斜看桥跨与两岸** | **反向看接坡** |
 | [![斜面](blender-oblique.png)](blender-oblique.png) | [![反向](blender-rear.png)](blender-rear.png) |
 
 ## 实机 · 1920 × 1080
@@ -23,6 +23,16 @@
 | [![芙蓉湖](lake.jpg)](lake.jpg) | [![雨天桥面](bridge.jpg)](bridge.jpg) |
 | **晴天楼座与台阶接地** | **夜间和木楼与人行道** |
 | [![台阶](steps.jpg)](steps.jpg) | [![夜间](night.jpg)](night.jpg) |
+
+这七个静态机位每帧有 48–183 次绘制、21.7 万至 44.4 万个三角形。统计来自 `renderer.info.render`，机位不含人车。
+
+## 与公开角色联调
+
+在独立工作区叠加 [#28 的公开角色和地块加载](https://github.com/dangzitou/xmu-gta/pull/28)（`4b05b2a`），用游戏的跟随相机从群贤北路桥上读档并骑行起步。下图使用项目的 Cast 角色。该机位有 125 次绘制、486,757 个三角形。这里只收录联调截图，#28 的代码由原作者提交。
+
+[![群贤北路桥上骑行起步，晴天](ride-bridge.jpg)](ride-bridge.jpg)
+
+联调时让 `streamCampus()` 使用与预览相同的 `elevation`，为 E04、E05R、HMB、HMS 四片补登记碰撞。离开敬贤路后旧地块已卸载，返回后七组楼座恢复到各自的台地。此时 E04 楼内坐标的碰撞检查返回“建筑”。上述调整仅存在于联调工作区，待上游合并 #28 后同步。
 
 ## 复验
 
@@ -40,6 +50,12 @@ tools/slot --budget 3300,0,420 blender -b -t 3 --python-exit-code 1 -P tests/ter
 tools/slot --budget 4050,1300,512 node tests/terrain-preview.mjs http://127.0.0.1:5187/
 ```
 
-地形预览可单独运行。主游戏在上游版本 `28fae04` 仍依赖本地角色，需与公开角色改动联调。云端 Chromium 158 使用软件渲染，独显 60 FPS 待验证。
+主游戏在基线 `28fae04` 上仍依赖本地角色。使用可运行的主游戏或与 #28 联调时，运行下列命令从东门按 W 步行 60 秒。将 URL 改为 `http://127.0.0.1:5187/tests/terrain.html` 可单测地形与静态地块。软件渲染需另加 `--swiftshader`。报告标明运行场景、渲染器、实际画布、首载、预热、帧数和计时。样本不足 20 帧时不报 P95，不足 100 帧时不报 1% low。
+
+```sh
+tools/slot --budget 4050,1300,512 node tests/terrain/performance.mjs http://127.0.0.1:5187/ 60
+```
+
+云端 Chromium 158 使用 SwiftShader，实测记录见[审查记录](../../REVIEW.md)。独显 60 FPS 仍待验证。
 
 高程来自仓库的 Copernicus GLO-30 栅格。矢量来自 [© OpenStreetMap contributors](https://www.openstreetmap.org/copyright)，详见[数据来源、许可与误差](../../../refs/terrain/README.md)。

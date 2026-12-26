@@ -81,7 +81,6 @@ function makeTile(x:number,z:number,size:number,height:Height,material:T.Materia
  geo.setAttribute('position',pos)
  geo.setAttribute('normal',normal)
  geo.setAttribute('uv',uv)
- geo.setAttribute('color',new T.BufferAttribute(new Uint8Array(3*count).fill(255),3,true))
  geo.setIndex(new T.BufferAttribute(patterns[0].slice(),1))
  // Parent projections are convex combinations of a subset of these samples.
  geo.computeBoundingBox()

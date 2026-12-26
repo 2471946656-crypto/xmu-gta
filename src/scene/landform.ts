@@ -90,21 +90,45 @@ export function createLandform(pack:CampusSurvey){
    return x<l-reach||x>r+reach||z<a-reach||z>b+reach?Infinity:polygonDistance(x,z,w.points)
   }}
  })
+ // The coarsest 8 m cells can span both a landing and the channel bed.
+ // Extend the abutment past that footprint, tapering its top into the road.
+ const apron=10
  const bridges=pack.roads.filter(road=>road.bridge).flatMap(({points,width,name})=>
   points.slice(1).map(([x1,z1],i)=>{
    const [x,z]=points[i]
    const length=Math.hypot(x1-x,z1-z)
    const dx=(x1-x)/length,dz=(z1-z)/length,half=width/2
-   return {name,length,half,dx,dz,x,z,
+   function point(t:number,r:number,h=0){
+    const a=x+dx*t-dz*r,b=z+dz*t+dx*r
+    return [a,pack.roadGrade(a,b)+h,b] as [number,number,number]
+   }
+   const n=Math.ceil(length/2.6)
+   const sections=Array.from({length:n+3},(_,i)=>{
+    const t=i===0?-apron:i===n+2?length+apron:length*((i-1)/n)
+    const h=i===0||i===n+2?-.35:.003
+    return {t,left:point(t,-half,h),right:point(t,half,h),
+     depth:i<=1||i>=n+1?1.65:.38}
+   })
+   return {name,length,half,dx,dz,x,z,point,sections,
     along:(u:number,v:number)=>(u-x)*dx+(v-z)*dz,
-    across:(u:number,v:number)=>(v-z)*dx-(u-x)*dz,
-    point(t:number,r:number,h=0){
-     const a=x+dx*t-dz*r,b=z+dz*t+dx*r
-     return [a,pack.roadGrade(a,b)+h,b] as [number,number,number]
-    }}
+    across:(u:number,v:number)=>(v-z)*dx-(u-x)*dz}
   }))
  function onBridge(x:number,z:number){
   return bridges.some(b=>Math.abs(b.across(x,z))<=b.half&&b.along(x,z)>=0&&b.along(x,z)<=b.length)
+ }
+ // Match the diagonal from this section's right edge to the next left edge.
+ // The caller takes the upper surface where an apron enters the bank.
+ function deckHeight(x:number,z:number){
+  for(const b of bridges){
+   const r=b.across(x,z),t=b.along(x,z)
+   if(Math.abs(r)>b.half||t< -apron||t>b.length+apron)continue
+   const n=b.sections.length-3
+   const i=t<0?0:t>=b.length?n+1:1+Math.floor(t*n/b.length)
+   const a=b.sections[i],c=b.sections[i+1]
+   const u=(t-a.t)/(c.t-a.t),v=.5+r/(2*b.half)
+   const p=a.left[1],q=a.right[1],s=c.left[1],w=c.right[1]
+   return u+v<=1?p+(s-p)*u+(q-p)*v:w+(q-w)*(1-u)+(s-w)*(1-v)
+  }
  }
  function height(x:number,z:number,underDeck=false){
   const d=roadDistance(x,z)
@@ -135,6 +159,12 @@ export function createLandform(pack:CampusSurvey){
    const distance=water.distance(x,z,32)
    if(distance>=32)continue
    const plane=water.level
+   // A road can sit below its neighbouring reservoir. Keep the half-metre
+   // shoulder intact, then raise a narrow bank where the two profiles meet.
+   if(distance<2&&grade<plane+.12&&bankWeight<1){
+    const berm=smooth((d-.5)/.65)*smooth((plane+.12-grade)/.12)
+    bankWeight=Math.max(bankWeight,berm*(1-smooth(distance/2)))
+   }
    const bank=plane+.24+Math.min(0,distance*.42)
    const bed=mix(Math.max(plane-2.8,bank),Math.max(y,plane+.24),smooth(distance/18))
    const weight=(1-smooth(distance/32))/(.01+Math.max(0,distance)**2)
@@ -155,5 +185,5 @@ export function createLandform(pack:CampusSurvey){
   for(const w of waters)if(w.distance(x,z,r)<r)return w.name
   return ''
  }
- return {height,waters,blocked,roadDistance,bridges,onBridge}
+ return {height,waters,blocked,roadDistance,bridges,onBridge,deckHeight}
 }

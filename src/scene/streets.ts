@@ -2,7 +2,7 @@ import {mountLandscape} from './landscape'
 import {gradeAt} from './terrain'
 import * as T from 'three'
 import {ramp,rand,world,pi,lerp,surface,wetness,darkness,V,texture,clockTime} from './engine'
-import {section,level,roadEdge,plan,junction,solid,roadJunctions} from './site'
+import {setPavingSampler,section,level,roadEdge,plan,junction,solid,roadJunctions} from './site'
 import {box,rod,make,bake} from './props'
 
 type Point=[number,number,number]
@@ -30,6 +30,30 @@ class Patches{
   const o=new T.Mesh(geo,m)
   o.name=name;o.receiveShadow=true;world.add(o)
   return o
+ }
+}
+// Each half-metre row is made of trapezoids split from near left to far right.
+// Reuse the GPU position buffers so a wheel on a curved kerb follows its actual
+// triangular face. Paint, tactile strips and drain covers have no collision.
+function indexPaving(meshes:T.Mesh[]){
+ const rows=Array.from({length:698},()=>[] as {p:ArrayLike<number>,i:number}[])
+ for(const mesh of meshes){
+  const p=mesh.geometry.getAttribute('position').array
+  for(let i=0;i<p.length;i+=12)rows[(p[i+2]+320)*2].push({p,i})
+ }
+ return (x:number,z:number)=>{
+  const row=Math.min(rows.length-1,Math.floor((z+320)*2))
+  const t=(z+320)*2-row
+  for(const {p,i} of rows[row]){
+   const left=lerp(p[i],p[i+3],t),right=lerp(p[i+9],p[i+6],t)
+   if((x-left)*(x-right)>0)continue
+   const diagonal=lerp(p[i],p[i+6],t)
+   const h=lerp(p[i+1],p[i+7],t)
+   if((x-diagonal)*(right-left)<0)
+    return h+(x-diagonal)*(p[i+7]-p[i+4])/(p[i+6]-p[i+3])
+   return h+(x-diagonal)*(p[i+10]-p[i+1])/(p[i+9]-p[i])
+  }
+  return gradeAt(z)
  }
 }
 const surfaces:T.MeshStandardMaterial[]=[]
@@ -72,9 +96,15 @@ export function streets(){
  for(const s of [-1,1]){
   for(let idx=-640;idx<58;idx++){
    const z=idx/2,Z=z+.5,E=roadEdge(s,z),F=roadEdge(s,Z)
-   const p=(d:number,v:number,h=0):Point=>[s*d,level(d*s,v)+h,v]
+   const p=(d:number,v:number,h=0):Point=>{
+    // Outer row meets the metre-grid terrain. Its midpoint must lie on
+    // the same straight edge even where the shoulder curves in elevation.
+    const y=d===32&&!Number.isInteger(v)
+     ?(level(d*s,v-.5)+level(d*s,v+.5))*.5:level(d*s,v)
+    return [s*d,y+h,v]
+   }
    const strip=(g:Patches,left:number,farLeft:number,right:number,farRight:number,ao=1,off=0)=>{
-    const n=left>=13.8?Math.ceil((right-left)/2):1
+    const n=left>=13.8?Math.ceil((right-left)/1.4):1
     for(let i=0;i<n;i++){
      const t=i/n,u=(i+1)/n
      g.add([p(lerp(left,right,t),z,off),p(lerp(farLeft,farRight,t),Z,off),
@@ -94,15 +124,24 @@ export function streets(){
     strip(paths,E+.34,F+.34,E+1.77,F+1.77,.95)
     strip(paths,E+1.77,F+1.77,13.8,13.8,1)
    }else{
-    strip(z< -2?roadway:asphalt,E,F,13.8,13.8)
+    // Keep identical vertices on the kerb and the flush crossing.
+    strip(roadMat,E,F,E+.085,F+.085)
+    strip(roadMat,E+.085,F+.085,E+.34,F+.34)
+    strip(roadMat,E+.34,F+.34,E+1.77,F+1.77)
+    strip(roadMat,E+1.77,F+1.77,13.8,13.8)
    }
-   const wide=z>=-6
-   if(wide||cross){strip(cross?asphalt:paths,13.8,13.8,32,32)}
-   else if(s<0&&z< -21&&z> -157){
-    strip(fields,13.8,13.8,21.6,21.6);strip(asphalt,21.6,21.6,26.6,26.6)
-    strip(z<-63&&z>-101?paths:fields,26.6,26.6,31.8,31.8);strip(paths,31.8,31.8,32,32)
+   const verge=cross?asphalt:z>=-6?paths:fields
+   if(s<0){
+    const serviceDrive=!cross&&z< -21&&z> -157
+    strip(verge,13.8,13.8,21.6,21.6)
+    strip(serviceDrive?asphalt:verge,21.6,21.6,26.6,26.6)
+    const labEdge=serviceDrive&&z<-63&&z>-101?paths:verge
+    strip(labEdge,26.6,26.6,31,31)
+    strip(labEdge,31,31,31.8,31.8)
+    strip(serviceDrive?paths:verge,31.8,31.8,32,32)
    }else{
-    strip(fields,13.8,13.8,32,32)
+    strip(verge,13.8,13.8,24,24)
+    strip(verge,24,24,32,32)
    }
    if(z< -20&&!cross&&junction(s,z)>4.5&&z> -316){
     strip(white,5.59,5.59,5.714,5.714,.89,.005)
@@ -130,8 +169,10 @@ export function streets(){
   const x=i*6;white.add([[x,.007,z],[x,.007,z+.11],[x+2.9,.007,z+.11],[x+2.9,.007,z]])
  }
  city.finish(tar,'沙美路')
- asphalt.finish(tar,'Approach');roadway.finish(lane,'敬贤路 • granite slabs');paths.finish(pad,'Sidewalk')
- fields.finish(lawn,'Verges');curbs.finish(concrete,'Kerbstones');gutter.finish(concrete,'Channels')
+ const paving=indexPaving([
+  asphalt.finish(tar,'Approach')!,roadway.finish(lane,'敬贤路 • granite slabs')!,paths.finish(pad,'Sidewalk')!,
+  fields.finish(lawn,'Verges')!,curbs.finish(concrete,'Kerbstones')!,gutter.finish(concrete,'Channels')!
+ ])
  const worn=surface(new T.MeshStandardMaterial({color:0xf8ecd3,vertexColors:true,roughness:.83}),'cut',.78,.78,.46)
  worn.color.multiplyScalar(1.52)
  white.finish(worn,'Zebra crossings');let ypaint=worn.clone();ypaint.onBeforeCompile=worn.onBeforeCompile;ypaint.customProgramCacheKey=worn.customProgramCacheKey
@@ -173,8 +214,9 @@ export function streets(){
  }
  // The central planting bed shares the radius of the ring collision hull.
  const ring=gradeAt(plan.ring.z)
- rod(edgeBlocks,0xb9b4a2,5.65,[0,ring-.35,-332],[0,ring+.23,-332])
- rod(edgeBlocks,0x627f3e,5.46,[0,ring+.22,-332],[0,ring+.28,-332])
+ rod(edgeBlocks,0xb9b4a2,plan.ring.radius,[0,ring-.35,plan.ring.z],[0,ring+.23,plan.ring.z])
+ rod(edgeBlocks,0x627f3e,plan.ring.radius-.19,[0,ring+.22,plan.ring.z],[0,ring+.28,plan.ring.z])
  bake(edgeBlocks)
+ setPavingSampler(paving)
  mountLandscape()
 }

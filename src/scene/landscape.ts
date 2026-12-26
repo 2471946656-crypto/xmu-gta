@@ -91,51 +91,74 @@ function addWater(){
     normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,slope.y)*amount);
    `)
  }
+ // An 8 m triangle can cross a narrow dam and interpolate below either
+ // shoreline. Keep the full water footprint and join its contour to the
+ // submerged bank. One batch covers all basins, including shared dams.
+ const banks:number[]=[],faces:number[]=[]
  for(const {points,level,name} of land.waters){
   const shape=new T.Shape(points.map(([x,z])=>new T.Vector2(x,-z)))
-  const surface=new T.Mesh(new T.ShapeGeometry(shape).rotateX(-Math.PI/2),water)
-  surface.position.y=level
+  const geometry=new T.ShapeGeometry(shape).rotateX(-Math.PI/2).translate(0,level,0)
+  const surface=new T.Mesh(geometry,water)
   surface.name=name
   surface.receiveShadow=true
   world.add(surface)
+  const start=banks.length/3
+  for(const [x,z] of points){
+   const a=banks.length/3,b=a===start?start+2*(points.length-1):a-2
+   // The lowest sample in a shoreline cell is 4.18 m below its water.
+   banks.push(x,level,z,x,level-5,z)
+   faces.push(b,b+1,a,a,b+1,a+1)
+  }
  }
+ if(!faces.length)return
+ const wall=new T.BufferGeometry()
+ wall.setAttribute('position',new T.Float32BufferAttribute(banks,3))
+ wall.setIndex(faces)
+ wall.computeVertexNormals()
+ const shore=new T.Mesh(wall,new T.MeshStandardMaterial({
+  color:0x827b6f,roughness:.96,side:T.DoubleSide
+ }))
+ shore.name='Shoreline'
+ shore.receiveShadow=true
+ world.add(shore)
 }
 // The deck and tyres use the same grade. Underneath, the terrain follows
 // the channel. Keep the end slabs embedded in the bank at both approaches.
 function addBridges(material:T.Material){
  const rails=new T.Group()
  for(const b of land.bridges){
-  const n=Math.ceil(b.length/2.6),w=b.half
+  const lastSection=b.sections.length-1,w=b.half
   const points:number[]=[],uv:number[]=[],indices:number[]=[]
-  for(let i=0;i<=n;i++){
-   const t=b.length*i/n
-   for(const [r,h] of [[-w,-.38],[-w,0],[w,0],[w,-.38]]){
-    const p=b.point(t,r,h+.003)
-    points.push(...p)
-    uv.push(p[0],-p[2])
+  for(let i=0;i<=lastSection;i++){
+   const {t,left,right,depth}=b.sections[i]
+   for(const [j,[x,y,z]] of [left,left,right,right].entries()){
+    points.push(x,j===0||j===3?y-depth:y,z)
+    uv.push(x,-z)
    }
    if(i)for(let j=0;j<3;j++){
     const k=(i-1)*4+j
     indices.push(k,k+1,k+4,k+1,k+5,k+4)
    }
+   // Railings and foundations stop at the surveyed ends of the span.
+   if(i===0||i===lastSection)continue
    for(const r of [-w,w]){
     const [x,y,z]=b.point(t,r)
     const post=box(rails,0xb5b4a6,x,y+.43,z,.23,1.24,.23)
     post.rotation.y=-Math.atan2(b.dz,b.dx)
-    if(!i)continue
+    if(i===1)continue
     for(const h of [.12,.49,.97])
      rod(rails,h===.12?0xa1a194:0x56615b,h===.12?.14:.048,
-      b.point(t-b.length/n,r,h),b.point(t,r,h))
+      b.point(b.sections[i-1].t,r,h),b.point(t,r,h))
    }
-   if(t>6&&b.length-t>6&&i%6===0)for(const r of [-w*.62,w*.62]){
+   if(t>6&&b.length-t>6&&(i-1)%6===0)for(const r of [-w*.62,w*.62]){
     const [x,y,z]=b.point(t,r)
     box(rails,0x8e8c80,x,y-3.35,z,.68,6,.68)
    }
   }
   // End caps and soffit close the shell for views from below the span.
-  const last=n*4
+  const last=lastSection*4
   indices.push(0,2,1,0,3,2,last,last+1,last+2,last,last+2,last+3)
-  for(let i=0;i<n;i++){
+  for(let i=0;i<lastSection;i++){
    const k=i*4
    indices.push(k,k+4,k+3,k+3,k+4,k+7)
   }
