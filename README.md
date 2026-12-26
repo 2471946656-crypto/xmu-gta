@@ -1,6 +1,6 @@
-# 鹭岛新生 · 敬贤路
+# 厦大 GTA（鹭岛新生）
 
-第一阶段独立可玩样片。优先完成翔安东门，经敬贤路到群贤东路环岛的连续体验。场景、表演和交通还处于迭代制作中。非商业开源校园 3D 漫游项目（“厦大 GTA”），与 Rockstar Games / Take-Two Interactive 无关。
+目标为完整还原厦门大学全校区的非商业开源 3D 开放世界项目，与 Rockstar Games / Take-Two Interactive 无关。当前已完成翔安校区东门经敬贤路至群贤东路环岛的首个可玩样片，场景、表演、交通及后续校区地块持续扩展迭代中。
 
 - macOS 可直接运行 [启动.command](启动.command)（Python 3），关闭终端停止服务。发行包仅在本地保留，不进入公开 Git 历史。
 - [制作规则](AGENTS.md) · [协作指南](CONTRIBUTING.md) · [工作流与管线](docs/WORKFLOW.md) · [制作日志](docs/LOG.md) · [交叉审查](docs/REVIEW.md) · [参考档案](refs/来源.md) · [协作者任务](tasks/README.md)
