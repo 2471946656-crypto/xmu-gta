@@ -131,6 +131,33 @@
       ]
     },
     {
+      "id": "sm-qunxian-songen",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/SM_QunxianSongen.blend",
+      "export": "art/exports/SM_QunxianSongen.glb",
+      "output": "public/sm/QunxianSongen.glb",
+      "sources": [
+        "art/source/sm_qunxian_songen.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py",
+        "src/scene/simingCore.json"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Siming campus, local Qunxian Gate datum. Qunxian arcades, Jiageng skyline and Furong Lake. Survey points from the OSM campus plan, heights inferred from the existing Siming terrain.",
+      "license": "Project-original geometry. OpenStreetMap contributors, ODbL 1.0 (survey control points). Copernicus GLO-30.",
+      "usedBy": [
+        "src/scene/siming.ts",
+        "src/scene/simingCore.ts"
+      ]
+    },
+    {
       "id": "xmu-kit",
       "visibility": "public",
       "kind": "runtime-glb",

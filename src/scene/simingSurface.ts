@@ -1,3 +1,4 @@
+import {corePaths} from './simingCoreSite'
 import * as T from 'three'
 import { xs, zs, roads, field, lakes, sea, walkLine, contains, type Terrain, type XY } from './simingTerrain'
 
@@ -26,6 +27,7 @@ function paintGround() {
     c.strokeStyle = colour
     c.stroke()
   }
+  corePaths(c)
   for (const r of roads) line(r.points, r.width + 3, '#d9d3bd')
   for (const r of roads) line(r.points, r.width, r.width >= 9 ? '#656361' : '#8c8881')
   c.setLineDash([4, 6])
@@ -190,6 +192,7 @@ export function surface(scene: T.Scene, { heights }: Terrain) {
         )
     }
     const pond = new T.Mesh(waterGeometry(heights, y, lake?.points), water)
+    pond.name=lake?.name??"海面"
     pond.receiveShadow = true
     scene.add(pond)
   }
