@@ -32,3 +32,9 @@ npm test
 npm run build
 python3 tools/check.py --privacy-staged
 ```
+
+## 雪邦主校门接驳
+
+![主校门接驳标识](engine-gate.jpg)
+
+按 M 选思明，抵达后再选翔安，最后在翔安确认返回雪邦。带接驳牌的版本完成整轮往返。各校区抵达后均为一个活动画布。正门场景包含主楼、两侧长廊和接驳牌，取景时含阴影共 457 次绘制。
