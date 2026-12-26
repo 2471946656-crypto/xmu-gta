@@ -1,3 +1,5 @@
+import {loadHaiyun,mountHaiyun} from './haiyun'
+import {settleHaiyun} from './haiyunSite'
 import * as T from 'three'
 import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { loadTerrain, sea, lakes, contains } from './simingTerrain'
@@ -37,8 +39,9 @@ sun.shadow.bias = -0.0002
 const sky = new T.HemisphereLight(0xdcecff, 0xd6bba1)
 scene.add(sun, sun.target, sky)
 const loader = new T.TextureLoader()
-const [terrain, ...skies] = await Promise.all([
+const [terrain, haiyun, ...skies] = await Promise.all([
   loadTerrain(),
+  loadHaiyun(),
   ...['day', 'rain', 'night'].map(async (name) => {
     const texture = await loader.loadAsync('/materials/sky-' + name + '.webp')
     texture.mapping = T.EquirectangularReflectionMapping
@@ -46,6 +49,9 @@ const [terrain, ...skies] = await Promise.all([
     return texture
   }),
 ] as const)
+settleHaiyun(terrain)
+const haiyunWeather = mountHaiyun(haiyun,skies)
+scene.add(haiyun)
 const time = surface(scene, terrain)
 const bulb = details(scene, terrain)
 
@@ -78,6 +84,10 @@ const stops: [string, number, number, number, number, number][] = [
   ['凌云坡道', -46, 940, -178, 108, 841],
   ['海韵园', -699, 2026, -1060, 164, 2295],
   ['演武匝道', -562, 643, -633, 71, 704],
+  ['海韵中庭', -683, 2011, -744, 59, 2115],
+  ['海韵公寓', 27, 2114, -115, 99, 2167],
+  ['海韵五号', 9, 2008, -14, 21, 2002],
+  ['隧道东口', -102, 2026, -122, 24, 1973],
 ]
 const hud = document.querySelector('main')!
 hud.className = 'siming'
@@ -101,6 +111,7 @@ const weather = document.querySelector<HTMLButtonElement>('#weather')!
 let mode = 0
 function setWeather(m: number) {
   mode = m
+  haiyunWeather(m)
   weather.textContent = ['晴天', '雨天', '夜晚'][mode] + '  ↻'
   scene.background = skies[m]
   scene.backgroundIntensity = [1.05, 0.76, 0.175][m]

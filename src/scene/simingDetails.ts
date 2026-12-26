@@ -1,3 +1,4 @@
+import { haiyunTreeExclusion } from './haiyunSite'
 import * as T from 'three'
 import {
   roads,
@@ -237,6 +238,11 @@ export function details(scene: T.Scene, terrain: Terrain) {
         y = ground(x, z)
         break
       }
+    }
+    if (haiyunTreeExclusion(x, z, r)) {
+      // Keep later tree locations stable. Skip the same five style draws.
+      for (let j = 0; j < 5; j++) rand()
+      continue
     }
     place(timber, x, y + height * 0.4, z, 0.55, height * 1.25, 0.55)
     place(canopy, x, y + height, z, r, r * (0.57 + rand() * 0.55), r * 0.91, rand() * Math.PI)
