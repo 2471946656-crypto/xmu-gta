@@ -17,7 +17,10 @@ export function registerSpeedBump(b: Bump) {
   return () => strips.delete(record)
 }
 
-export function bumpHeight(x: number, z: number) {
+// The centre of a rolling tyre traces a concentric arc. A zero radius
+// queries the actual surface, e.g. for checking the mesh with a ray.
+export function bumpHeight(x: number, z: number, tyre = 0) {
+  const r = radius + tyre
   let y = 0
   for (const strip of strips) {
     const dx = x - strip.x,
@@ -26,8 +29,8 @@ export function bumpHeight(x: number, z: number) {
       s = Math.sin(strip.heading)
     if (Math.abs(dx * c + dz * s) > strip.width / 2) continue
     const along = dz * c - dx * s
-    if (Math.abs(along) < half)
-      y = Math.max(y, Math.sqrt(radius ** 2 - along ** 2) - (radius - profile.height))
+    if (along * along < profile.height * (2 * r - profile.height))
+      y = Math.max(y, Math.sqrt(r ** 2 - along ** 2) - (r - profile.height))
   }
   return y
 }
@@ -45,14 +48,14 @@ export function slabRipple(x: number, z: number, speed: number) {
 
 // Keep a short, damped response per axle. Compare consecutive contact positions
 // so one long frame can cross a seam or an entire crest without silencing it.
-export function wheel() {
+export function wheel(tyre = 0.338) {
   let previousX = NaN,
     previousZ = NaN,
     response = 0
   return (x: number, z: number, speed: number, dt: number) => {
     const travel = Math.hypot(x - previousX, z - previousZ)
     const continuous = travel > 0 && travel <= Math.abs(speed) * dt + 0.035
-    const bump = bumpHeight(x, z)
+    const bump = bumpHeight(x, z, tyre)
     const strength = Math.min(1, Math.abs(speed) / 7.6)
     let hit = 0
     if (continuous) {
@@ -61,7 +64,7 @@ export function wheel() {
           s = Math.sin(strip.heading)
         const from = (previousZ - strip.z) * c - (previousX - strip.x) * s
         const to = (z - strip.z) * c - (x - strip.x) * s
-        if ((from < 0) === (to < 0)) continue
+        if (from === 0 || from * to > 0) continue
         const t = from / (from - to)
         const across =
           (previousX + (x - previousX) * t - strip.x) * c +
@@ -78,6 +81,23 @@ export function wheel() {
     previousX = x
     previousZ = z
     const ripple = slabRipple(x, z, speed)
-    return { lift: bump + ripple + response, hit, seam: seam ? strength : 0 }
+    return { lift: (bump > 0 ? bump : ripple) + response, hit, seam: seam ? strength : 0 }
   }
+}
+
+// Pitch rotates the axle centres about the ground-level origin. Reproject
+// along the travel axis before sampling the two contact events once each.
+export function axleOffsets(halfBase: number, hub: number, height: (offset: number) => number) {
+  let front = halfBase, rear = -halfBase, drop = 0
+  for (let i = 0; i < 5; i++) {
+    const sin = Math.max(-1, Math.min(1, (height(front) - height(rear)) / (2 * halfBase)))
+    const cos = Math.sqrt(1 - sin * sin)
+    const next = halfBase * cos - hub * sin
+    const change = Math.abs(next - front)
+    front = next
+    rear = -halfBase * cos - hub * sin
+    drop = hub * (1 - cos)
+    if (change < 1e-6) break
+  }
+  return { front, rear, drop }
 }

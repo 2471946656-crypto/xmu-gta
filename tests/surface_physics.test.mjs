@@ -1,6 +1,7 @@
 import test from 'node:test'
 import assert from 'node:assert/strict'
 import {
+  axleOffsets,
   slabPitch,
   slabRipple,
   registerSpeedBump,
@@ -84,5 +85,38 @@ test('all 13 packed masters are grounded, bump matches the tyre curve including 
         x + ',' + z,
       )
     }
+  }
+})
+
+test('rolling tyres clear the entire arch, including pitched approaches', (t) => {
+  t.after(registerSpeedBump({ x: 0, z: 0, heading: 0, width: 1 }))
+  for (const [r, hub, base] of [[0.338, 0.338, 0.55], [0.335, 0.34, 1.39]]) {
+    const sample = wheel(r)
+    for (let i = -300; i <= 300; i++) {
+      const z = i / 1000
+      const height = q => bumpHeight(0, z + q - base, r)
+      const { front, rear, drop } = axleOffsets(base, hub, height)
+      const lift = sample(0, z + front - base, 0, 1 / 60).lift
+      const sin = (lift - height(rear)) / (2 * base)
+      const cos = Math.sqrt(1 - sin * sin)
+      assert.ok(Math.abs(front - (base * cos - hub * sin)) < 0.00001)
+      near(lift, height(front))
+      assert.ok(Math.abs(drop - hub * (1 - cos)) < 0.00001)
+      for (let j = -200; j <= 200; j += 2) {
+        const dz = j / 1000 - (z + front - base)
+        const dy = r + lift - bumpHeight(0, j / 1000)
+        assert.ok(dz * dz + dy * dy >= r * r - 1e-10)
+      }
+    }
+  }
+})
+
+test('an exact crest arrival triggers once from either side', (t) => {
+  t.after(registerSpeedBump({ x: 0, z: 0, heading: 0, width: 1 }))
+  for (const dir of [-1, 1]) {
+    const sample = wheel()
+    sample(0, dir * 0.02, 2, 1/60)
+    assert.ok(sample(0, 0, 2, 1/60).hit > 0)
+    near(sample(0, -dir * 0.02, 2, 1/60).hit, 0)
   }
 })

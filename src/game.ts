@@ -1,4 +1,4 @@
-import { wheel } from "./scene/surface_physics";
+import { wheel, bumpHeight, axleOffsets } from "./scene/surface_physics";
 import { jingxianKit } from "./scene/kit";
 import { contact, travel } from "./sound";
 import * as T from "three";
@@ -34,9 +34,9 @@ const bike = cycle(),
   helpers = [human(1, true), human(2, true), human(3, true)],
   crowd = Array.from({ length: 14 }, (_, i) => human(i)),
   cars = [car(0xe6e6db), car(0x355775)];
-const axles = () => ({ front: wheel(), rear: wheel() });
+const axles = (r = 0.338) => ({ front: wheel(r), rear: wheel(r) });
 let cycleAxles = axles();
-const carAxles = [axles(), axles()];
+const carAxles = [axles(0.335), axles(0.335)];
 world.add(caseObj);
 shadow(caseObj, 0.7, 0.55);
 for (let i = 0; i < 7; i++) {
@@ -308,8 +308,14 @@ function frame(dt: number) {
     }
     let da =
       side * dt * 1.63 * Math.min(1, Math.abs(speed) * 0.74) * Math.sign(speed);
-    p.heading += da;
-    p.yaw += da;
+    // Turning can sweep a wheel into a wall even when translation is rejected.
+    const next = p.heading + da;
+    if (da && ![0.55, -0.55].some((q) =>
+      blocked(p.x + q * Math.sin(next), p.z - q * Math.cos(next), 0.39)
+    )) {
+      p.heading = next;
+      p.yaw += da;
+    }
     dx = Math.sin(p.heading);
     dz = -Math.cos(p.heading);
   } else {
@@ -368,9 +374,13 @@ function frame(dt: number) {
     if (p.ride) contact(hit, seam);
     return level(x, z) + lift;
   };
-  const f = axle(cycleAxles.front, 0.55), b = axle(cycleAxles.rear, -0.55);
-  bike.g.position.set(p.bx, (f + b) / 2, p.bz);
-  bike.g.rotation.set(-Math.atan2(f - b, 1.1), pi - p.ba, 0, "YXZ");
+  const offsets = axleOffsets(0.55, 0.338, (q) => {
+    const x = p.bx + q * Math.sin(p.ba), z = p.bz - q * Math.cos(p.ba);
+    return level(x, z) + bumpHeight(x, z, 0.338);
+  });
+  const f = axle(cycleAxles.front, offsets.front), b = axle(cycleAxles.rear, offsets.rear);
+  bike.g.position.set(p.bx, (f + b) / 2 + offsets.drop, p.bz);
+  bike.g.rotation.set(-Math.asin(T.MathUtils.clamp((f - b) / 1.1, -1, 1)), pi - p.ba, 0, "YXZ");
   bike.wheels.forEach((o) => (o.rotation.x = phase));
   root.position.set(p.x, y, p.z);
   if (p.ride) {
@@ -471,10 +481,14 @@ function frame(dt: number) {
       if (hit) contact(hit, 0, .48 * Math.max(0, 1 - dist(x, at) / 18));
       return level(x, at) + lift;
     };
-    const front = carAxle(carAxles[i].front, 1.39);
-    const rear = carAxle(carAxles[i].rear, -1.39);
-    c.position.set(x, (front + rear) / 2, z);
-    c.rotation.set(-Math.atan2(front - rear, 2.78), i ? 0 : pi, 0, "YXZ");
+    const hubs = axleOffsets(1.39, 0.34, (q) => {
+      const at = z + dir * q;
+      return level(x, at) + bumpHeight(x, at, 0.335);
+    });
+    const front = carAxle(carAxles[i].front, hubs.front);
+    const rear = carAxle(carAxles[i].rear, hubs.rear);
+    c.position.set(x, (front + rear) / 2 + hubs.drop, z);
+    c.rotation.set(-Math.asin(T.MathUtils.clamp((front - rear) / 2.78, -1, 1)), i ? 0 : pi, 0, "YXZ");
   });
   let prompt = "WASD 行走　Shift 跑　点击转视角　H 隐藏";
   if (p.status === 3 && !p.ride && dist(p.bx, p.bz) > 3)
