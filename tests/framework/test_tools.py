@@ -147,6 +147,19 @@ class CheckTests(unittest.TestCase):
                 ".github/workflows/ci.yml:1: possible secret/token detected",
             ])
 
+    def test_staged_scan_reads_the_index(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            subprocess.run(["git", "init", "-q"], cwd=root, check=True)
+            self.assertEqual(check.scan_staged(root), ([], []))
+            note = root / "docs" / "记录.md"
+            note.parent.mkdir()
+            note.write_text("ghp_" + "A" * 24 + "\n", encoding="utf-8")
+            subprocess.run(["git", "add", "docs"], cwd=root, check=True, capture_output=True)
+            note.write_text("cleaned up but not staged again\n", encoding="utf-8")
+            errors, _ = check.scan_staged(root)
+            self.assertEqual(errors, ["docs/记录.md:1: possible secret/token detected"])
+
     def test_compare_metric_warns_above_ratio(self):
         warns = []
         check.compare_metric("gate", 125, 100, 0.2, warns)
