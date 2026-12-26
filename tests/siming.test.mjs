@@ -89,23 +89,31 @@ test('road footprint is above the sea and both basins with continuous grades', (
 })
 test('on/off ramps match the deck and Daxue Road at the exact joints', () => {
   const decks = viaduct(terrain)
+  let probes = 0,
+    minimum = Infinity,
+    landing = Infinity
   for (const { road, width } of decks)
     for (let i = 1; i < road.length; i++) {
       const a = road[i - 1],
         b = road[i]
-      for (let j = 0; j <= 5; j++) {
-        const t = j / 5
+      for (let j = 0; j <= 20; j++) {
+        const t = j / 20
         const y = a.y + t * (b.y - a.y),
           x = a.x + t * (b.x - a.x),
           z = a.z + t * (b.z - a.z)
         const k = width / 2 / Math.hypot(b.x - a.x, b.z - a.z)
-        for (const side of [-1, 0, 1]) {
+        for (let side = -1; side <= 1; side += 0.25) {
           const X = x + side * k * (b.z - a.z),
             Z = z - side * k * (b.x - a.x)
-          assert.ok(y > ground(X, Z) - 0.05, `Deck below ground at ${X}, ${Z}`)
+          const clearance = y - ground(X, Z)
+          if (i === 1 || i === road.length - 1) landing = Math.min(landing, clearance)
+          else minimum = Math.min(minimum, clearance)
+          probes++
         }
       }
     }
+  console.log({ deckProbes: probes, minimum, landing })
+  assert.ok(minimum > 0.05 && landing > -0.05)
   for (const [i, j] of [
     [2, 0],
     [3, 1],
@@ -121,48 +129,245 @@ test('on/off ramps match the deck and Daxue Road at the exact joints', () => {
   }
 })
 
-test('exclude junction lights and piers over live lanes', () => {
-  assert.equal(clearsRoads(-139.648, 274.416, 0.35), false)
-  assert.equal(clearsRoads(-473.441, 752.995, 1.4), false)
-  let lights = 0,
-    piers = 0
-  // Check accepted placements independently, using tangent and normal distances.
-  function verify(x, z, radius) {
-    if (!clearsRoads(x, z, radius)) return false
-    for (const { width, points } of roads)
-      for (let i = 1; i < points.length; i++) {
-        const [a, b] = points[i - 1],
-          u = points[i][0] - a,
-          v = points[i][1] - b
-        const length = Math.hypot(u, v)
-        const along = ((x - a) * u + (z - b) * v) / length
-        const across = ((x - a) * v - (z - b) * u) / length
-        const distance = Math.hypot(across, Math.max(-along, along - length, 0))
-        assert.ok(distance >= width / 2 + radius)
-      }
-    return true
-  }
-  for (const { points, width } of roads)
-    for (const { x, z, nx, nz } of walkLine(points, 38)) {
-      if (verify(x + nx * (width / 2 + 0.65), z + nz * (width / 2 + 0.65), 0.35)) lights++
-    }
-  for (const { road } of viaduct(terrain)) {
-    let next = 16
+test('the whole merge area is flush, including the edges of each slip road', () => {
+  const lanes = viaduct(terrain)
+  for (const [ramp, main] of [
+    [2, 0],
+    [3, 1],
+  ]) {
+    const { road, width } = lanes[ramp]
+    const { road: highway, width: throughWidth } = lanes[main]
+    let overlaps = 0,
+      worst = 0,
+      underpass = Infinity
     for (let i = 1; i < road.length; i++) {
       const a = road[i - 1],
         b = road[i]
       const length = Math.hypot(b.x - a.x, b.z - a.z)
-      if (next < length) {
-        const t = next / length,
-          x = a.x + t * (b.x - a.x),
-          z = a.z + t * (b.z - a.z),
-          y = a.y + t * (b.y - a.y)
-        if (y > ground(x, z) + 1 && verify(x, z, 1.4)) piers++
-        next += 32
+      for (let j = 1; j < highway.length; j++) {
+        const c = highway[j - 1],
+          d = highway[j]
+        if (Math.hypot(c.x - a.x, c.z - a.z) > length + 15) continue
+        const span = Math.hypot(d.x - c.x, d.z - c.z)
+        const u = (d.x - c.x) / span,
+          v = (d.z - c.z) / span
+        for (let k = -0.6; k <= length + 0.6; k += 0.1) {
+          for (const offset of [-width / 2, 0, width / 2]) {
+            const x = a.x + ((b.x - a.x) * k + (b.z - a.z) * offset) / length - c.x
+            const z = a.z + ((b.z - a.z) * k - (b.x - a.x) * offset) / length - c.z
+            const along = u * x + v * z
+            if (along < -0.6 || along > span + 0.6 || Math.abs(v * x - u * z) > throughWidth / 2) continue
+            const gap = c.y + ((d.y - c.y) * along) / span - (a.y + ((b.y - a.y) * k) / length)
+            if (ramp === 3 && c.z + z > 700) {
+              underpass = Math.min(underpass, gap - 1.36)
+              continue
+            }
+            worst = Math.max(worst, Math.abs(gap))
+            overlaps++
+          }
+        }
       }
-      next -= length
+    }
+    console.log({ ramp, overlaps, worst, underpass: ramp === 3 ? underpass : null })
+    if (ramp === 3) assert.ok(Number.isFinite(underpass) && underpass > 4.5)
+    assert.ok(overlaps > 100 && worst < 0.001)
+  }
+})
+
+async function renderedScene() {
+  const { createServer } = await import('vite')
+  const { Scene } = await import('three')
+  const server = await createServer({
+    configFile: false,
+    server: { middlewareMode: true, watch: null, hmr: false },
+    optimizeDeps: { noDiscovery: true },
+  })
+  const scene = new Scene()
+  try {
+    const { details } = await server.ssrLoadModule('/src/scene/simingDetails.ts')
+    details(scene, terrain)
+  } finally {
+    await server.close()
+  }
+  return scene
+}
+
+test('rendered trunks clear the entire ground road network, including wide verges', async () => {
+  const scene = await renderedScene()
+  const { Matrix4 } = await import('three')
+  const m = new Matrix4()
+  const trunks = scene.children.find((mesh) => mesh.geometry.type === 'CylinderGeometry')
+  assert.ok(trunks.count > 8500)
+  const radius = trunks.geometry.parameters.radiusBottom
+  let closest = Infinity
+  for (let i = 0; i < trunks.count; i++) {
+    trunks.getMatrixAt(i, m)
+    const [x, , z] = m.elements.slice(12, 15)
+    const footprint = radius * Math.max(m.elements[0], m.elements[10])
+    const margin = 0.35
+    assert.ok(clearsRoads(x, z, Math.max(footprint, margin)), `Trunk at ${x}, ${z}`)
+    closest = Math.min(closest, Math.hypot(x + 654.489, z - 1217.875))
+  }
+  console.log({ trunks: trunks.count, moved: closest })
+})
+
+test('rendered rails, piers, posts and lamps clear elevated lanes and ground roads', async () => {
+  const scene = await renderedScene()
+  const { Matrix4, Vector3, Box3 } = await import('three')
+  const { OBB } = await import('three/examples/jsm/math/OBB.js')
+  assert.equal(clearsRoads(-139.648, 274.416, 0.35), false)
+  assert.equal(clearsRoads(-473.441, 752.995, 1.4), false)
+  // Check accepted placements independently, using tangent and normal distances.
+  function distanceToRoad(x, z, { width, points }) {
+    let gap = Infinity
+    for (let i = 1; i < points.length; i++) {
+      const [a, b] = points[i - 1],
+        [c, d] = points[i]
+      const length = Math.hypot(c - a, d - b)
+      const along = ((x - a) * (c - a) + (z - b) * (d - b)) / length
+      const across = ((x - a) * (d - b) - (z - b) * (c - a)) / length
+      const distance = Math.hypot(across, Math.max(-along, along - length, 0))
+      gap = Math.min(gap, distance - width / 2)
+    }
+    return gap
+  }
+  function verify(x, z, radius) {
+    for (const road of roads) assert.ok(distanceToRoad(x, z, road) >= radius)
+  }
+  // Read the matrices used by the renderer, independently of its placement rules.
+  const profiles = viaduct(terrain)
+  const lanes = [],
+    slabs = [],
+    fixtures = []
+  let rails = 0,
+    piers = 0,
+    lights = 0,
+    streetLights = 0
+  const matrix = new Matrix4()
+  const unit = new Box3(new Vector3(-0.5, -0.5, -0.5), new Vector3(0.5, 0.5, 0.5))
+  for (const mesh of scene.children) {
+    if (mesh.geometry.type !== 'BoxGeometry') continue
+    for (let i = 0; i < mesh.count; i++) {
+      mesh.getMatrixAt(i, matrix)
+      const box = new OBB().fromBox3(unit).applyMatrix4(matrix)
+      const { x, z } = box.center
+      const width = Math.round(box.halfSize.x * 2000)
+      if (profiles.some((p) => width === Math.round(p.width * 1000))) {
+        // Test 4.5 m of headroom along the deck normal, including both
+        // ends. Allow 0.5 m on each side for the railing and its posts.
+        slabs.push(box.clone())
+        box.halfSize.x -= 0.5
+        box.center.add(new Vector3(0, box.halfSize.y + 2.3, 0).applyMatrix3(box.rotation))
+        box.halfSize.y = 2.25
+        lanes.push(box)
+      } else if (width === 2100) {
+        piers++
+        verify(x, z, 1.4)
+        fixtures.push({ kind: 'pier', box })
+      } else if (width === 140 || width === 150) {
+        lights++
+        if (box.halfSize.y < 2.5) {
+          streetLights++
+          verify(x, z, 0.35)
+        }
+        fixtures.push({ kind: 'post', box })
+      } else if (width === 290) {
+        rails++
+        fixtures.push({ kind: 'rail', box })
+      } else if (width === 620 || width === 660) fixtures.push({ kind: 'lamp', box })
+      else assert.equal(width, 220, 'Only road paint is exempt')
     }
   }
-  console.log({ lights, piers })
-  assert.ok(lights > 300 && piers > 100)
+  function intersects(box, targets) {
+    return targets.some(
+      (lane) =>
+        Math.abs(box.center.x - lane.center.x) < 12 &&
+        Math.abs(box.center.z - lane.center.z) < 12 &&
+        box.intersectsOBB(lane),
+    )
+  }
+  const hits = fixtures.filter(
+    ({ box, kind }) => intersects(box, lanes) || (kind === 'lamp' && intersects(box, slabs)),
+  )
+  console.log({ lanes: lanes.length, rails, piers, lights, streetLights, hits: hits.length })
+  assert.equal(
+    lanes.length,
+    profiles.reduce((sum, p) => sum + p.road.length - 1, 0),
+  )
+  assert.equal(fixtures.filter(({ kind }) => kind === 'lamp').length, lights)
+  assert.ok(rails > 2400 && piers > 170 && lights > 640 && streetLights > 450)
+  assert.deepEqual(
+    hits.map(({ kind, box }) => [kind, box.center.x, box.center.z]),
+    [],
+  )
+  // Sample the underside of the actual pitched slabs, not just the
+  // centreline. Include the rounded road ends and both shoulders.
+  for (const [name, cx, cz] of [
+    ['博学路', -468, 878],
+    ['大学路', -465, 718],
+  ]) {
+    const streets = roads.filter((r) => r.name === name)
+    let count = 0,
+      gap = Infinity
+    const point = new Vector3()
+    for (const slab of slabs) {
+      if (Math.hypot(slab.center.x - cx, slab.center.z - cz) > 28) continue
+      const { x, y, z } = slab.halfSize
+      const nx = Math.ceil(20 * x),
+        nz = Math.ceil(20 * z)
+      for (let i = 0; i <= nx; i++) {
+        for (let j = 0; j <= nz; j++) {
+          point
+            .set(x * ((2 * i) / nx - 1), -y, z * ((2 * j) / nz - 1))
+            .applyMatrix3(slab.rotation)
+            .add(slab.center)
+          if (!streets.some((road) => distanceToRoad(point.x, point.z, road) <= 0)) continue
+          gap = Math.min(gap, point.y - ground(point.x, point.z))
+          count++
+        }
+      }
+    }
+    console.log({ crossing: name, count, gap })
+    assert.ok(count > 1000 && gap > 4.5, name + ' clearance')
+  }
+  // Probe the actual outer corners of the three sharpest bends. A cross
+  // section normal to either straight span misses the triangular opening.
+  const bends = [
+    [1, 418.3, -977.2, 418.59, -981.435],
+    [0, -600.1, 607.8, -603.885, 609.745],
+    [1, -585.4, 595.6, -589.09, 597.72],
+  ]
+  const gaps = []
+  for (const [id, x, z, ex, ez] of bends) {
+    const { road, width } = profiles[id]
+    const i = road.findIndex((p) => p.x === x && p.z === z)
+    const y = road[i].y
+    const corner = new Vector3(ex, y - 0.2, ez)
+    const inward = new Vector3(x - ex, 0, z - ez).normalize()
+    const nearby = slabs.filter((s) => s.center.distanceTo(corner) < 12)
+    let gap = 0
+    while (gap < 2000 && !nearby.some((s) => s.containsPoint(corner))) {
+      gap++
+      corner.addScaledVector(inward, 0.001)
+    }
+    const guardrails = fixtures.filter(
+      ({ kind, box }) => kind === 'rail' && box.center.distanceTo(corner) < 10,
+    )
+    let missed = 0
+    for (const q of [road[i - 1], road[i + 1]]) {
+      const arm = new Vector3(q.x - x, 0, q.z - z).normalize()
+      const normal = Math.abs(arm.x * inward.z - arm.z * inward.x)
+      const tip = new Vector3(x, y + 0.38, z).addScaledVector(inward, -(width / 2 - 0.14) / normal)
+      for (let cm = 0; cm <= 125; cm++) {
+        const sample = tip.clone().addScaledVector(arm, cm / 100)
+        if (!guardrails.some(({ box }) => box.containsPoint(sample))) missed++
+      }
+    }
+    gaps.push([gap, missed])
+  }
+  console.log({ gaps })
+  assert.deepEqual(
+    gaps,
+    bends.map(() => [0, 0]),
+  )
 })

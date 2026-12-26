@@ -77,6 +77,7 @@ const stops: [string, number, number, number, number, number][] = [
   ['白城海岸', -550, 843, -766, 89, 1078],
   ['凌云坡道', -46, 940, -178, 108, 841],
   ['海韵园', -699, 2026, -1060, 164, 2295],
+  ['演武匝道', -562, 643, -633, 71, 704],
 ]
 const hud = document.querySelector('main')!
 hud.className = 'siming'
@@ -84,8 +85,18 @@ hud.innerHTML = `
  <header>思明 · 山海地形<small>群贤校门为原点 · 高程为估算</small></header>
  <aside><button id="weather"></button><a href="?">返回翔安</a></aside>
  <nav aria-label="地形位置"></nav>
- <footer>拖动环视　滚轮缩放　右键平移　T 切换天气　H 隐藏界面</footer>
- <div class="attribution"><a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noopener">© OpenStreetMap contributors</a> · Copernicus GLO-30</div>`
+ <footer>拖动环视　滚轮缩放　右键平移　T 切换天气　H 隐藏界面</footer>`
+// Keep attribution visible in photo mode. Xiang'an may already supply the OSM link.
+const credit = document.createElement('div')
+credit.className = 'siming-credit'
+const osm = document.querySelector<HTMLAnchorElement>('a.credit[href="https://www.openstreetmap.org/copyright"]') ?? document.createElement('a')
+osm.classList.remove('credit')
+osm.href = 'https://www.openstreetmap.org/copyright'
+osm.target = '_blank'
+osm.rel = 'noopener'
+osm.textContent = '© OpenStreetMap contributors'
+credit.append(osm, ' · Copernicus GLO-30')
+document.body.append(credit)
 const weather = document.querySelector<HTMLButtonElement>('#weather')!
 let mode = 0
 function setWeather(m: number) {

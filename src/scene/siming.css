@@ -1,5 +1,6 @@
 .siming button,
-.siming a {
+.siming a,
+.siming-credit a {
   color: inherit;
   font: inherit;
   cursor: pointer;
@@ -36,7 +37,7 @@
 .siming aside a:hover {
   outline: 1px solid white;
 }
-.siming .attribution {
+.siming-credit {
   position: absolute;
   bottom: 0;
   right: 0;

@@ -112,13 +112,22 @@ export function viaduct({ ground }: Terrain) {
       s += d[i]
       if (id < 2) {
         const clearance = sea + 11 + 4.5 * smooth((p.z - 450) / 150)
-        const near = smooth(s / 140),
-          far = smooth((length - s) / 140)
+        // The eastern approach climbs across a hillside above Boxue Road.
+        // Gain height early so the deck clears the full road, including its shoulders.
+        const near = id === 1 ? 1 - (1 - Math.min(s / 135, 1)) ** 2 : smooth(s / 140)
+        const far = smooth((length - s) / 140)
         p.y = (1 - near) * west + (1 - far) * east + near * far * clearance
+      } else if (id === 2) {
+        // The east ramp overlaps the viaduct for ~45 m. Leave another
+        // span level before returning to the original profile.
+        const delay = 52 * (1 - smooth((s - 52) / 130))
+        const t = smooth((s - delay) / length)
+        p.y = (sea + 15.5) * (1 - t) + east * t
       } else {
-        const junction = sea + 15.5,
-          t = smooth(s / length)
-        p.y = id === 2 ? junction * (1 - t) + east * t : west * (1 - t) + junction * t
+        // The west ramp must pass *under* the viaduct at s ≈ 50–97 m,
+        // then *over* Daxue Road at s ≈ 140–175 m before joining the deck.
+        const t = smooth((s - 39) / 157)
+        p.y = west * (1 - t) + (sea + 15.5) * t
       }
       const k = id === 3 ? s : id === 2 ? length - s : Math.min(s, length - s)
       p.y = Math.max(p.y, ground(p.x, p.z) + 0.35 * smooth(k / 12))
