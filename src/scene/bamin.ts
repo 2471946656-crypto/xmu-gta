@@ -4,6 +4,7 @@ import { clockTime, glow, texture } from './engine'
 import { bounds, addWalkSurface } from './site'
 import type { District } from './stream'
 import { buildingPads } from './xiangan'
+import { bays } from './bamin.json'
 import { baminWalls, inBaminWall } from './baminSite'
 
 const pads=Object.fromEntries(buildingPads.map(p=>[p.id,p.height]))
@@ -108,16 +109,16 @@ function engineeringTrim(scene:T.Group){
  for(const side of [-1,1]){
   trim.section(754+29*side,pads.Engineering,-951,side*Math.PI/2)
   for(const s of [-1,1]){
-   for(let k=0;k<5;k++){
-    const x=s*(12.62+8.27*k)
+   for(const {center,width,panes} of bays){
+    const x=s*center
     for(let i=0;i<9;i++){
      const h=7+4.38*i
      // Projecting cap and lower drip edge. The shade has a dark soffit.
-     box(x,h+3.385,.52,7.41,.091,.94,anodised)
-     box(x,h+3.451,.953,7.42,.134,.15,0xbd9c72)
-     box(x,h+.82,.896,7.52,.116,.157,stone)
-     for(const dx of [-1.845,0,1.845])
-      box(x+dx,h+2.1,.312,.087,2.439,.478,bronze,0,s*.235)
+     box(x,h+3.385,.52,width+.03,.091,.94,anodised)
+     box(x,h+3.451,.953,width+.04,.134,.15,0xbd9c72)
+     box(x,h+.82,.896,width+.14,.116,.157,stone)
+     for(let k=1;k<panes;k++)
+      box(x+width*(k/panes-.5),h+2.1,.312,.087,2.439,.478,bronze,0,s*.235)
     }
    }
    // Shadow lines under the red gable coping.

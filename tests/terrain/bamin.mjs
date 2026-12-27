@@ -5,6 +5,48 @@ import { Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
+// Probe the actual meshopt output together with the near-camera trims.
+// A colour check on the nearest hit alone misses coincident brick and plaster.
+function checkEndBays(plot,fixture,base){
+ const surfaces=[fixture]
+ plot.traverse(node=>{
+  if(node.isMesh&&['CampusRed','CampusPale','CampusGlass'].includes(node.material.name))
+   surfaces.push(node)
+ })
+ const ray=new Raycaster(new Vector3(),new Vector3(),0,2.2)
+ let probes=0
+ for(const side of [-1,1])for(const wing of [-1,1])for(let floor=0;floor<9;floor++){
+  const y=base+7+floor*4.38
+  ray.ray.direction.set(-side,0,0)
+  const probe=(offset,h,expected)=>{
+   ray.ray.origin.set(754+side*31,y+h,-951+wing*offset)
+   const hits=ray.intersectObjects(surfaces,false)
+   const names=hits.map(hit=>hit.object===fixture?'trim':hit.object.material.name)
+   const at=JSON.stringify({side,wing,floor,offset,h,names})
+   assert.equal(names[0],expected,at)
+   if(expected==='CampusRed')assert.ok(!names.includes('CampusPale'),at)
+   if(expected==='CampusGlass')assert.equal(names.filter(n=>n==='CampusGlass').length,1,at)
+   probes++
+  }
+  if(floor===8){
+   // The crown switches from the two brick panels to a wider window.
+   probe(44.56,1.8,'CampusGlass')
+   probe(46.53,1.8,'CampusGlass')
+   continue
+  }
+  probe(43.05,.55,'CampusPale')
+  probe(43.05,1.8,'CampusGlass')
+  probe(43.05,.82,'trim')
+  probe(47.74,.27,'trim')
+  for(const offset of [45.57,46.4,47.74,48.93,49.8]){
+   probe(offset,.55,'CampusRed')
+   probe(offset,.82,'CampusRed')
+   probe(offset,3.45,'CampusRed')
+  }
+ }
+ console.log({endBayProbes:probes})
+}
+
 const server=await createServer({
  configFile:false,server:{middlewareMode:true,hmr:false,watch:null},
  optimizeDeps:{noDiscovery:true},
@@ -95,6 +137,8 @@ try{
   // The north face starts inside the hysteresis band and only returns at 112 m.
   assert.ok(fixture.count>0&&fixture.count<=active)
   console.log({fixtures:active,total:fixture.instanceMatrix.count})
+  details.update({position:new Vector3(754,pads.Engineering+2,-951)})
+  checkEndBays(plot,fixture,pads.Engineering)
   const flock=plot.getObjectByName('Swan Pond')
   assert.equal(plot.children.filter(n=>n.name.startsWith('Swan')&&n!==flock).length,4)
   for(const tick of [0,1.6,3.2]){

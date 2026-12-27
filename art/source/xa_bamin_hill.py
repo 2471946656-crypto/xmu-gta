@@ -28,6 +28,14 @@ terrain = json.loads((f.ROOT/'.work/bamin-ground.json').read_text())
 pads = terrain['pads']
 south = -pi/2
 
+# The fifth bay stops at the brick return, not at a full module.
+# Share these openings with the distance-filtered shades in bamin.ts.
+brick_edge = 47.78 - 4.47/2
+piers = [8.485 + i*8.27 for i in range(5)] + [brick_edge]
+bays = [dict(center=round((a+b)/2, 3), width=round(b-a-.89, 3),
+             panes=4 if b-a>5 else 2)
+        for a,b in zip(piers,piers[1:])]
+
 
 def place(group,name,make,x,w,y,angle=south):
     if name not in links:
@@ -58,11 +66,11 @@ def engineering_floor(top):
     for side in (-1,1):
         b.tr=f.local((0,29*side,0),0 if side<0 else pi)
         for j in (-1,1):
-            for k in range(5):
-                x=j*(12.62+k*8.27)
-                window(b,x,0,.79,7.38,3.23,4)
-                b.box(PLASTER,x,-.41,.43,8.27,.91,.83)
-                b.box(PLASTER,x-j*4.135,-.53,2.19,.74,1.22,4.38)
+            for pier,bay in zip(piers,bays):
+                x=j*bay['center']
+                window(b,x,0,.79,bay['width'],3.23,bay['panes'])
+                b.box(PLASTER,x,-.41,.43,bay['width']+.89,.91,.83)
+                b.box(PLASTER,j*pier,-.53,2.19,.74,1.22,4.38)
             if not top:
                 b.box(BRICK,52.91*j,-.37,2.19,4.19,.99,4.38)
                 b.box(BRICK,47.78*j,-.37,2.19,4.47,.99,4.38)
@@ -77,8 +85,8 @@ def engineering_floor(top):
             b.box(PLASTER,x,-.53,2.19,.34,1.19,4.38)
         b.box(PLASTER,0,-.48,.29,16.63,1.23,.68)
         if top:
-            for x in (-49,49):
-                window(b,x,0,.91,9.51,2.86,5)
+            for j in (-1,1):
+                window(b,j*(brick_edge+54.9)/2,0,.91,54.9-brick_edge-.89,2.86,5)
         b.tr=f.local((54.9*side,0,0),side*pi/2)
         for k in range(8):
             x=(k-3.5)*7.25
@@ -398,7 +406,7 @@ def build():
         backup.mkdir(parents=True,exist_ok=True)
         copy2(path,backup/f'{time_ns()}.blend')
     (root/'src/scene/bamin.json').write_text(
-        json.dumps(dict(walls=walls),separators=(',',':')).replace('],[','],\n[')+'\n',
+        json.dumps(dict(walls=walls,bays=bays),separators=(',',':')).replace('],[','],\n[')+'\n',
         encoding='utf-8')
     B.context.scene.render.filepath='//'
     for screen in B.data.screens:
