@@ -10,7 +10,18 @@ export function residencePads(grade:(x:number,z:number)=>number):Pad[]{
  }))
 }
 
-export const nanguangWalls=plan.walls as [number,number,number,number,number][]
+type Wall=[number,number,number,number,number]
+export const nanguangWalls=[...plan.walls] as Wall[]
+// Window centres and front edges in site coordinates. Only the two
+// display bays project beyond the original wall at x=293.74.
+export const marketBays=[293.69,293.62,293.60,293.69,293.63,293.53].map((edge,i)=>{
+ const z=-279.6+(i-2.5)*7.2
+ for(const side of [-1,1]){
+  const mid=z+side*2.14
+  nanguangWalls.push([edge,293.76,mid-1.05,mid+1.05,2.34])
+ }
+ return z
+})
 export function inResidenceWall(x:number,z:number,r:number){
  if(x<269-r||x>400+r||z>r||z< -328-r)return false
  return nanguangWalls.some(([l,h,a,b])=>{

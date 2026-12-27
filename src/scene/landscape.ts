@@ -1,4 +1,4 @@
-import {drawNorthwestPaths} from './northwestSite'
+import {drawNorthwestPaths,northwestPaving} from './northwestSite'
 import {sportsMounted,sportsCut} from './sportsSite'
 import {drawNanguangPaths,nanguangPaving,nanguangActive} from './nanguangSite'
 import {drawFurongPaths,stopMarkings} from './furongSite'
@@ -121,7 +121,8 @@ function landscapeMaterial(){
    .replace('#include <map_fragment>',`
     #include <map_fragment>
     ${sportsCut}
-    vec3 path=texture2D(planView,(ground+vec2(1024.,2240.))/2304.).rgb;
+    vec4 planPixel=texture2D(planView,(ground+vec2(1024.,2240.))/2304.);
+    vec3 path=planPixel.rgb;
     vec3 mottling=texture2D(map,ground*.009).rgb;
     float patches=texture2D(map,ground*.0037+vec2(.41,.0)).g;
     float ridge=smoothstep(10.,39.,altitude+14.*(patches-.25));
@@ -130,6 +131,7 @@ function landscapeMaterial(){
     vec3 turf=diffuseColor.rgb*mix(lowland,woods,ridge)*(.71+1.4*patches);
     vec3 tar=texture2D(paving,ground/5.95).rgb*vec3(.76,.79,.82);
     vec3 shoulder=mix(turf,vec3(.31,.29,.25),path.b);
+    ${northwestPaving}
     ${nanguangPaving}
     ${labApron}
     ${dewangPaving}

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'vite'
-import { Raycaster, Vector3 } from 'three'
+import { Matrix4, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
@@ -39,7 +39,7 @@ try{
   }
  }
  assert.ok(roadSamples>25000)
- const {nanguangWalls}=await load('nanguangSite')
+ const {nanguangWalls,marketBays,inResidenceWall}=await load('nanguangSite')
  const pads=xiangan.pads.filter(p=>p.id.startsWith('Nanguang_'))
  for(const [l,r,a,b] of nanguangWalls)for(const x of [l,r])for(const z of [a,b]){
   const y=land.height(x,z)
@@ -76,18 +76,49 @@ try{
   const close={position:new Vector3(278,5,-263)}
   details.update(close)
   const fixture=details.children[0],active=fixture.count
-  assert.equal(active,518)
+  const lights=plot.getObjectByName('Market pendant lights')
+  assert.equal(lights.children[0].count,66)
+  // Moving the origin of each case must not move the merchandise off the
+  // plinth or put a shelf across a shop entrance. Count each shop separately.
+  const counts=Array(6).fill(0),frame=new Matrix4()
+  for(let i=0;i<active;i++){
+   fixture.getMatrixAt(i,frame)
+   const [x,y,z]=new Vector3().setFromMatrixPosition(frame).toArray()
+   const bay=Math.round((z+279.6)/7.2+2.5)
+   assert.ok(bay>=0&&bay<6&&Number.isFinite(y))
+   const offset=Math.abs(z+279.6-(bay-2.5)*7.2)
+   if(x>293.5&&offset>1){
+    counts[bay]++
+    assert.ok(x>=293.6&&x<294&&offset<3.22)
+   }
+  }
+  assert.equal(new Set(counts).size,6,'six distinct window arrangements')
+  assert.ok(counts.every(n=>n>=20))
+  assert.ok(active+66<850,'display batch budget')
   assert.ok(fixture.visible&&!fixture.castShadow)
+  for(const z of marketBays){
+   assert.equal(obstacle(293.22,z,.43),'','double-door approach')
+   for(const s of [-1,1]){
+    const mid=z+2.14*s
+    assert.ok(inResidenceWall(293.7,mid,.025))
+    assert.ok(obstacle(293.7,mid,.025))
+    assert.equal(obstacle(293,mid,.43),'','arcade clear of merchandise')
+   }
+  }
   const marketHeight=pads.find(p=>p.id==='Nanguang_Market').height
   const atDistance=d=>details.update({position:new Vector3(290+d,marketHeight,-279.6)})
-  atDistance(81)
+  atDistance(79)
   assert.equal(fixture.count,active)
+  atDistance(81)
+  assert.ok(fixture.count>0&&fixture.count<active,'outer shops switch first')
   atDistance(83)
   assert.equal(fixture.count,0)
   assert.equal(fixture.visible,false)
   atDistance(71)
   assert.equal(fixture.count,0)
   atDistance(69)
+  assert.ok(fixture.count>0&&fixture.count<active)
+  atDistance(67)
   assert.equal(fixture.count,active)
   console.log({fixtures:active,total:fixture.instanceMatrix.count})
   assert.equal(nanguangActive.value,1)

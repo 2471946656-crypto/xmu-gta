@@ -22,6 +22,7 @@ const server=await createServer({
 try{
  const load=name=>server.ssrLoadModule('/src/scene/'+name+'.ts')
  const {world,loader}=await load('engine')
+ const {stopWalk}=await load('furongSite')
  const {level,obstacle,restoreBikeHeading}=await load('site')
  const {land,xiangan,roadGrade}=await load('xiangan')
  // Verify the stepped pad perimeter against the final terrain rather than
@@ -100,6 +101,22 @@ try{
    asset.addEventListener('dispose',()=>released++)
   const c=Math.cos(Math.PI+.67),s=Math.sin(Math.PI+.67)
   const stopPoint=(u,v)=>[267.08+c*u-s*v,-363.52-s*u-c*v]
+  const rear=platform.getObjectByName('Furong rear guide')
+  assert.ok(rear?.isMesh)
+  const inward=new Vector3(s,0,c)
+  for(const y of [1.22,2.34]){
+   const [x,z]=stopPoint(0,.8)
+   const hit=new Raycaster(new Vector3(x,level(267.08,-363.52)+y,z),inward,0,1).intersectObject(rear)[0]
+   assert.ok(hit&&hit.distance>.71&&hit.distance<.74,'guide faces campus')
+  }
+  for(const [i,u] of [[1,8.4],[2,-8.4]]){
+   const [x,z]=stopPoint(u,-1.1)
+   assert.ok(Math.hypot(stopWalk[i][0]-x,stopWalk[i][1]-z)<.004)
+   for(let j=0;j<=50;j++){
+    const [a,b]=stopWalk[i===1?0:3]
+    assert.equal(obstacle(x+(a-x)*j/50,z+(b-z)*j/50,.43),'','approach path')
+   }
+  }
   for(const v of [-3.299,-3.18,-2.691,-1.64,-.76,.33,1.079]){
    let last
    for(let j=0;j<=120;j++){

@@ -54,11 +54,31 @@ class Swans extends T.LOD{
  }
 }
 
+// The shoreline masters are linked. Keep their surveyed contact points
+// but vary exposed stone and reed height before their matrices are batched.
+// Quantised GLB origins are above the roots, so scale about the waterline.
+function pondProfile(scene:T.Group){
+ const water=pads.Lakeside-.24
+ for(const node of scene.children){
+  const stone=node.name.startsWith('ShoreStone')
+  if(!stone&&!node.name.startsWith('Reeds'))continue
+  const {x,y,z}=node.position
+  const phase=.5+.5*Math.sin(x*.68+z*.84)
+  const detail=.5+.5*Math.sin(x*7.48-z*13.64)
+  const height=stone?.48+.31*phase+.21*detail:.57+.38*phase+.20*detail
+  const width=stone?.7+.29*detail:.76+.23*phase
+  node.scale.multiply(new T.Vector3(width,height,.89+.11*phase))
+  node.position.y=water+(y-water)*height-(stone?.085*(1-phase):0)
+  node.rotateY((phase-detail)*.44)
+ }
+}
+
 export function prepareBamin(scene:T.Group,glazing:(m:T.MeshStandardMaterial)=>void){
  const groups=new Map<T.BufferGeometry,T.Mesh[]>()
  const materials=new Set<T.Material>()
  const flock=new Swans()
  flock.name='Swan Pond'
+ pondProfile(scene)
  scene.updateMatrixWorld(true)
  for(const root of scene.children){
   const bird=root.name.startsWith('Swan')

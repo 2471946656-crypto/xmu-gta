@@ -1,5 +1,5 @@
 import * as T from 'three'
-import {prepare,wetness,darkness} from './engine'
+import {prepare,wetness,darkness,texture,glow} from './engine'
 import {land} from './xiangan'
 
 // Local u follows the sign, v points away from the traffic lane.
@@ -24,6 +24,52 @@ export function boardingLevel(x:number,z:number){
  if(Math.abs(x-originX)>10||Math.abs(z-originZ)>10)return
  const u=c*(x-originX)-s*(z-originZ),v=-s*(x-originX)-c*(z-originZ)
  if(Math.abs(u)<=half&&v>=front&&v<=back)return top(u,v)
+}
+
+// The reverse side faces the campus. Mount enamel graphics on both
+// existing rear panels, keeping the timetable on the traffic side.
+function rearGuide(parent:T.Mesh){
+ const map=texture(768,768,c=>{
+  c.fillStyle='#123f4c'
+  c.fillRect(0,0,768,768)
+  c.textAlign='center'
+  c.textBaseline='middle'
+  const line=(label:string,y:number,size:number,colour:string)=>{
+   c.fillStyle=colour
+   c.font='bold '+size+'px "PingFang SC","Noto Sans CJK SC",sans-serif'
+   c.fillText(label,384,y,700)
+  }
+  line('一期学生公寓站',105,82,'#fff3d5')
+  c.fillStyle='#f4ecd7'
+  c.fillRect(12,226,744,529)
+  line('群贤北路',340,78,'#164650')
+  line('QUNXIAN NORTH ROAD',426,32,'#39646b')
+  c.fillStyle='#cc9045'
+  c.fillRect(86,486,596,7)
+  line('校园接驳',587,65,'#164650')
+  line('候车区在站牌另一侧',681,38,'#484e47')
+ })
+ const enamel=new T.MeshStandardMaterial({map,emissiveMap:map,roughness:.45})
+ glow(enamel,0xffedce,.92)
+ enamel.addEventListener('dispose',()=>map.dispose())
+ const geometry=new T.BufferGeometry()
+ const xyz:number[]=[],uv:number[]=[],index:number[]=[]
+ for(const [w,h,y,v,t,b] of [[2.35,.61,2.34,.085,0,212],[1.87,1.38,1.22,.071,216,768]]){
+  const i=xyz.length/3
+  for(const [u,k] of [[0,0],[1,0],[1,1],[0,1]]){
+   const [x,z]=point((.5-u)*w,v)
+   xyz.push(x,stopBase+y+(k-.5)*h,z)
+   uv.push(u,1-(k?t:b)/768)
+  }
+  index.push(i,i+1,i+2,i,i+2,i+3)
+ }
+ geometry.setIndex(index)
+ geometry.setAttribute('position',new T.Float32BufferAttribute(xyz,3))
+ geometry.setAttribute('uv',new T.Float32BufferAttribute(uv,2))
+ geometry.computeVertexNormals()
+ const panel=new T.Mesh(geometry,enamel)
+ panel.name='Furong rear guide'
+ parent.add(panel)
 }
 
 // Cut granite slabs, expansion joints, an ochre warning course and a
@@ -141,5 +187,6 @@ export function boardingPlatform(){
  lod.addLevel(studs,0)
  lod.addLevel(new T.Group(),21,.12)
  mesh.add(lod)
+ rearGuide(mesh)
  return mesh
 }

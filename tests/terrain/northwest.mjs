@@ -23,7 +23,8 @@ try{
  const {level,obstacle,walls}=await load('site')
  const {streamCampus,districts}=await load('campus')
  const {northwestDistrict}=await load('northwest')
- const {northwestBlocked}=await load('northwestSite')
+ const {northwestBlocked,diningPortal}=await load('northwestSite')
+ const {boxuePalms,boxueBenches,boxueLights,boxueWalls}=await load('boxueSite')
  const {xiangan,land}=await load('xiangan')
  const {createLandform}=await load('landform')
  // Two overlapping skirts straddle the negative 48 m cell boundaries.
@@ -114,12 +115,17 @@ try{
  const camera=new PerspectiveCamera(62,16/9,.042,3800)
  const stepRay=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,1)
  const guard=[481,-1597.5]
+ const {x:front,z:centre}=diningPortal
+ for(const [x,z] of boxueWalls)assert.ok(obstacle(x,z,.1,0,'restore'),'B1 restore guard')
+ assert.ok(obstacle(front+.1,centre,.43,0,'restore'),'restore inside closed dining doors')
  assert.ok(obstacle(...guard,.43,0,'restore'))
  assert.equal(obstacle(...guard,.43),'')
  assert.equal(northwestDistrict.canRetry(...guard),false)
  for(let round=0;round<2;round++){
   update(466,-1597.5)
   assert.ok(obstacle(...guard,.43),'async reservation')
+  assert.ok(obstacle(front+.1,centre,.43),'reserve dining entrance while streaming')
+  for(const [x,z] of boxueWalls)assert.ok(obstacle(x,z,.1),'B1 async reservation')
   await pending
   await new Promise(resolve=>setImmediate(resolve))
   world.updateMatrixWorld(true)
@@ -172,6 +178,33 @@ try{
   position(950,-1600,960,-1600)
   assert.equal(faces(),0)
   assert.equal(hardware.children[0].count,0)
+  // Inspect the real packed sill together with its new projecting doors.
+  // Both sight lines must meet glazing before the brick skirt or sill,
+  // even if small trim elsewhere has already dropped out.
+  const entry=plot.getObjectByName('Fengting entry frame')
+  const pane=plot.getObjectByName('Fengting entrance glazing')
+  const canteen=plot.getObjectByName('Dining_Restaurant')
+  assert.ok(entry&&pane&&canteen)
+  entry.update(camera)
+  const ray=new Raycaster(new Vector3(),new Vector3(1,0,0),0,8)
+  const grade=level(front,centre)
+  for(const s of [-1,1]){
+   const z=centre+s*.63
+   for(const h of [.31,.84,.98,1.75])for(const slope of [0,-.7,.7]){
+    ray.ray.origin.set(front-4,grade+h,z-4*slope)
+    ray.ray.direction.set(1,0,slope).normalize()
+    const hit=ray.intersectObjects([canteen,pane,entry],true)[0]
+    assert.ok(hit?.object===pane,'obstructed dining leaf at '+[z,h,slope])
+    near(hit.point.x,front,.07,'door relative to collision')
+   }
+   ray.ray.origin.set(front-4,grade+1.1,centre+s*.15)
+   ray.ray.direction.set(1,0,0)
+   const pull=ray.intersectObject(entry,true)[0]
+   assert.ok(pull&&pull.point.x<front,'handle projects beyond glazing')
+   assert.equal(obstacle(front-.46,z,.43),'','approach dining entrance')
+   assert.ok(obstacle(front-.40,z,.43),'closed dining entrance')
+   assert.equal(obstacle(front+.2,centre+s*3.3,.43),'','clear side access')
+  }
   position(461,-1592,496,-1597.5)
   assert.ok(faces()>0&&faces()<=nearFaces,'hysteresis on return')
   // Test the actual packed tread caps, allowing millimetre quantisation.
@@ -210,10 +243,36 @@ try{
    assert.ok(obstacle(x,z,.43,0,'restore'),key+' stair wall')
    assert.equal(northwestBlocked(x+Math.sin(yaw)*1.1,z+Math.cos(yaw)*1.1,.43),false,key+' entrance')
   }
+  // B1 planting uses the linked terrace masters. Check actual instanced
+  // geometry and the two approaches after the far-to-near LOD switch.
+  const fittings=plot.getObjectByName('Boxue forecourt')
+  const trunks=trim.children.filter(o=>o.material.name==='Bark')
+  assert.equal(plot.getObjectByName('Boxue garden lights').count,boxueLights.length)
+  for(const [x,z] of boxuePalms){
+   position(x-6,z,x,z)
+   const ground=level(x,z)
+   stepRay.ray.origin.set(x+.68,ground+.5,z)
+   const rim=stepRay.intersectObject(fittings)[0]
+   near(rim.point.y,ground+.127,.003,'B1 granite rim')
+   ray.ray.origin.set(x-1,ground+.32,z)
+   const trunk=ray.intersectObjects(trunks,false)[0]
+   assert.ok(trunk&&trunk.distance>.73&&trunk.distance<.94,'B1 palm rooted inside grate')
+   assert.ok(trunk.object.castShadow,'B1 palms shade the footpath')
+  }
+  for(const [x,z] of boxueBenches){
+   const ground=level(x,z)
+   stepRay.ray.origin.set(x,ground+.7,z+.045)
+   near(stepRay.intersectObject(fittings)[0].point.y,ground+.459,.002,'B1 teak seat')
+   assert.equal(obstacle(x,z,.1,1.2),'','camera above B1 seats')
+  }
+  for(const z of [-1265.5,-1302.5])for(let x=382;x<=398;x+=.25)
+   for(const offset of [-1,0,1])assert.equal(obstacle(x,z+offset,.43),'','B1 clear approach')
   update(0,0)
   assert.equal(walls.length,0)
   assert.equal(disposed,batches)
   assert.equal(world.children.length,0)
+  assert.equal(obstacle(front+.1,centre,.43),'','release dining reservation')
+  for(const [x,z] of boxueWalls)assert.equal(obstacle(x,z,.1),'','release B1 reservation')
   assert.equal(obstacle(...guard,.43),'')
   near(level(185,-1736),datum,.001,'unloaded track')
   console.log({before,calls,batches,total,nearFaces,tested,worst,open})

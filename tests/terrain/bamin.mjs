@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'vite'
-import { Raycaster, Vector3 } from 'three'
+import { Matrix4, Raycaster, Vector3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
@@ -139,6 +139,22 @@ try{
   console.log({fixtures:active,total:fixture.instanceMatrix.count})
   details.update({position:new Vector3(754,pads.Engineering+2,-951)})
   checkEndBays(plot,fixture,pads.Engineering)
+  const stones=plot.children.find(n=>n.isInstancedMesh&&n.name.startsWith('Bamin_ShoreStone'))
+  assert.equal(stones.count,303)
+  const frame=new Matrix4(),tip=new Vector3(),heights=[]
+  for(let i=0;i<stones.count;i++){
+   stones.getMatrixAt(i,frame)
+   let low=Infinity,high=-Infinity
+   const pos=stones.geometry.getAttribute('position')
+   for(let j=0;j<pos.count;j++){
+    const y=tip.fromBufferAttribute(pos,j).applyMatrix4(frame).y
+    low=Math.min(low,y)
+    high=Math.max(high,y)
+   }
+   assert.ok(low<pond.level&&high>pond.level,'uncoupled bank stone')
+   heights.push(high-pond.level)
+  }
+  assert.ok(Math.max(...heights)-Math.min(...heights)>.18)
   const flock=plot.getObjectByName('Swan Pond')
   assert.equal(plot.children.filter(n=>n.name.startsWith('Swan')&&n!==flock).length,4)
   for(const tick of [0,1.6,3.2]){
