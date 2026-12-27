@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { createServer } from 'vite'
 import { Raycaster, Vector3 } from 'three'
+import { checkEngineeringFootprint, checkPodium } from './engineering.mjs'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
@@ -19,7 +20,7 @@ function checkEndBays(plot,fixture,base){
   const y=base+7+floor*4.38
   ray.ray.direction.set(-side,0,0)
   const probe=(offset,h,expected)=>{
-   ray.ray.origin.set(754+side*31,y+h,-951+wing*offset)
+   ray.ray.origin.set(side<0?723:767,y+h,-951+wing*offset)
    const hits=ray.intersectObjects(surfaces,false)
    const names=hits.map(hit=>hit.object===fixture?'trim':hit.object.material.name)
    const at=JSON.stringify({side,wing,floor,offset,h,names})
@@ -107,15 +108,20 @@ try{
  let promise,unbatched=0
  loader.loadAsync=url=>{
   assert.equal(url,'/XA_BaminHill.glb')
-  promise=parser.parseAsync(source.buffer.slice(source.byteOffset,source.byteOffset+source.byteLength),'')
-  promise.then(({scene})=>{
+  const data=source.buffer.slice(source.byteOffset,source.byteOffset+source.byteLength)
+  promise=parser.parseAsync(data,'').then(asset=>{
+   const {scene}=asset
+   checkEngineeringFootprint(scene)
    unbatched=0
    scene.traverse(node=>{if(node.isMesh)unbatched++})
+   return asset
   })
   return promise
  }
  const update=streamCampus()
  for(let cycle=0;cycle<2;cycle++){
+  assert.equal(obstacle(788,-906,.43),'')
+  assert.ok(obstacle(788,-906,.43,0,'restore'))
   assert.equal(obstacle(754,-951,.43),'')
   assert.ok(obstacle(754,-951,.43,0,'restore'))
   update(703,-951)
@@ -126,7 +132,7 @@ try{
   const plot=world.getObjectByName('xa-bamin-hill')
   assert.ok(plot)
   const details=plot.getObjectByName('Engineering solar shades and portico')
-  const close={position:new Vector3(671,25,-920)}
+  const close={position:new Vector3(653,25,-920)}
   details.update(close)
   const fixture=details.children[0],active=fixture.count
   assert.ok(active>0&&fixture.visible)
@@ -135,10 +141,11 @@ try{
   assert.equal(fixture.visible,false)
   details.update(close)
   // The north face starts inside the hysteresis band and only returns at 112 m.
-  assert.ok(fixture.count>0&&fixture.count<=active)
+  assert.ok(fixture.count>0&&fixture.count<active)
   console.log({fixtures:active,total:fixture.instanceMatrix.count})
   details.update({position:new Vector3(754,pads.Engineering+2,-951)})
   checkEndBays(plot,fixture,pads.Engineering)
+  checkPodium(plot,pads.Engineering,obstacle)
   const flock=plot.getObjectByName('Swan Pond')
   assert.equal(plot.children.filter(n=>n.name.startsWith('Swan')&&n!==flock).length,4)
   for(const tick of [0,1.6,3.2]){

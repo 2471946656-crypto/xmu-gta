@@ -1,0 +1,40 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="998" height="491" viewBox="0 0 998 491" font-family="system-ui,sans-serif" fill="#183451">
+  <title>翔安新工科大楼 · 运行时网格投影复核</title>
+  <desc>上北右东。图中黄色为 OSM 单体范围内未被模型覆盖的部分。东端原本已达边界，北缘新增一层裙房。</desc>
+  <rect width="998" height="491" fill="#fbfcfd"/>
+  <text x="38" y="35" font-size="22" font-weight="700">新工科大楼 · 屋面与首层平面投影</text>
+  <g font-size="16">
+    <path d="M474 29h40" stroke="#183451" stroke-width="2.3" stroke-dasharray="7 4"/>
+    <text x="523" y="35">OSM 单体</text>
+    <rect x="630" y="22" width="23" height="14" fill="#ffcb68"/>
+    <text x="661" y="35">未覆盖</text>
+    <path d="M776 34h71m-71-6v6m71-6v6" fill="none" stroke="#183451" stroke-width="2"/>
+    <text x="857" y="36">20 m</text>
+    <path d="M946 12l-8 22 8-5 8 5Z"/>
+    <text x="939" y="53" font-weight="700">N</text>
+  </g>
+  <g transform="translate(0 0)">
+    <text x="38" y="75" font-size="19" font-weight="600">原版 · 88.11%</text>
+    <rect x="38" y="90" width="432" height="306" fill="#eef2f6"/>
+    <polygon points="51.0,348.5 446.8,356.0 451.4,112.8 55.6,105.4" fill="#ffcb68"/>
+    <polygon points="185.9,384.7 320.1,384.7 320.1,353.5 451.5,353.5 451.5,139.8 54.5,139.8 54.5,353.5 185.9,353.5" fill="#64c4b4" stroke="#147269" stroke-width="1.4"/>
+    <polygon points="455.2,138.0 50.8,138.0 50.8,355.3 455.2,355.3" fill="#df9d83" stroke="#aa5037" stroke-width="1.4"/>
+    <polygon points="51.0,348.5 446.8,356.0 451.4,112.8 55.6,105.4" fill="none" stroke="#183451" stroke-width="2.3" stroke-dasharray="7 4"/>
+    <text x="254" y="282" font-size="19" text-anchor="middle">十层主楼</text>
+    <text x="254" y="428" text-anchor="middle" font-size="16">东半覆盖 88.75% · 缺口集中在北侧</text>
+  </g>
+  <g transform="translate(490 0)">
+    <text x="38" y="75" font-size="19" font-weight="600">修复后 · 99.15%</text>
+    <rect x="38" y="90" width="432" height="306" fill="#eef2f6"/>
+    <polygon points="51.0,348.5 446.8,356.0 451.4,112.8 55.6,105.4" fill="#ffcb68"/>
+    <polygon points="320.1,353.5 451.5,353.5 451.5,210.0 452.0,210.0 452.0,205.0 455.8,205.0 455.8,178.3 452.0,178.3 452.0,110.9 54.0,110.9 54.0,178.3 50.2,178.3 50.2,205.0 54.0,205.0 54.0,210.0 54.5,210.0 54.5,353.5 185.9,353.5 185.9,384.7 320.1,384.7" fill="#64c4b4" stroke="#147269" stroke-width="1.4"/>
+    <polygon points="455.2,201.9 50.8,201.9 50.8,355.3 455.2,355.3" fill="#df9d83" stroke="#aa5037" stroke-width="1.4"/>
+    <polygon points="51.0,348.5 446.8,356.0 451.4,112.8 55.6,105.4" fill="none" stroke="#183451" stroke-width="2.3" stroke-dasharray="7 4"/>
+    <text x="254" y="282" font-size="19" text-anchor="middle">十层主楼</text>
+    <text x="254" y="161" font-size="18" text-anchor="middle">一层裙房</text>
+    <text x="254" y="428" text-anchor="middle" font-size="16">东半覆盖 99.79% · 门廊位置保留</text>
+  </g>
+  <path d="M38 447H960" stroke="#c1ced9"/>
+  <text x="38" y="475" font-size="15">© OpenStreetMap contributors · ODbL · way 947171132</text>
+  <text x="960" y="475" text-anchor="end" font-size="15">XA_BaminHill.glb · 三角面投影并集 · 无缓冲</text>
+</svg>
