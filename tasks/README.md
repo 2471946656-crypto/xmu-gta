@@ -56,6 +56,8 @@ submissions/<task-id>/<os>-blender<ver>-node<ver>/
 
 `outputs` 须列出该任务在 `tasks/catalog.json` 中 `expectedOutputs` 的全部文件，漏写任何一项都不能通过校验。
 
+`verify` 会检查提交目录中的所有 JSON 文件，包括未列入 `outputs` 的附加报告和超过 2 MiB 的文件。请删除报告中各层的 `hostname`、`username` 等身份字段和本机个人路径，再计算文件摘要。
+
 ## 校验命令
 
 ```sh

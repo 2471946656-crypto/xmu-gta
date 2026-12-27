@@ -128,6 +128,18 @@ def _check_identity_keys(obj: Any, path: str, errors: list[str]) -> None:
             _check_identity_keys(item, f"{path}[{i}].", errors)
 
 
+def _check_report(path: Path, rel: str, errors: list[str]) -> None:
+    # Audit reports can exceed the size limit used for generic text files.
+    try:
+        text = path.read_text(encoding="utf-8")
+        errors.extend(scan_text_for_leaks(text, rel))
+        _check_identity_keys(json.loads(text), f"{rel}: ", errors)
+    except OSError:
+        errors.append(f"{rel}: cannot read JSON report")
+    except (ValueError, RecursionError) as exc:
+        errors.append(f"{rel}: invalid JSON ({exc})")
+
+
 def verify_submission(sub_dir: Path, catalog_path: Path = CATALOG_PATH) -> dict[str, Any]:
     errors: list[str] = []
     warnings: list[str] = []
@@ -186,10 +198,7 @@ def verify_submission(sub_dir: Path, catalog_path: Path = CATALOG_PATH) -> dict[
             errors.append(f"declared output is empty: {rel}")
             continue
         if fpath.suffix.lower() == ".json":
-            try:
-                load_json(fpath)
-            except Exception as exc:
-                errors.append(f"{rel}: invalid JSON ({exc})")
+            _check_report(fpath, rel, errors)
         want_hash = item.get("sha256")
         if want_hash:
             got_hash = sha256_file(fpath)
@@ -212,9 +221,14 @@ def verify_submission(sub_dir: Path, catalog_path: Path = CATALOG_PATH) -> dict[
         if p.suffix.lower() == ".png":
             for issue in validate_png(p, submission=True):
                 errors.append(f"{rel}: {issue}")
-        if rel != "result.json" and is_text_file(p) and p.stat().st_size <= 2 * 1024 * 1024:
+        if rel == "result.json":
+            continue
+        if p.suffix.lower() == ".json":
+            if rel not in declared:
+                _check_report(p, rel, errors)
+        elif is_text_file(p) and p.stat().st_size <= 2 * 1024 * 1024:
             errors.extend(scan_text_for_leaks(p.read_text(encoding="utf-8", errors="replace"), rel))
-        if rel != "result.json" and rel not in declared:
+        if rel not in declared:
             warnings.append(f"undeclared extra file in submission: {rel}")
 
     return {"ok": len(errors) == 0, "errors": errors, "warnings": warnings}
