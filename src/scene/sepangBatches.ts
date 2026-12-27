@@ -1,5 +1,6 @@
 import * as T from 'three'
-import { floor, palms } from './sepangSite'
+import { forecourt, lakeside } from './sepangGardens'
+import { courtHalfDepth, courts, floor, gardenSeatShift, palms } from './sepangSite'
 import { malaysiaLand as land } from './malaysiaTerrain'
 import { pathDistance } from './sepangPaths'
 
@@ -14,15 +15,19 @@ export function groundTiles(material: T.Material) {
   grid.translate(300, 0, 50)
   const position = grid.attributes.position
   const edges = new Float32Array(position.count * 2)
+  const bank = new Int8Array(position.count)
   for (let i = 0; i < position.count; i++) {
     const x = position.getX(i),
       z = position.getZ(i)
     position.setY(i, land.height(x, z))
     edges[2 * i] = Math.min(5, land.roadDistance(x, z))
     edges[2 * i + 1] = pathDistance(x, z)
+    const d = land.waters[0].distance(x, z, 6)
+    bank[i] = Math.round(Math.max(-6, Math.min(6, d)) * 20)
   }
   grid.computeVertexNormals()
   const edge = new T.BufferAttribute(edges, 2)
+  const shore = new T.BufferAttribute(bank, 1, true)
   const root = new T.Group()
   const point = new T.Vector3()
   for (let y = 0; y < cells; y += span)
@@ -40,6 +45,7 @@ export function groundTiles(material: T.Material) {
       tile.setAttribute('position', position)
       tile.setAttribute('normal', grid.attributes.normal)
       tile.setAttribute('edges', edge)
+      tile.setAttribute('bank', shore)
       tile.boundingBox = box
       tile.boundingSphere = box.getBoundingSphere(new T.Sphere())
       const mesh = new T.Mesh(tile, material)
@@ -67,19 +73,71 @@ function distantStem() {
   return g
 }
 
-type Batch = { mesh: T.Mesh; matrices: T.Matrix4[]; stems: T.Matrix4[] }
+// Six tilted cards share the existing leaf atlas in the distance.
+// Retain the crown from every azimuth, including the elevated camera.
+function distantShrub() {
+  const p: number[] = [], uv: number[] = [], indices: number[] = []
+  for (let i = 0; i < 6; i++) {
+    const a = i * Math.PI / 3, u = Math.sin(a), v = Math.cos(a), j = i * 4
+    for (const y of [0, 1]) for (const side of [-1, 1]) {
+      const r = 0.04 + y * 0.28
+      p.push(u * r + v * side * 0.32, 0.015 + y * (0.66 + (i % 2) * 0.11), v * r - u * side * 0.32)
+      uv.push((side + 1) / 2, 1 - y)
+    }
+    indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3)
+  }
+  const g = new T.BufferGeometry()
+  g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
+  g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  g.setIndex(indices)
+  g.computeVertexNormals()
+  return g
+}
+
+type Batch = { mesh: T.Mesh; matrices: T.Matrix4[]; bases: T.Matrix4[] }
+
+// Each court keeps its slab, lines, backboards and posts together. Only
+// the paint (originally 4–11 cm above the ground) changes elevation.
+function sportsGeometry(mesh: T.Mesh, frame: T.Matrix4, court: boolean, paint: boolean) {
+  const geometry = mesh.geometry.clone()
+  const positions = geometry.getAttribute('position')
+  const inverse = frame.clone().invert()
+  const point = new T.Vector3()
+  for (let i = 0; i < positions.count; i++) {
+    point.fromBufferAttribute(positions, i).applyMatrix4(mesh.matrixWorld)
+    if (court) {
+      const placement = courts.find(({ source }) => Math.abs(point.z - source) < 12)!
+      // The only vertices beyond the white lines are the slab corners.
+      point.z = placement.z + T.MathUtils.clamp(point.z - placement.source, -courtHalfDepth, courtHalfDepth)
+    }
+    if (paint && Math.abs(point.y - (court ? -0.79 : -0.99)) < (court ? 0.02 : 0.03)) {
+      const top = point.y > (court ? -0.79 : -0.99)
+      point.y = floor(point.x, point.z) + (top ? 0.004 : -0.004)
+    }
+    point.applyMatrix4(inverse)
+    positions.setXYZ(i, point.x, point.y, point.z)
+  }
+  geometry.computeBoundingBox()
+  geometry.computeBoundingSphere()
+  return geometry
+}
+
 export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMaterial) => void) {
   const batches = new Map<string, Batch>()
   const identity = new T.Matrix4()
+  const seat = new T.Matrix4().makeTranslation(gardenSeatShift.x, gardenSeatShift.y, gardenSeatShift.z)
+  // Recenter the packed court node to keep the revised positions inside
+  // the normalized 16-bit range of the original Meshopt attributes.
+  const courtFrame = new T.Matrix4().makeTranslation(0, 0, courts[1].z - courts[1].source)
   function queue(o: T.Object3D, frame: T.Matrix4, key: string) {
     if (!(o instanceof T.Mesh)) return
     const m = o.material as T.MeshStandardMaterial
     const id = key + ':' + o.geometry.uuid + ':' + m.uuid
-    const set: Batch = batches.get(id) ?? { mesh: o, matrices: [], stems: [] }
-    // Meshopt's dequantization scale belongs to the GLB node. Only the
-    // independently generated distant trunk uses the unscaled frame.
+    const set: Batch = batches.get(id) ?? { mesh: o, matrices: [], bases: [] }
+    // Meshopt's dequantization scale belongs to the GLB node. The distant
+    // trunks and leaf cards use unscaled world-space metres.
     set.matrices.push(frame.clone().multiply(o.matrixWorld))
-    if (m.name === 'KitPalm') set.stems.push(frame)
+    if (m.name === 'KitPalm' || o.name === 'Kit_Shrub_Crown') set.bases.push(frame)
     batches.set(id, set)
   }
   for (const [i, scene] of models.entries()) {
@@ -87,8 +145,17 @@ export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMat
     if (i < 3) {
       // The A-wing and LY prototype instances straddle both shores. Batching
       // across the water used to pull the entire row into the shadow pass.
-      scene.traverse((o) => queue(o, identity, i + (o.matrixWorld.elements[14] < 0 ? ':west' : ':east')))
+      scene.traverse((o) => {
+        const frame = o.parent?.name === 'LakeGardens_Benches' ? seat
+          : o.parent?.name === 'Courts_Courts' ? courtFrame : identity
+        queue(o, frame, i + (o.matrixWorld.elements[14] < 0 ? ':west' : ':east'))
+      })
     } else {
+      for (const { name, x, z, angle } of [...forecourt, ...lakeside]) {
+        const item = scene.getObjectByName('Kit_' + name)!
+        const frame = new T.Matrix4().makeRotationY(angle).setPosition(x, floor(x, z), z)
+        item.traverse((o) => queue(o, frame, x < 200 ? 'forecourt' : 'lakeside'))
+      }
       const palm = scene.children.find((o) => o.name === 'Kit_Tree_Palm')!
       for (const [x, z] of palms) {
         const placement = new T.Matrix4()
@@ -100,7 +167,7 @@ export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMat
     }
   }
   const root = new T.Group()
-  const stem = distantStem()
+  const stem = distantStem(), shrub = distantShrub()
   const treated = new Set<T.MeshStandardMaterial>()
   const ranges: { close: T.InstancedMesh; far?: T.InstancedMesh; limit: number }[] = []
   function add(g: T.BufferGeometry, m: T.MeshStandardMaterial, frames: T.Matrix4[]) {
@@ -111,15 +178,23 @@ export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMat
     root.add(instance)
     return instance
   }
-  for (const { mesh, matrices, stems } of batches.values()) {
+  for (const { mesh, matrices, bases } of batches.values()) {
     const m = mesh.material as T.MeshStandardMaterial
     if (!treated.has(m)) {
       dress(m)
       treated.add(m)
     }
-    const close = add(mesh.geometry, m, matrices)
-    if (stems.length) {
-      ranges.push({ close, far: add(stem, m, stems), limit: 82 })
+    const court = mesh.parent?.name === 'Courts_Courts'
+    const paint = m.name === 'CampusPale' && (court || mesh.name.startsWith('Athletics_Track_'))
+    const geometry = court || paint ? sportsGeometry(mesh, matrices[0], court, paint) : mesh.geometry
+    const close = add(geometry, m, matrices)
+    if (bases.length) {
+      const palm = m.name === 'KitPalm'
+      const far = add(palm ? stem : shrub, m, bases)
+      far.visible = false
+      ranges.push({ close, far, limit: palm ? 82 : 58 })
+    } else if (mesh.name === 'Kit_Shrub_Wood') {
+      ranges.push({ close, limit: 58 })
     } else if (
       (m.name === 'CampusAlu' || m.name === 'SepangTeak') &&
       /_(Arcade|Pale|Crown|Brick)\d+_\d+_\d+_[01]_0_\d+$/.test(mesh.name)

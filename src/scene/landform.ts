@@ -5,7 +5,7 @@ export type Road = {name:string,width:number,points:readonly Point[],bridge?:boo
 export type Water = {name:string,points:readonly Point[],level?:number}
 export type Pad = {
  id:string,bounds:readonly [number,number,number,number],
- height:number,transition:number,roadBlend?:number
+ height:number,transition:number,roadBlend?:number,sharedGrade?:boolean
 }
 export type CampusSurvey = {
  id:'xiangan'|'siming'|'malaysia'
@@ -147,13 +147,33 @@ export function createLandform(pack:CampusSurvey){
   const grade=pack.roadGrade(x,z)
   let y=mix(grade,pack.relief(x,z),smooth((d-1)/verge))
   // A smooth skirt around the surveyed foundation keeps the building rigid.
+  let sharedSum=0,sharedWeight=0,fixed:number|undefined
   for(const pad of padCells.get(cell(x,z))??empty){
    const [l,r,a,b]=pad.bounds
    const dx=Math.max(l-x,0,x-r),dz=Math.max(a-z,0,z-b)
-   if(dx<=pad.transition&&dz<=pad.transition)
+   if(dx>pad.transition||dz>pad.transition)continue
+   const distance=Math.sqrt(dx*dx+dz*dz)
+   if(pad.sharedGrade){
+    // Close terraces use inverse distance to the exposed edges. A narrow
+    // gap on one side need not shorten the ramp on the opposite side.
+    if(distance===0)fixed=pad.height
+    else if(distance<pad.transition){
+     const weight=(1-smooth(distance/pad.transition))/distance
+     sharedSum+=pad.height*weight
+     sharedWeight+=weight
+    }
+   }else{
     // Optional setback preserves the full road grade through tight corners.
-    y=mix(y,pad.height,(1-smooth(Math.sqrt(dx*dx+dz*dz)/pad.transition))*
+    y=mix(y,pad.height,(1-smooth(distance/pad.transition))*
      (pad.roadBlend?smooth((d-.25)/pad.roadBlend):1))
+   }
+  }
+  if(fixed!==undefined)y=fixed
+  else if(sharedWeight&&d>.25){
+   // The underlying relief acts as a sample 24 m away. Increase its
+   // weight at road edges to meet the unchanged carriageway smoothly.
+   const ground=1/24+(1-smooth(d/24))/(d-.25)
+   y=(y*ground+sharedSum)/(ground+sharedWeight)
   }
   let bankWeight=smooth((d-.5)/4)
   if(underDeck&&bankWeight<1)for(const b of bridges){

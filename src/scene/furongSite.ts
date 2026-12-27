@@ -51,6 +51,21 @@ export function furongBlocked(x:number,z:number,r:number,above=0,restore=false){
  return false
 }
 
+// The two ramps meet the path 1.1 m in front of the sign. Share the
+// centreline between the terrain mask and the close-range granite joints.
+export const stopWalk = [
+ [241,-351],[259.813,-359.166],[272.981,-369.598],[286,-377]
+]
+const walkway = stopWalk.slice(1).map(([x,z],i)=>{
+ const [a,b]=stopWalk[i]
+ return `{
+   vec2 start=ground-vec2(${a.toFixed(3)},${b.toFixed(3)});
+   vec2 run=vec2(${(x-a).toFixed(3)},${(z-b).toFixed(3)});
+   vec2 d=start-run*clamp(dot(start,run)/dot(run,run),0.,1.);
+   dist2=min(dist2,dot(d,d));
+  }`
+}).join('\n')
+
 // Paint the approach paths directly on the terrain, outside the raised
 // stone plaza. The bus pull-off tapers at both ends along the road tangent.
 export function drawFurongPaths(c:CanvasRenderingContext2D){
@@ -58,7 +73,7 @@ export function drawFurongPaths(c:CanvasRenderingContext2D){
  c.lineWidth=4
  for(const route of [
   [[146,-325],[146,-357]],[[181,-334],[181,-357]],
-  [[224,-342],[241,-351],[268,-365],[287,-378],[305,-396],[318,-411],[332,-431],[340,-450],[350,-481]],
+  [[224,-342],...stopWalk,[287,-378],[305,-396],[318,-411],[332,-431],[340,-450],[350,-481]],
   [[286,-377],[302,-361],[319,-348],[339,-332]],
   [[319,-348],[338,-368],[354,-386],[376,-412]],
   [[304,-395],[319,-409],[337,-427],[356,-449],[364,-487]],
@@ -82,6 +97,22 @@ export function drawFurongPaths(c:CanvasRenderingContext2D){
 export const stopMarkings=`
  vec2 bayDelta=ground-vec2(267.08,-363.52);
  vec2 bayFade=fwidth(ground);
+ if(dot(bayDelta,bayDelta)<1156.){
+  float dist2=16.;
+  ${walkway}
+  float d=sqrt(dist2);
+  vec2 tile=vec2(dot(bayDelta,vec2(-.78382167,.62098599)),
+                 dot(bayDelta,vec2(.62098599,.78382167))+.11);
+  vec2 grout=abs(fract(tile/vec2(.84,.595)+.5)-.5)*vec2(.84,.595);
+  float aa=clamp(length(bayFade)*.62,.002,.32);
+  float line=1.-smoothstep(.006,.006+aa,min(grout.x,grout.y));
+  float rim=1.-smoothstep(.064,.064+aa,abs(d-1.82));
+  vec3 slab=mix(vec3(.46,.417,.35),vec3(.24,.19,.15),rim);
+  slab*=(.82+.58*tar.r)*(1.-.52*line*(1.-smoothstep(.025,.18,aa)));
+  float extent=1.-smoothstep(21.,28.,length(bayDelta));
+  float cover=1.-smoothstep(1.97-aa,1.97+aa,d);
+  diffuseColor.rgb=mix(diffuseColor.rgb,slab,extent*cover*(1.-path.r));
+ }
  if(dot(bayDelta,bayDelta)<225.){
   vec2 uvBay=vec2(abs(dot(bayDelta,vec2(-.78382167,.62098599))),
                    dot(bayDelta,vec2(-.62098599,-.78382167)));

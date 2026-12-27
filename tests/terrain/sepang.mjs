@@ -14,15 +14,29 @@ try {
   const { malaysiaLand: land } = await server.ssrLoadModule('/src/scene/malaysiaTerrain.ts')
   const { pathDistance } = await server.ssrLoadModule('/src/scene/sepangPaths.ts')
   for (let i = 0; i <= 100; i++) {
+    const gateX = stops[0][1] * (1 - i / 100)
+    assert(pathDistance(gateX, 0) < -0.5 && !obstruction(gateX, 0))
     assert(pathDistance(22.8 + 1.6 * i / 100, -9.6 + 13.9 * i / 100) < -1.5)
     assert(pathDistance(348, 311 + i * 0.19) < -1.5)
     assert(pathDistance(348 + i * 0.49, 330) < -1.5)
   }
   assert(pathDistance(375, 320) > 0)
+  // Both paved approaches to the B3 gallery must stay below the 35 cm
+  // per-step cutoff, including a walking-speed step across the narrow lip.
+  for (const side of [-1, 1]) {
+    let last = floor(325, -151)
+    for (let i = 1; i <= 60; i++) {
+      const z = -151 + side * i * 0.2
+      const y = floor(325, z)
+      assert(!obstruction(325, z) && Math.abs(y - last) < 0.1)
+      last = y
+    }
+  }
   const gltf = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
   const failures = []
   const models = []
   let tested = 0,
+    bays = 0,
     steps = 0,
     maxError = 0
   for (const [label, x, z] of stops) {
@@ -49,7 +63,23 @@ try {
       const top = probe.intersectObject(scene, true)[0]?.point.y
       if (!Number.isFinite(top) || Math.abs(top - expected) > 0.025)
         failures.push([name, 'gallery', top, expected])
+      assert(Math.abs(top - floor(x + 1.65, z + 1)) < 0.002, name + ' plinth')
       tested++
+    }
+    // Each 4 m bay begins with a pair of 85 cm posts. Derive the
+    // centreline from the exported survey, independent of collision code.
+    const posts = plans[index].walls.filter(([, , w, d]) => w === 0.85 && d === 0.85)
+    for (let i = 0; i < posts.length; i += 2) {
+      const [a, b] = posts[i], [c, d] = posts[i + 1]
+      for (const along of [0.5, 2, 3.5]) {
+        const x = (a + c) / 2 + (a === c ? along : 0)
+        const z = (b + d) / 2 + (b === d ? along : 0)
+        const y = floor(x, z)
+        probe.ray.origin.set(x, y + 0.3, z)
+        const top = probe.intersectObject(scene, true)[0]?.point.y
+        if (!Number.isFinite(top) || Math.abs(top - y) > 0.002) failures.push(['bay', x, z, top, y])
+      }
+      bays++
     }
     for (const [a, b, sign, n] of plans[index].stairs) {
       for (let j = 0; j < n; j++)
@@ -96,12 +126,117 @@ try {
   }
   assert(covered.every((cell) => cell === 1))
 
+  // Ray-test the actual two-metre triangles against the stage. Sampling
+  // just the procedural elevation misses cells crossing the platform rim.
+  const island = models[2].getObjectByName('Music_MusicalIsland')
+  const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0), 0, 2)
+  let music = 0, clearance = Infinity
+  for (let x = 408; x <= 426; x += 0.5)
+    for (let z = -108; z <= -90; z += 0.5) {
+      if (Math.hypot(x - 417, z + 99) >= 9.1) continue
+      ray.ray.origin.set(x, 1.8, z)
+      const turf = ray.intersectObjects(tiles, false)[0]?.point.y
+      const y = floor(x, z)
+      clearance = Math.min(clearance, y - turf)
+      if (!obstruction(x, z)) {
+        const top = ray.intersectObject(island, true)[0]?.point.y
+        assert(Math.abs(top - y) < 0.002, 'stage at ' + [x, z, top, y])
+      }
+      music++
+    }
+  assert(clearance > 0.05 && music === 1041)
+  assert(palms.every(([x, z]) => Math.hypot(x - 417, z + 99) > 13))
+  assert(obstruction(421, -105) && obstruction(407, -99))
+  // Cross both sides of the bevel along the open north end and the lake.
+  for (const [dx, dz] of [[1, 0], [0, 1], [0, -1]]) {
+    let last = floor(417, -99)
+    for (let i = 1; i <= 44; i++) {
+      const x = 417 + dx * i / 4, z = -99 + dz * i / 4
+      assert(!obstruction(x, z) && Math.abs(floor(x, z) - last) < 0.35)
+      last = floor(x, z)
+    }
+  }
+
   const kit = await readFile('public/XmuKit.glb')
   const { scene } = await gltf.parseAsync(
     kit.buffer.slice(kit.byteOffset, kit.byteOffset + kit.byteLength),
     '',
   )
   const batch = sepangBatches([...models, scene], () => {})
+  batch.root.updateMatrixWorld(true)
+  const { forecourt, lakeside } = await server.ssrLoadModule('/src/scene/sepangGardens.ts')
+  // Probe the granite rim and first seat slat, avoiding the tree opening
+  // and the seven-millimetre gap on the centreline of the bench.
+  for (const { x, z, name } of [...forecourt, ...lakeside]) {
+    assert(obstruction(x, z) && land.waters[0].distance(x, z) > 1.5)
+    const geometry = new Set()
+    scene.getObjectByName('Kit_' + name).traverse((o) => { if (o.isMesh) geometry.add(o.geometry) })
+    const copies = batch.root.children.filter((o) => geometry.has(o.geometry))
+    ray.ray.origin.set(x + (name === 'TreePit' ? 0.685 : 0), floor(x, z) + 1.5, z + (name === 'Bench_Stone' ? 0.045 : 0))
+    const y = ray.intersectObjects(copies, false)[0]?.point.y - floor(x, z)
+    assert(y > 0 && y < 1.2, 'empty garden collision ' + [name, x, z, y])
+    if (name === 'Bench_Stone') assert(Math.abs(y - 0.459) < 0.003)
+  }
+  for (let x = 128; x <= 170; x += 0.25)
+    for (const z of [-27, -22, -17]) assert(!obstruction(x, z, 0.86), 'plaza access ' + [x, z])
+  // Probe the final instances, including the relocated garden seats
+  // and the white paint over three different playing surfaces.
+  function contact(x, z) {
+    const y = floor(x, z)
+    ray.ray.origin.set(x, y + 1.25, z)
+    return ray.intersectObject(batch.root, true)[0]?.point.y - y
+  }
+  for (const [x, z] of [[44, 307], [85, 314], [225, 300], [217, 358], [230, 328], [230, 382]]) {
+    assert(!obstruction(x, z))
+    assert(Math.abs(contact(x, z)) < 0.002, 'sports floor ' + [x, z])
+  }
+  const courtCentres = [268, 290.5, 315.5]
+  for (const [x, z] of [[103, 305], [103, 337], ...courtCentres.map(z => [229, z])]) {
+    const h = contact(x, z)
+    assert(h > 0.001 && h < 0.007, 'grounded line ' + [x, z, h])
+  }
+  for (const z of courtCentres) {
+    for (let x = 213.5; x <= 244.5; x += 0.5)
+      for (let dz = -10; dz <= 10; dz += 0.5) {
+        assert(land.roadDistance(x, z + dz) > 0 && pathDistance(x, z + dz) > 0)
+        assert(Math.abs(land.height(x, z + dz) + 0.9) < 0.001)
+      }
+    for (const edge of [-1, 1]) {
+      assert(Math.abs(contact(229, z + edge * 9.99)) < 0.002)
+      assert(Math.abs(contact(229, z + edge * 8) - 0.004) < 0.002)
+      assert(Math.abs(contact(229 + edge * 14, z + 3) - 0.004) < 0.002)
+    }
+  }
+  // No slab in the full width of the hall path or the pool access gap.
+  for (let x = 214; x <= 245; x += 1)
+    for (const z of [279.25, 300.6, 303, 305.4, 325.6, 326.25, 326.9]) {
+      assert(!obstruction(x, z) && Number.isNaN(contact(x, z)), 'clear approach ' + [x, z])
+      assert.equal(floor(x, z), land.height(x, z))
+    }
+  // The old court covered the pool deck and extended under the water.
+  assert.equal(floor(229, 328), -0.83)
+  ray.ray.origin.set(229, 0, 331)
+  const underWater = ray.intersectObject(batch.root, true)
+  assert(underWater.length && !underWater.some(hit => hit.object.material.name === 'CampusTiles'))
+  for (const s of [-1, 1]) {
+    for (let lane = -4; lane <= 4; lane++) {
+      const x = 230 + 2.5 * lane, z = 355 + s * 25.65
+      assert(obstruction(x, z) && contact(x, z) > 0.68, 'pool starting block')
+    }
+    for (const z of courtCentres) {
+      const x = 229 + 13 * s
+      ray.ray.origin.set(x, 3, z)
+      assert(obstruction(x, z) && ray.intersectObject(batch.root, true).length, 'basketball hoop')
+    }
+    for (const z of [270, 296, 322]) assert(!obstruction(229 + 13 * s, z), 'old hoop position')
+    for (const z of [301.34, 308.66]) assert(obstruction(103 + 48 * s, z), 'goal post')
+  }
+  for (let x = 315; x <= 333; x += 0.25) assert(!obstruction(x, -151), 'open B3 gallery')
+  for (const z of [-150, -151, -152]) assert(Math.abs(contact(320, z)) < 0.002, 'no bench through B3')
+  for (const z of [-145, -139, -133, -127, -121]) {
+    assert(obstruction(317, z) && contact(317, z) > 0.6, 'garden seat ' + z)
+    assert(!obstruction(317, z + 3), 'passage between seats')
+  }
   const original = scene.getObjectByName('Kit_Tree_Palm_Stem')
   const fromKit = original.matrixWorld.clone().invert()
   const matrix = new T.Matrix4()
@@ -109,11 +244,18 @@ try {
     const camera = new T.Vector3(x, floor(x, z) + 1.75, z)
     batch.update(camera)
     const seen = new Set()
-    let fronds = 0,
+    let shrubs = 0, fronds = 0,
       near = 0
     for (const o of batch.root.children) {
       const name = o.material.name
       assert(o.receiveShadow && o.castShadow)
+      if (name === 'kit-foliage-shrub' || name === 'KitBark') {
+        const d = o.boundingSphere.distanceToPoint(camera)
+        const far = o.geometry.index.count === 36
+        if (d < 58 || d > 70) assert.equal(o.visible, far === (d > 70))
+        if (o.visible && name === 'kit-foliage-shrub') shrubs += o.count
+        continue
+      }
       if (!o.visible) {
         assert(['KitPalm', 'CampusAlu', 'SepangTeak'].includes(name))
         if (name !== 'KitPalm') assert(o.boundingSphere.distanceToPoint(camera) >= 210)
@@ -135,6 +277,7 @@ try {
         assert(Math.abs(v.y - floor(a, b) + 0.045) < 0.001)
       }
     }
+    assert.equal(shrubs, 15)
     assert.equal(fronds, palms.length)
     assert.equal(seen.size, palms.length)
     if (label === stops[0][0]) assert(near > 0 && near < palms.length)
@@ -165,13 +308,16 @@ try {
   console.log({
     tiles: tiles.length,
     tested,
+    bays,
+    music,
+    clearance,
     steps,
     maxError,
     palms: palms.length,
     failures: failures.slice(0, 20),
   })
   assert.equal(failures.length, 0)
-  assert.ok(tested >= 30 && steps >= 260 && palms.length >= 10)
+  assert.ok(tested >= 30 && steps >= 260 && palms.length >= 10 && bays >= 74)
 } finally {
   await server.close()
 }

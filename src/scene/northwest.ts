@@ -2,10 +2,11 @@ import * as T from 'three'
 import { texture, glow, darkness, wetness } from './engine'
 import { fieldFinish, fieldNoise } from './fieldFinish'
 import { FacadeDetails } from './facadeDetails'
+import { furnishBoxue, plantBoxue } from './boxue'
 import { addWalkSurface } from './site'
 import { buildingPads } from './xiangan'
 import type { District } from './stream'
-import { northwestBlocked, reserveNorthwest } from './northwestSite'
+import { diningPortal, northwestBlocked, reserveNorthwest } from './northwestSite'
 import plan from './northwest.json'
 
 const pads=buildingPads.filter(p=>p.id.startsWith('NW_'))
@@ -156,7 +157,7 @@ function entrances(scene:T.Group){
    }
   }
  }
- plate('Dining',-9.17,floor('Dining')+4.438,-1703,-Math.PI/2,6.01,.996)
+ plate('Dining',-9.17,floor('Dining')+4.438,diningPortal.z,-Math.PI/2,6.01,.996)
  plate('Track',185,floor('Track')+6.476,-1689.025,Math.PI,6.8,1.04)
  trim.finish(scene,'Northwest entrance hardware')
  const g=new T.BufferGeometry()
@@ -168,6 +169,54 @@ function entrances(scene:T.Group){
  const labels=new T.Mesh(g,m)
  labels.name='Northwest addresses'
  scene.add(labels)
+}
+
+// The packed sill projects to X = -5.617. Place the new glazing in
+// front, with full-depth jambs back to the existing piers. This assembly
+// must remain when the other close-up hardware leaves the view.
+function diningEntrance(scene:T.Group,glazing:(m:T.MeshStandardMaterial)=>void){
+ const {x,z,width,height}=diningPortal,y=floor('Dining')
+ const frame=new FacadeDetails(Infinity),box=frame.box.bind(frame)
+ const bronze=0xb88b4c,brass=0xf2ca79,metal=0x233638
+ frame.section(x,y,z)
+ // Full-depth jambs and lintel tie the separate door assembly into the
+ // original piers. Recess the bronze threshold within the closed frontage.
+ box(0,height-.12,-.5,width,.24,1,metal)
+ box(0,height-.19,.008,width-.12,.04,.016,bronze)
+ box(0,.02,-.14,width-.44,.04,.28,bronze)
+ box(0,2.56,-.064,width-.44,.15,.12,metal)
+ box(0,2.58,.004,width-.44,.029,.016,brass)
+ box(0,1.27,-.057,.098,2.47,.108,metal)
+ box(0,3.065,-.066,.063,.86,.104,metal)
+ for(const s of [-1,1]){
+  const u=s*(width/2-.11)
+  box(u,height/2-.12,-.5,.22,height-.24,1,0x475c5c)
+  box(u,1.75,.009,.045,3.46,.018,bronze)
+  box(s*1.22,1.75,-.066,.109,3.48,.115,metal)
+  // Fixed sidelights, kick plates and two contrasting safety bands.
+  for(const a of [.61,1.815]){
+   const w=a<1?1.13:1.09
+   box(a*s,.145,-.048,w,.21,.08,metal)
+   box(a*s,.22,-.003,w,.026,.01,bronze)
+   box(a*s,1.36,-.05,w-.07,.069,.027,0xa9c5bc)
+   box(a*s,1.426,-.05,w-.07,.018,.027,0xf8db8a)
+  }
+  for(const h of [.78,1.49])box(.15*s,h,.007,.073,.066,.139,bronze)
+  box(.15*s,1.135,.079,.05,.85,.055,brass)
+ }
+ frame.finish(scene,'Fengting entry frame')
+ const glass=new T.MeshStandardMaterial({color:0x405766})
+ glazing(glass)
+ glow(glass,0xffd692,.14)
+ const geometry=new T.BoxGeometry(.22,height-.25,width-.4)
+ // Campus glazing expects the glTF convention (v=0 at the head).
+ const uv=geometry.getAttribute('uv')
+ for(let i=0;i<uv.count;i++)uv.setY(i,1-uv.getY(i))
+ const pane=new T.Mesh(geometry,glass)
+ pane.name='Fengting entrance glazing'
+ pane.position.set(x+.17,y+(height-.25)/2+.024,z)
+ pane.receiveShadow=true
+ scene.add(pane)
 }
 
 // The west oval has longer straights than the east one. Share its turf
@@ -204,10 +253,16 @@ function fieldSurface(m:T.MeshStandardMaterial){
 }
 
 export function prepareNorthwest(scene:T.Group,glazing:(m:T.MeshStandardMaterial)=>void){
+ plantBoxue(scene,floor('B1'))
  const groups=new Map<T.BufferGeometry,{nodes:T.Mesh[],radius:number}>()
+ // The free-standing courtyard planting casts onto the paths. Share
+ // meshes with the terrace plants, but keep their caster budgets separate.
+ const gardenGroups:typeof groups=new Map()
  const seen=new Set<T.Material>()
  for(const root of scene.children){
   const [key,part]=root.name.split('_')
+  const garden=key==='B1'&&(part==='FanPalm'||part==='Flowerbed')
+  const batches=garden?gardenGroups:groups
   root.position.y+=floor(key)
   root.traverse(o=>{
    if(!(o instanceof T.Mesh)||Array.isArray(o.material))return
@@ -225,16 +280,16 @@ export function prepareNorthwest(scene:T.Group,glazing:(m:T.MeshStandardMaterial
     part.startsWith('Rooms')&&['CampusAlu','CampusVent','CampusLamp','CampusCut'].includes(m.name)?89:
     part.startsWith('Gable')&&['CampusAlu','CampusCut'].includes(m.name)?115:
     part.startsWith('Gallery')&&m.name==='CampusAlu'?135:Infinity
-   o.castShadow=radius===Infinity&&m.name!=='CampusGlass'&&m.name!=='CampusLamp'
-   let group=groups.get(o.geometry)
-   if(!group)groups.set(o.geometry,group={nodes:[],radius})
+   o.castShadow=garden||(radius===Infinity&&m.name!=='CampusGlass'&&m.name!=='CampusLamp')
+   let group=batches.get(o.geometry)
+   if(!group)batches.set(o.geometry,group={nodes:[],radius})
    group.nodes.push(o)
   })
  }
  scene.updateMatrixWorld(true)
  const trim=new HillsideTrim()
  trim.name='Northwest facade trim'
- for(const [geometry,{nodes,radius}] of groups){
+ for(const [geometry,{nodes,radius}] of [...groups,...gardenGroups]){
   if(nodes.length<2)continue
   const head=nodes[0]
   const batch=new T.InstancedMesh(geometry,head.material,nodes.length)
@@ -252,4 +307,6 @@ export function prepareNorthwest(scene:T.Group,glazing:(m:T.MeshStandardMaterial
  }
  scene.add(trim)
  entrances(scene)
+ diningEntrance(scene,glazing)
+ furnishBoxue(scene)
 }
