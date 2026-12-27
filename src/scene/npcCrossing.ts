@@ -1,6 +1,6 @@
 import type { Object3D } from "three";
 
-const laneClearance = 1.7, carClearance = 2.6, brake = 9;
+const laneClearance = 1.7, carClearance = 2.6, brake = 9, lookAhead = 7;
 const direction = (lane: number) => (lane ? 1 : -1);
 export const crossingZ = -53;
 
@@ -13,7 +13,7 @@ export function createCrossing() {
 export function stepTraffic(
   walker: ReturnType<typeof createCrossing>,
   cars: Object3D[],
-  others: Object3D[],
+  others: Pick<Object3D, "position">[],
   dt: number,
   ground: (x: number, z: number) => number = () => 0,
 ) {
@@ -38,18 +38,24 @@ export function stepTraffic(
       c.userData.ready = true;
     }
     const ahead = (crossingZ - z) * dir;
-    const crossing = Math.abs(walker.x - x) < laneClearance && ahead > 0 && ahead < 7;
-    const stop = crossing || others.some(
-      ({ position }) =>
-        Math.abs(position.x - x) < laneClearance &&
-        (position.z - z) * dir > 0 &&
-        (position.z - z) * dir < 7,
-    );
+    const crossing = Math.abs(walker.x - x) < laneClearance && ahead > 0 && ahead < lookAhead;
+    const occupied = (at: number, behind: number) => others.some(({ position }) => {
+      const gap = (position.z - at) * dir;
+      return Math.abs(position.x - x) < laneClearance && gap > -behind && gap < lookAhead;
+    });
+    // Slow down before the loop if the destination would place the car
+    // over a road user or leave too little room to brake after re-entry.
+    const exit = i ? -7 : -307, entry = i ? -306 : -8;
+    const blockedEntry = (exit - z) * dir < lookAhead && occupied(entry, carClearance);
+    const stop = crossing || blockedEntry || occupied(z, 0);
     const speed = c.userData.speed || 0;
     c.userData.speed = stop ? Math.max(0, speed - brake * dt) : Math.min(6.5, speed + 2.2 * dt);
     z += dir * c.userData.speed * dt;
-    if (z < -307) z = -8;
-    if (z > -7) z = -306;
+    if ((z - exit) * dir > 0) {
+      // A late arrival can still block the entry after braking has begun.
+      z = blockedEntry ? exit : entry;
+      if (blockedEntry) c.userData.speed = 0;
+    }
     c.position.set(x, ground(x, z), z);
     c.rotation.y = i ? 0 : Math.PI;
   });

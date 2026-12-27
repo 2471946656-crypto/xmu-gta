@@ -83,8 +83,24 @@ try {
     const reverse = await steer(9.77, "KeyS", "KeyD", "KeyS");
     const backOut = await steer(9.77, "KeyW", "KeyA", "KeyS");
     const open = await steer(10.82, "KeyW", "KeyD", "KeyW");
+    // Only the front (or rear) wheel reaches the traffic entry at z=-8.
+    // Reuse a live car at the loop boundary instead of waiting for a full lap.
+    async function reentry(ride, heading) {
+      const x = car.position.x, z = -5;
+      const bike = ride ? { bx: x, bz: z, ba: heading } : {};
+      localStorage.setItem("jingxian1", JSON.stringify({ ...base, x, z, ride, heading, ...bike }));
+      press("KeyL");
+      car.position.z = -307;
+      car.userData.speed = 6.5;
+      await new Promise(requestAnimationFrame);
+      const state = save();
+      return [state.ride, state.z, car.position.z];
+    }
+    const frontWheel = await reentry(true, 0);
+    const rearWheel = await reentry(true, Math.PI);
+    const onFoot = await reentry(false, 0);
     return { far, near, corner, parked, occupied, exit, trapped, clear, waiting, arrived,
-      forward, reverse, backOut, open };
+      forward, reverse, backOut, open, frontWheel, rearWheel, onFoot };
   });
   console.log(results);
   assert.deepEqual(errors, []);
@@ -100,6 +116,9 @@ try {
   assert.ok(!clear.riding && clear.x > 10.82, "Use the usual side when clear");
   assert.deepEqual(results.waiting, { offered: false, status: 1 });
   assert.deepEqual(results.arrived, { offered: true, status: 2 });
+  assert.deepEqual(results.frontWheel, [true, -5, -307]);
+  assert.deepEqual(results.rearWheel, [true, -5, -307]);
+  assert.deepEqual(results.onFoot, [false, -5, -8]);
   for (const sample of [results.forward, results.reverse, results.backOut, results.open]) {
     assert.ok(sample.riding);
     assert.deepEqual(sample.hits, ["", ""]);

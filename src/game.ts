@@ -109,6 +109,8 @@ function blocked(x: number, z: number, r: number, camera = false) {
 const bikeReach = 2.6, bikeRadius = 0.39;
 const wheelOffsets = [0.55, -0.55];
 const bikeOffsets = [0, ...wheelOffsets], footOffsets = [0];
+const wheelUsers = wheelOffsets.map(() => ({ position: new V() }));
+const ridingUsers = [...roadUsers, ...wheelUsers];
 // Positive values mean the point is inside the car's movement clearance.
 function overlap(c: T.Object3D, x: number, z: number) {
   return Math.min(
@@ -474,6 +476,8 @@ function frame(dt: number) {
   if (p.ride) {
     root.position.copy(bike.g.position);
     root.quaternion.copy(bike.g.quaternion);
+    // Match the same two clearance points used for movement and steering.
+    wheelOffsets.forEach((q, i) => wheelUsers[i].position.set(p.x + dx * q, y, p.z + dz * q));
   } else root.rotation.set(0, pi - p.heading, 0);
   let near = nearby();
   helpers.forEach((a, i) => {
@@ -550,7 +554,7 @@ function frame(dt: number) {
   }
   caseObj.position.set(p.lx, onRack ? target.y : level(p.lx, p.lz), p.lz);
   caseObj.quaternion.copy(owner.quaternion);
-  const crossing = stepTraffic(walker, cars, roadUsers, dt, level);
+  const crossing = stepTraffic(walker, cars, p.ride ? ridingUsers : roadUsers, dt, level);
   crowd.forEach((a, i) => {
     const x = i === 0 ? walker.x : i % 2 ? -7.2 : 10.18,
       z = i === 0 ? crossingZ : -6 - ((i * 18 + t * 1.16) % 248);
