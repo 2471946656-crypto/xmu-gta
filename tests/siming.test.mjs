@@ -378,6 +378,15 @@ test('crown LOD keeps each planting, hue and shadow exactly once as the camera m
   const { updateCrowns } = scene.userData
   const near = scene.getObjectByName('Siming_Crowns_Near')
   const far = scene.getObjectByName('Siming_Crowns_Far')
+  assert.equal(far.geometry.attributes.position.count, 60)
+  assert.equal(far.material.map, null)
+  assert.equal(near.geometry.attributes.uv.count, near.geometry.attributes.position.count)
+  assert(near.geometry.attributes.uv.array.every(Number.isFinite))
+  assert(near.material.map.generateMipmaps && near.material.alphaTest > 0)
+  const leaf = near.material.map.image
+  assert(leaf.width * leaf.height <= 128 * 128)
+  const holes = leaf.data.filter((v, i) => i % 4 === 3 && !v).length
+  assert(holes > 0 && holes < leaf.width * leaf.height / 4)
   const count = far.count
   function placements() {
     const result = new Map()

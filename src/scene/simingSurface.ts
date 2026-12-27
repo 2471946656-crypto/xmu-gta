@@ -4,6 +4,7 @@ import {coastPaths} from './simingCoastSite'
 import {qunxianCourt} from './qunxianFinish'
 import {corePaths} from './simingCoreSite'
 import { cuts } from './furongHills'
+import { plantLakeBank } from './simingShore'
 import * as T from 'three'
 import { xs, zs, roads, field, lakes, sea, walkLine, contains, type Terrain, type XY } from './simingTerrain'
 
@@ -13,17 +14,28 @@ const tx0 = -1312,
   txSize = 2304,
   tzSize = 3840
 
+// A 15.625 cm local texel around the gate and Qunxian. Keep the original
+// campus atlas and all world-space road centrelines, including dash phase.
+const gate = { x: -156, z: -64, depth: 240, width: 320 }
+function atlas(canvas: HTMLCanvasElement) {
+  const map = new T.CanvasTexture(canvas)
+  map.flipY = false
+  map.colorSpace = T.SRGBColorSpace
+  map.anisotropy = 4
+  return map
+}
+
 // Paint the network onto the terrain itself. The colour and contact surfaces
 // are then identical at intersections, at the coast and at any view distance.
-function paintGround() {
+function paintGround(detail = false) {
   const canvas = document.createElement('canvas')
-  canvas.width = 4096
-  canvas.height = 2560
+  canvas.width = detail ? 2048 : 4096
+  canvas.height = detail ? 1536 : 2560
   const c = canvas.getContext('2d')!
   c.fillStyle = '#ffffff'
   c.fillRect(0, 0, canvas.width, canvas.height)
-  c.scale(canvas.width / tzSize, canvas.height / txSize)
-  c.translate(-tz0, -tx0)
+  c.scale(canvas.width / (detail ? gate.width : tzSize), canvas.height / (detail ? gate.depth : txSize))
+  c.translate(detail ? -gate.z : -tz0, detail ? -gate.x : -tx0)
   c.lineJoin = c.lineCap = 'round'
   function line(points: XY[], width: number, colour: string) {
     c.beginPath()
@@ -31,6 +43,25 @@ function paintGround() {
     c.lineWidth = width
     c.strokeStyle = colour
     c.stroke()
+  }
+  if (detail) {
+    corePaths(c)
+    // Paint each band over the whole network before the next one, so
+    // neither kerbs nor gutters run across intersecting carriageways.
+    for (const r of roads) line(r.points, r.width + 3.2, '#908875')
+    for (const r of roads) line(r.points, r.width + 3, '#d3cbbc')
+    for (const r of roads) line(r.points, r.width + 0.94, '#807c73')
+    for (const r of roads) line(r.points, r.width + 0.78, '#e0d8c5')
+    for (const r of roads) line(r.points, r.width + 0.38, '#504e49')
+    // Let a through road cover incoming dashes at each T junction.
+    for (const r of [...roads].sort((a,b) => a.width - b.width)) {
+      c.setLineDash([])
+      line(r.points, r.width, r.width >= 9 ? '#656361' : '#807e7a')
+      if (r.width < 8) continue
+      c.setLineDash([4, 6])
+      line(r.points, 0.23, '#f8dc88')
+    }
+    return atlas(canvas)
   }
   haiyunPaths(c)
   coastPaths(c)
@@ -74,11 +105,7 @@ function paintGround() {
   c.lineTo(0, 28)
   c.stroke()
   c.restore()
-  const map = new T.CanvasTexture(canvas)
-  map.flipY = false
-  map.colorSpace = T.SRGBColorSpace
-  map.anisotropy = 4
-  return map
+  return atlas(canvas)
 }
 
 function waterGeometry(heights: Float32Array, level: number, shore?: XY[]) {
@@ -121,7 +148,8 @@ function waterGeometry(heights: Float32Array, level: number, shore?: XY[]) {
   return g
 }
 
-export function surface(scene: T.Scene, { heights }: Terrain) {
+export function surface(scene: T.Scene, terrain: Terrain) {
+  const { heights } = terrain
   const n = heights.length
   const xyz = new Float32Array(n * 3),
     colours = new Float32Array(n * 3),
@@ -164,12 +192,25 @@ export function surface(scene: T.Scene, { heights }: Terrain) {
     vertexColors: true,
     map: paintGround(),
   })
+  const entrance = paintGround(true)
+  // Stable world-space mottling for the grass and wet sand, shared by
+  // the main and reflected views. No per-frame texture uploads.
+  const samples = new Uint8Array(256 * 256)
+  let seed = 751
+  for (let i = 0; i < samples.length; i++) samples[i] = (seed = (seed * 16807) % 2147483647) % 256
+  const grain = new T.DataTexture(samples, 256, 256, T.RedFormat)
+  grain.wrapS = grain.wrapT = T.RepeatWrapping
+  grain.magFilter = T.LinearFilter
+  grain.minFilter = T.LinearMipmapLinearFilter
+  grain.generateMipmaps = grain.needsUpdate = true
   ground.onBeforeCompile = (s) => {
+    s.uniforms.gatePlan = { value: entrance }
+    s.uniforms.groundGrain = { value: grain }
     s.vertexShader =
       'varying vec3 terrainPos;\n' +
       s.vertexShader.replace('#include <begin_vertex>', '#include <begin_vertex>\nterrainPos=position;')
     s.fragmentShader =
-      'varying vec3 terrainPos;\n' +
+      'uniform sampler2D gatePlan, groundGrain; varying vec3 terrainPos;\n' +
       s.fragmentShader.replace(
         '#include <clipping_planes_fragment>',
         `
@@ -187,8 +228,35 @@ export function surface(scene: T.Scene, { heights }: Terrain) {
       '#include <color_fragment>',
       `
    vec3 paving = diffuseColor.rgb;
+   vec2 site = terrainPos.xz;
+   vec2 atlasUV = (site.yx-vec2(${gate.z}.,${gate.x}.))/vec2(${gate.width}.,${gate.depth}.);
+   vec2 fade = min(atlasUV,1.-atlasUV);
+   vec2 dx=dFdx(atlasUV),dy=dFdy(atlasUV);
+   float aa=max(.004,.5*length(fwidth(site)));
+   if(min(fade.x,fade.y)>0.) {
+     vec3 apron = textureGrad(gatePlan,atlasUV,dx,dy).rgb;
+     vec2 seam = abs(fract(site*vec2(1.,2.))-.5)*vec2(1.,.5);
+     float joint = 1.-smoothstep(.012-aa,.012+aa,min(seam.x,seam.y));
+     if(apron.r>.5 && apron.r<.78 && apron.b>.39) apron*=1.-.28*joint*(1.-smoothstep(.03,.18,aa));
+     paving=mix(paving,apron,smoothstep(0.,.055,min(fade.x,fade.y)));
+   }
+   diffuseColor.rgb = paving;
    #include <color_fragment>
    diffuseColor.rgb = mix(paving,diffuseColor.rgb,smoothstep(.82,.99,paving.r));
+   float closeGrain = texture2D(groundGrain, site/16.).r-.5;
+   float turfNoise = texture2D(groundGrain, site/288.).r-.5;
+   diffuseColor.rgb *= 1.+.16*closeGrain+.14*turfNoise*smoothstep(.82,.99,paving.r);
+   // Wet rim follows the rendered height, so it stays on the shoreline as
+   // the camera orbits. Keep the bird landing and the water mesh intact.
+   float bank = terrainPos.y - (${sea + lakes[0].level});
+   vec2 gritUV=site/2.45;
+   vec2 gritDx=dFdx(gritUV),gritDy=dFdy(gritUV);
+   if(site.x> -144. && site.x<30. && site.y>437. && site.y<629. && bank<.75 && paving.r>.9) {
+     float grit=textureGrad(groundGrain,gritUV,gritDx,gritDy).r-.5;
+     float tide = bank+.065*closeGrain+.09*turfNoise+.035*grit;
+     vec3 silt=mix(vec3(.087,.095,.058),vec3(.32,.265,.169),smoothstep(.01,.17,tide));
+     diffuseColor.rgb=mix(silt*(1.+.24*closeGrain+.44*grit),diffuseColor.rgb,smoothstep(.14,.38,tide));
+   }
   `,
     )
   }
@@ -197,6 +265,7 @@ export function surface(scene: T.Scene, { heights }: Terrain) {
   const land = new T.Mesh(mesh, ground)
   land.receiveShadow = land.castShadow = true
   scene.add(land)
+  plantLakeBank(scene, terrain)
   const time = { value: 0 }
   for (const lake of [undefined, ...lakes]) {
     const y = sea + (lake?.level ?? 0)

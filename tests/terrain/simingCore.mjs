@@ -2,7 +2,7 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {createServer} from 'vite'
-import {Raycaster,Vector3,Mesh,MeshPhongMaterial,PerspectiveCamera} from 'three'
+import {Raycaster,Vector3,Mesh,MeshPhongMaterial,PerspectiveCamera,Scene,ShaderLib} from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
@@ -60,6 +60,58 @@ try{
  for(let j=0;j<26;j++)for(const d of [.25,.7])for(const t of [-1,0,1])probe(-76+t,437+2.5*(j+d))
  probe(-76,505)
  for(const [x,z] of [[0,0],[201.8,415.2]])assert.equal(coreObstacle(x,z,.43),'')
+
+ // Record the two canvas scales and actual line strokes. Both atlases
+ // must follow the survey, down to the first vertex and the dash phase.
+ const {surface}=await load('simingSurface')
+ const {egretBank}=await load('egret')
+ const {sea,lakes}=await load('simingTerrain')
+ const strokes=[]
+ globalThis.document.createElement=()=>{
+  const layer={}
+  let path=[],dash=[]
+  const ctx={
+   save(){},restore(){},translate(){},rotate(){},fillRect(){},strokeRect(){},roundRect(){},fill(){},arc(){},moveTo(){},
+   scale(a,b){layer.scale=[a,b]},
+   beginPath(){path=[]},
+   lineTo(z,x){path.push([x,z])},
+   setLineDash(parts){dash=parts},
+   stroke(){if(dash.length)strokes.push({layer,path,dash,width:this.lineWidth})}
+  }
+  layer.getContext=()=>ctx
+  return layer
+ }
+ const park=new Scene()
+ surface(park,terrain)
+ const ground=park.children.find(m=>m.material?.map?.isCanvasTexture)
+ const shader={...ShaderLib.lambert,uniforms:{}}
+ ground.material.onBeforeCompile(shader)
+ const local=shader.uniforms.gatePlan.value.image
+ assert.deepEqual(local.scale,[6.4,6.4])
+ assert(local.width*local.height<=2048*1536)
+ const markings=strokes.filter(s=>s.layer===local)
+ assert.equal(markings.length,roads.filter(r=>r.width>=8).length)
+ for(const road of roads.filter(r=>r.width>=8)){
+  const mark=markings.find(s=>s.path[0][0]===road.points[0][0]&&s.path[0][1]===road.points[0][1] &&
+     s.path.length===road.points.length&&s.path[1][0]===road.points[1][0])
+  assert(mark && mark.width>0.15 && mark.width<0.3)
+  assert.deepEqual(mark.path,road.points)
+  assert.deepEqual(mark.dash,[4,6])
+ }
+ let shoreFaces=0
+ for(const name of ['Furong_Shore_Pebbles','Furong_Shore_Grass']){
+  const bank=park.getObjectByName(name)
+  assert(bank.isInstancedMesh && bank.count>0 && bank.castShadow && bank.receiveShadow)
+  shoreFaces+=bank.count*bank.geometry.attributes.position.count/3
+  for(let i=0;i<bank.count;i++){
+   const [x,y,z]=bank.instanceMatrix.array.subarray(16*i+12,16*i+15)
+   assert(Math.abs(y-terrain.ground(x,z))<.025)
+   assert(y>sea+lakes[0].level-.04 && y<sea+lakes[0].level+.35)
+   assert(x>egretBank.x+.7 || Math.abs(z-egretBank.z)>1.26)
+  }
+ }
+ assert(shoreFaces<12000)
+ console.log({markings:markings.length,shoreFaces})
  // A still camera should not pay for another reflection pass. Moving it
  // to the other side of the district also releases the work completely.
  const pond=new Mesh(undefined,new MeshPhongMaterial())
