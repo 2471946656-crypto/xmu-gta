@@ -3,7 +3,7 @@ __pycache__/
 *.pyc
 *.blend[0-9]*
 .DS_Store
-node_modules/
+node_modules
 dist/
 .work/
 tmp/

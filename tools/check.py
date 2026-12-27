@@ -101,6 +101,10 @@ def _match_glob(rel: str, pattern: str) -> bool:
 
 def is_forbidden_path(rel: str) -> bool:
     rel = rel.replace("\\", "/")
+    # Check the index name first. A linked dependency tree may be dangling
+    # on another machine, so is_file() and directory-only ignores miss it.
+    if "node_modules" in rel.split("/"):
+        return True
     if rel.startswith("refs/"):
         if any(_match_glob(rel, pat) for pat in _ALLOWED_REFS_GLOBS):
             return _match_glob(rel, "refs/terrain/plan.png")
