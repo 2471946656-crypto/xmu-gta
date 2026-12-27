@@ -166,6 +166,8 @@ export function createLandform(pack:CampusSurvey){
     // Optional setback preserves the full road grade through tight corners.
     y=mix(y,pad.height,(1-smooth(distance/pad.transition))*
      (pad.roadBlend?smooth((d-.25)/pad.roadBlend):1))
+    // Keep rigid surveyed foundations level even if a sharedGrade ramp reaches them.
+    if(distance===0&&!pad.roadBlend)fixed=pad.height
    }
   }
   if(fixed!==undefined)y=fixed
