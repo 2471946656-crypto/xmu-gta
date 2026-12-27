@@ -56,6 +56,47 @@ for (const lane of [0, 1]) {
     for (let i = 0; i < 180; i++) stepTraffic(walker, cars, [], dt);
     assert.ok((walker.x - car.position.x) * dir > 0);
   });
+
+  test(`lane ${lane}: yield before looping into an occupied lane and restart when clear`, () => {
+    const entry = lane ? -306 : -8, exit = lane ? -7 : -307;
+    for (const fps of [20, 30, 60, 144]) {
+      for (const gap of [-2.5, 0, 4.5]) {
+        const { walker, cars } = traffic(), car = cars[lane];
+        car.position.z = exit - dir * 8;
+        car.userData.speed = 6.5;
+        const player = new Group();
+        player.position.set(car.position.x, 0, entry + dir * gap);
+        for (let i = 0; i < 3 * fps; i++) {
+          const previous = car.position.z;
+          stepTraffic(walker, cars, [player], 1 / fps);
+          assert.ok((car.position.z - previous) * dir >= 0, "wrapped onto a road user");
+          assert.ok((exit - car.position.z) * dir >= 0);
+        }
+        assert.equal(car.userData.speed, 0);
+        // A person still beside the destination, outside the lane, must not strand the car.
+        player.position.x += 2;
+        for (let i = 0; i < 3 * fps; i++) stepTraffic(walker, cars, [player], 1 / fps);
+        const travelled = (car.position.z - entry) * dir;
+        assert.ok(travelled > 0 && travelled < 15);
+        assert.ok(car.userData.speed > 0);
+      }
+    }
+  });
+
+  test(`lane ${lane}: last-frame obstruction prevents re-entry even at full speed`, () => {
+    const { walker, cars } = traffic(), car = cars[lane];
+    const entry = lane ? -306 : -8, exit = lane ? -7 : -307;
+    car.position.z = exit - dir * 0.01;
+    car.userData.speed = 6.5;
+    const player = new Group();
+    player.position.set(car.position.x, 0, entry);
+    stepTraffic(walker, cars, [player], dt);
+    assert.equal(car.position.z, exit);
+    assert.equal(car.userData.speed, 0);
+    stepTraffic(walker, cars, [], dt);
+    assert.equal(car.position.z, entry);
+    assert.ok(car.userData.speed > 0);
+  });
 }
 
 test("ten minutes of two-way traffic including wraparound at each frame rate", () => {
