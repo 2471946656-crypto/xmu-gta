@@ -213,5 +213,6 @@ export async function furongWalk(scene: T.Scene, eye: T.PerspectiveCamera) {
     return true
   }
   enter(0)
-  return { enter, frame }
+  const position: Readonly<{ x: number; z: number }> = player.root.position
+  return { enter, frame, position }
 }
