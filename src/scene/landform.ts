@@ -46,6 +46,18 @@ export function createLandform(pack:CampusSurvey){
  type Edge={a:Point,b:Point,half:number}
  const roads=new Map<number,Edge[]>(),size=48
  const cell=(x:number,z:number)=>Math.floor(x/size)*4096+Math.floor(z/size)
+ // Index the entire foundation skirt, not just the slab. Candidate
+ // order must match the authored pad list when adjacent skirts overlap.
+ const padCells=new Map<number,Pad[]>(),empty:readonly Pad[]=[]
+ for(const pad of pack.pads){
+  const [l,r,a,b]=pad.bounds,t=pad.transition
+  for(let i=Math.floor((l-t)/size);i<=Math.floor((r+t)/size);i++)
+   for(let j=Math.floor((a-t)/size);j<=Math.floor((b+t)/size);j++){
+    const key=i*4096+j
+    if(!padCells.has(key))padCells.set(key,[])
+    padCells.get(key)!.push(pad)
+   }
+ }
  const verge=19
  for(const road of pack.roads){
   const half=road.width/2,pad=half+verge+1
@@ -135,7 +147,7 @@ export function createLandform(pack:CampusSurvey){
   const grade=pack.roadGrade(x,z)
   let y=mix(grade,pack.relief(x,z),smooth((d-1)/verge))
   // A smooth skirt around the surveyed foundation keeps the building rigid.
-  for(const pad of pack.pads){
+  for(const pad of padCells.get(cell(x,z))??empty){
    const [l,r,a,b]=pad.bounds
    const dx=Math.max(l-x,0,x-r),dz=Math.max(a-z,0,z-b)
    if(dx<=pad.transition&&dz<=pad.transition)

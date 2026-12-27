@@ -1,3 +1,4 @@
+import {northwestDistrict,prepareNorthwest} from './northwest'
 import {prepareSports,sportsDistrict} from './sports'
 import {nanguangDistrict,prepareNanguang} from './nanguang'
 import {furongDistrict,prepareFurong} from './furong'
@@ -349,6 +350,7 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
  prepare(scene)
  if(d.id===nanguangDistrict.id)return prepareNanguang(scene,glazing)
  if(d.id===northeastDistrict.id)return prepareNortheast(scene,glazing)
+ if(d.id===northwestDistrict.id)return prepareNorthwest(scene,glazing)
  if(d.id===baminDistrict.id)return prepareBamin(scene,glazing)
  const sports=d.id===sportsDistrict.id,furong=d.id===furongDistrict.id,infoWest=d.id==='informatics-west',southLab=d.id===southLabDistrict.id,ocean=d.id===oceanDistrict.id,axis=d.id===axisDistrict.id,med=d.id===medDistrict.id,northCore=d.id===northCoreDistrict.id
  if(!d.parcels&&!sports&&!furong&&!infoWest&&!southLab&&!ocean&&!axis&&!med&&!northCore)return
@@ -468,6 +470,7 @@ export const districts:CampusDistrict[]=[
  southLabDistrict,
  oceanDistrict,
  northeastDistrict,
+ northwestDistrict,
  axisDistrict,
  baminDistrict,
  medDistrict,

@@ -247,6 +247,33 @@
       ]
     },
     {
+      "id": "xa-dorms-nw",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/XA_DormsNW.blend",
+      "export": "art/exports/XA_DormsNW.glb",
+      "output": "public/XA_DormsNW.glb",
+      "sources": [
+        "art/source/xa_dorms_nw.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/northwest.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Original linked apartment modules, NW dormitories, Fengting canteen and athletics ground. Plan estimates from OpenStreetMap contributors (ODbL, refs/来源.md).",
+      "license": "Project-original geometry and signs, ODbL-1.0 for derived plan data",
+      "usedBy": [
+        "src/scene/northwest.ts"
+      ]
+    },
+    {
       "id": "xmu-kit",
       "visibility": "public",
       "kind": "runtime-glb",
