@@ -5,7 +5,7 @@ import { bounds, addWalkSurface } from './site'
 import type { District } from './stream'
 import { buildingPads } from './xiangan'
 import { bays } from './bamin.json'
-import { baminWalls, inBaminWall } from './baminSite'
+import { baminWalls, inBaminWall, rangeSurface } from './baminSite'
 
 const pads=Object.fromEntries(buildingPads.map(p=>[p.id,p.height]))
 function reserve(){
@@ -14,7 +14,7 @@ function reserve(){
 }
 export const baminDistrict:District={
  id:'xa-bamin-hill',url:'/XA_BaminHill.glb',
- bounds:[[711,872,-1013,-890],[820,1100,-937,-646],[616,865,-1204,-1045]],
+ bounds:[[711,872,-1013,-890],[820,1100,-937,-646],[570,865,-1204,-1045]],
  loadRadius:158,unloadRadius:205,reserve,
  canRetry:(x,z)=>!inBaminWall(x,z,.94),
  collisions(){
@@ -30,6 +30,7 @@ export const baminDistrict:District={
     if(d<=2.54&&u<=7.415)return pads.Lakeside+.4655
     if(u<=2.005&&d<=3.46)return pads.Lakeside+(d<=3?.31:.155)
    }
+   return rangeSurface(x,z,pads.Golf)
   })
   return ()=>{detach();remove()}
  }

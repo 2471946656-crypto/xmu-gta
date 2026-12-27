@@ -4,12 +4,13 @@ use the same lake height, smoothed pads and tree contacts as the game.
 Blender X north, Y west. Local building facades face south (-X).
 """
 import json
-from math import atan2, cos, hypot, pi, sin
+from math import atan2, cos, hypot, pi, sin, tan
 from pathlib import Path
 from random import Random
 from shutil import copy2
 import sys
 from time import time_ns
+from types import SimpleNamespace
 
 import bpy as B
 from mathutils import Vector
@@ -356,37 +357,53 @@ def garden():
         wall(x,w,.41,.41,5)
 
 
-def stall():
+def stall(plan,deep):
     b=f.Batch()
-    b.box(STONE,0,0,.005,3,6.21,.062)
-    b.box(TURF,.16,1.35,.051,1.91,2.66,.035)
+    back=plan.deepBack if deep else plan.back
+    # The two radial seams meet exactly at both eaves, even on the deep bays.
+    def wedge(material,rear,front,z,h,slope=0):
+        corners=[(-1,rear),(1,rear),(1,front),(-1,front)]
+        b.add(material,[(side*(plan.radius-y)*tan(plan.step/2),y,z+dz+slope*y)
+                        for dz in (0,h) for side,y in corners],f.face6)
+    wedge(STONE,-back,plan.front,plan.deckTop-.11,.11)
+    b.box(TURF,plan.matX,plan.matY,(plan.matTop+plan.deckTop)/2,
+          plan.matWidth,plan.matDepth,plan.matTop-plan.deckTop)
     b.lathe(PLASTER,-1.36,-1.84,[(-.25,.224),(.18,.224),(.31,.164),(3.85,.137)],n=12)
+    if deep:
+        b.lathe(PLASTER,-1.43,-6.85,[(-.25,.224),(.18,.224),(.31,.164),(3.31,.137)],n=12)
     b.box(VENT,-1.39,1.33,.53,.073,2.18,.97)
     for y in (.24,2.42):
         b.box(METAL,-1.39,y,.57,.09,.097,1.12)
     b.box(METAL,-1.39,1.33,1.12,.081,2.22,.093)
     b.bar(CUT,(-1.36,-1.85,2.86),(-1.36,1.32,3.96),.161,.14)
-    b.box(PLASTER,0,0,3.97,3.095,7.53,.23,(.095,0,0))
+    wedge(PLASTER,-back,plan.front,3.855,.23,.095)
     b.box(LIGHT,0,1.3,3.94,.25,1.76,.081,(.095,0,0))
-    b.box(CUT,0,3.71,4.39,3.09,.16,.37)
+    wedge(CUT,plan.front-.14,plan.front+.02,4.16,.37)
     return b
 
 
 def driving_range():
     group='Golf'
-    for i in range(30):
-        w=1096+(i-14.5)*3
-        offset=.0025*(w-1096)**2
-        x=621.2+offset
-        a=south-atan2(.005*(w-1096),1)
-        place(group,'Tee',stall,x,w,pads[group],a)
+    plan=SimpleNamespace(**terrain['rangePlan'])
+    for i in range(plan.count):
+        angle=plan.start+(i+.5)*plan.step
+        c,s=cos(angle),sin(angle)
+        x,w=plan.x-plan.radius*c,-plan.z+plan.radius*s
+        a=south-angle
+        deep=i<plan.deepCount
+        place(group,'TeeDeep' if deep else 'Tee',lambda:stall(plan,deep),x,w,pads[group],a)
         # Preserve each aisle between the screens and rear colonnade.
         tr=f.local((x,w,0),a)
         p=tr @ Vector((-1.36,-1.84,0))
         wall(p.x,p.y,.46,.46,4)
-        for j in (-1,0,1):
-            p=tr @ Vector((-1.39,1.33+j*.73,0))
-            wall(p.x,p.y,.76,.23,1.16)
+        if deep:
+            p=tr @ Vector((-1.43,-6.85,0))
+            wall(p.x,p.y,.46,.46,3.3)
+        # Short axis-aligned bounds hug the screen as it turns through 46°.
+        length=2.28/5
+        for j in range(-2,3):
+            p=tr @ Vector((-1.39,1.33+j*length,0))
+            wall(p.x,p.y,length*c+.1*s,length*s+.1*c,1.16)
 
 
 def build():

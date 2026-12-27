@@ -1,12 +1,28 @@
 import plan from './bamin.json'
+import { rangePlan as range } from './baminPads'
 
 export const baminWalls=plan.walls as [number,number,number,number,number][]
 export function inBaminWall(x:number,z:number,r:number){
- if(x<607-r||x>1100+r||z> -645+r||z< -1206-r)return false
+ if(x<570-r||x>1100+r||z> -645+r||z< -1206-r)return false
  return baminWalls.some(([l,h,a,b])=>{
   const dx=Math.max(l-x,0,x-h),dz=Math.max(a-z,0,z-b)
   return dx*dx+dz*dz<r*r
  })
+}
+
+// Invert the radial placement in driving_range, then test in the
+// selected bay's local frame. The floor edges are straight chords.
+export function rangeSurface(x:number,z:number,base:number){
+ if(x<571||x>631||z< -1174||z> -1083)return
+ const dx=range.x-x,dz=range.z-z
+ const angle=Math.atan2(dz,dx)-range.start
+ const i=Math.floor(angle/range.step)
+ if(i<0||i>=range.count)return
+ const delta=(i+.5)*range.step-angle,r=Math.hypot(dx,dz)
+ const u=r*Math.sin(delta),v=range.radius-r*Math.cos(delta)
+ if(v>range.front||v< -(i<range.deepCount?range.deepBack:range.back))return
+ const mat=Math.abs(u-range.matX)<=range.matWidth/2&&Math.abs(v-range.matY)<=range.matDepth/2
+ return base+(mat?range.matTop:range.deckTop)
 }
 
 export const baminPaths=[
@@ -19,9 +35,19 @@ export function drawBaminPaths(c:CanvasRenderingContext2D){
  c.save()
  c.fillStyle='#0000eb'
  for(const [x,w,l,d] of [[711,891,87,121],[808,936,63,78],[1046,658,23,36],[907,777,9,18],
-    [690,905,26,9],[712,1012,127,22],[793,944,17,36],[617,1035,15,109]]){
+    [690,905,26,9],[712,1012,127,22],[793,944,17,36]]){
   c.fillRect(x,-w-d,l,d)
  }
+ // Narrow apron around the deck, including the deeper east end.
+ c.beginPath()
+ const edge=(i:number,r:number)=>{
+  const a=range.start+i*range.step
+  c.lineTo(range.x-r*Math.cos(a),range.z-r*Math.sin(a))
+ }
+ for(let i=0;i<=range.count;i++)edge(i,range.radius-range.front-1)
+ for(let i=range.count;i>=range.deepCount;i--)edge(i,range.radius+range.back+1)
+ for(let i=range.deepCount;i>=0;i--)edge(i,range.radius+range.deepBack+1)
+ c.fill()
  c.lineWidth=3.1
  c.strokeStyle=c.fillStyle
  for(const path of baminPaths){
