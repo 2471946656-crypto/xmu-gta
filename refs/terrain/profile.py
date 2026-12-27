@@ -10,14 +10,20 @@ import matplotlib as mpl
 mpl.use('Agg')
 import matplotlib.pyplot as plt
 from matplotlib import font_manager
+if __package__:
+    from .xiangan_projection import ORIGIN, METRES_PER_DEGREE
+else:
+    from xiangan_projection import ORIGIN, METRES_PER_DEGREE
 base=Path(__file__).parent
 root=base.parents[1]
 dsm=np.asarray(Image.open(base/'cop30.tif')).astype(float)
 hist=np.frombuffer(gzip.open(base/'N24E118.hgt.gz','rb').read(),dtype='>i2').reshape(3601,3601).astype(float)
-origin=[(25-24.6105523)*3600,.31505555*3600]
+lat,lon=ORIGIN
+sx,sz=METRES_PER_DEGREE
+origin=[(25-lat)*3600,round(lon-118,8)*3600]
 def sample(data,n,e):
     n,e=np.broadcast_arrays(n,e)
-    return map_coordinates(data,[origin[0]-n*(3600/110781),origin[1]+e*(3600/101248)],order=1)
+    return map_coordinates(data,[origin[0]-n*(3600/sx),origin[1]+e*(3600/sz)],order=1)
 x=np.arange(-2400,3150,30);z=np.arange(-3150,2100,30)
 N,E=np.meshgrid(x,z)
 raw=sample(dsm,N,E)
@@ -70,7 +76,7 @@ ax=fig.add_subplot(spec[2,:]);ax.set_facecolor('#f9f9f4')
 r=np.arange(0,358,2)
 ranges=np.vstack([sample(dsm,k,-r) for k in [-15,0,15]])
 ax.fill_between(r,ranges.min(axis=0),ranges.max(axis=0),color='#97a9a0',alpha=.24,label='中心线两侧 15 m 采样范围')
-m=np.arange(0,358,101248/3600)
+m=np.arange(0,358,sz/3600)
 ax.plot(m,sample(dsm,0,-m),'o--',color='#4a7968',ms=5,lw=1.25,label='Copernicus GLO-30 中线插值')
 ax.plot(r,sample(hist,0,-r),':',color='#9a8361',lw=1.55,label='Mapzen 早期地表参考')
 ax.plot(r,datum+road(r),color='#d74a31',lw=2.9,label='游戏路面估计曲线')

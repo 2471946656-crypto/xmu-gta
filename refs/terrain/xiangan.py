@@ -8,6 +8,11 @@ from xml.etree import ElementTree as ET
 from shapely import LineString, Polygon, line_merge, MultiLineString, set_precision
 from shapely.geometry.polygon import orient
 
+if __package__:
+    from .xiangan_projection import local
+else:
+    from xiangan_projection import local
+
 ROOT = Path(__file__).resolve().parents[2]
 OUTPUT = ROOT / "src/scene/xiangan.json"
 # Full carriageway widths in metres. The gate uses site.ts, others are estimates.
@@ -36,8 +41,7 @@ GATE = {
 def load(path):
     osm = ET.parse(path)
     nodes = {
-        n.get("id"): (round((float(n.get("lat")) - 24.6105523) * 110781, 1),
-                      round((float(n.get("lon")) - 118.31505555) * 101248, 1))
+        n.get("id"): local(float(n.get("lat")), float(n.get("lon")))
         for n in osm.findall("node")
     }
     if GATE.keys() - nodes.keys():

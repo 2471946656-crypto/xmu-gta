@@ -26,7 +26,9 @@ test -s .work/xiangan.osm || curl -fLSs 'https://api.openstreetmap.org/api/0.6/m
 
 ## 定位、取舍与误差
 
-以东门两节点 [13457263758](https://www.openstreetmap.org/node/13457263758) 和 [13457263759](https://www.openstreetmap.org/node/13457263759) 的中点为原点。沿用 `profile.py` 的局部比例，X = (纬度 − 24.6105523) × 110781，Z = (经度 − 118.31505555) × 101248，单位米，正向分别为北和东。0.1 米为存储步长，实际平面精度未经实测。早期 `osm-inspect.py` 使用另一参考点，仅作旧切片巡查。
+以东门两节点 [13457263758](https://www.openstreetmap.org/node/13457263758) 和 [13457263759](https://www.openstreetmap.org/node/13457263759) 的中点为原点。投影常数统一取自 [xiangan_projection.py](xiangan_projection.py)。X = (纬度 − 24.6105523) × 110781，Z = (经度 − 118.31505555) × 101248，单位米，正向分别为北和东。0.1 米为存储步长，实际平面精度未经实测。
+
+用 `python3 refs/terrain/osm-inspect.py .work/xiangan.osm` 巡查上面的切片。省略路径时仍读取脚本旁的 `east.osm`。两门柱在游戏坐标中约为 (0, −2.0) 和 (0, 2.0)。旧巡查脚本以 (24.610522, 118.315232) 为原点，旧读数换到游戏坐标需将 X 减约 3.36 米、Z 加约 17.87 米。接入校外道路时优先从原始经纬度重投影，已有地形和建筑沿用游戏原点，无需平移。
 
 | 要素 | 数据依据与处理 |
 | --- | --- |

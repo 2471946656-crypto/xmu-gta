@@ -1,7 +1,14 @@
 import xml.etree.ElementTree as ET,numpy as np
-tree=ET.parse('refs/terrain/east.osm')
-origin=np.array([24.6105523,118.3150555])
-scale=np.array([110781,101248])
+import sys
+from pathlib import Path
+
+root=Path(__file__).resolve().parents[2]
+sys.path.insert(0,str(root))
+from refs.terrain.xiangan_projection import ORIGIN, METRES_PER_DEGREE
+
+tree=ET.parse(root/'refs/terrain/east.osm')
+origin=np.array(ORIGIN)
+scale=np.array(METRES_PER_DEGREE)
 pts={n.get('id'):(np.array([float(n.get(k)) for k in ['lat','lon']])-origin)*scale for n in tree.findall('node')}
 def local(n):
  return np.stack([pts[e.get('ref')] for e in n.findall('nd')])

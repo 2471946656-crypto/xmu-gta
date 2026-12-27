@@ -7,11 +7,16 @@ import json
 from pathlib import Path
 import xml.etree.ElementTree as ET
 
+if __package__:
+    from . import xiangan_projection as xa
+else:
+    import xiangan_projection as xa
+
 ROOT = Path(__file__).resolve().parents[2]
 # Coordinates match the existing Xiang'an and Siming projection constants.
 # The main gate axis at Sepang starts on the centre node of the entrance loop.
 SITES = {
-    'xiangan': (24.6105523, 118.31505555, 110781, 101248),
+    'xiangan': (*xa.ORIGIN, *xa.METRES_PER_DEGREE),
     'siming': (24.43978285, 118.0885496, 110778, 101418),
     'malaysia': (2.8294401, 101.7040431, 110577, 111184),
 }
