@@ -177,7 +177,7 @@ const controls = stops.map(([label, x, z, u, v, w]) => {
   const button = document.createElement('button')
   button.textContent = label
   button.onclick = () => {
-    for (const b of controls) b.setAttribute('aria-pressed', String(b === button))
+    markStop(button)
     orbit.enabled = true
     walk.enter(0)
     birdFocus = x === egretView.x && z === egretView.z
@@ -189,6 +189,10 @@ const controls = stops.map(([label, x, z, u, v, w]) => {
   hud.querySelector('nav')!.append(button)
   return button
 })
+function markStop(button: HTMLButtonElement) {
+  for (const item of Array.from(hud.querySelectorAll('nav button')))
+    item.setAttribute('aria-pressed', String(item === button))
+}
 function floor(x: number, z: number) {
   const level = lakes.find((l) => contains(l.points, x, z))?.level ?? 0
   return Math.max(sea + level, terrain.ground(x, z))
@@ -201,8 +205,7 @@ for (const [name, side] of [
   const button = document.createElement('button')
   button.textContent = name
   button.onclick = () => {
-    for (const item of Array.from(hud.querySelectorAll('nav button')))
-      item.setAttribute('aria-pressed', String(button === item))
+    markStop(button)
     orbit.enabled = false
     walk.enter(side)
   }
@@ -222,6 +225,7 @@ function animate(ms: number) {
   previous = ms
   time.value = ms / 1000
   if (walk.frame(ms / 1000, dt, mode)) {
+    transit(walk.position.x, walk.position.z)
     rain.visible = false
     if (!sun.shadow.map || camera.position.distanceTo(sun.target.position) > 48) {
       sun.target.position.copy(camera.position)
