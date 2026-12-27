@@ -1,4 +1,5 @@
 import { malaysiaLand as land } from './malaysiaTerrain'
+import { gardenObstacle } from './sepangGardens'
 import axis from './MY_CentralAxis.json'
 import halls from './MY_LifeDorms.json'
 import sport from './MY_AcademicSports.json'
@@ -6,10 +7,74 @@ import sport from './MY_AcademicSports.json'
 export const plans = [axis, halls, sport]
 const walls = plans.flatMap((p) => p.walls)
 const stairs = plans.flatMap((p) => p.stairs)
+
+// The garden bench assembly spans 28.28 m. Set it alongside B3 rather
+// than across the centre of the covered walk. Leave the gaps walkable.
+export const gardenSeatShift = { x: -3, y: -0.08, z: 11 }
+for (let i = -2; i <= 2; i++)
+  walls.push([320 + gardenSeatShift.x, -144 + gardenSeatShift.z + i * 6, 1.22, 4.28])
+
+// my_academic_sports.py places the third 22 m court at z=311..333,
+// across the pool deck (327) and water (330). Keep the 28 x 16 m
+// markings and trim the extra apron from 3 m to 2 m on either side.
+// Leave the 4.8 m hall walk at z=303 open and 1.5 m before the deck.
+export const courtHalfDepth = 10
+export const courts = [
+  { source: 270, z: 268 },
+  { source: 296, z: 290.5 },
+  { source: 322, z: 315.5 },
+]
+const playingSurfaces = [
+  [103, 305, 60, 44, -1.08], [103, 305, 49, 30.5, -1.02],
+  [230, 355, 15.5, 28, -0.83],
+]
+for (const { z } of courts) {
+  playingSurfaces.push([229, z, 15.5, courtHalfDepth, -0.815])
+  for (const s of [-1, 1]) walls.push([229 + s * 13, z, 0.13, 0.13])
+}
+for (const s of [-1, 1]) {
+  for (let lane = -4; lane <= 4; lane++) walls.push([230 + lane * 2.5, 355 + s * 25.65, 0.88, 0.84])
+  for (const post of [-3.66, 3.66]) walls.push([103 + s * 48, 305 + post, 0.12, 0.12])
+}
+
+// Each arcade in art/source/sepang.py consists of 4 m bays, 4.22 m
+// across, with a slab top 55 mm above its own datum. B3 spans a slope.
+// Centre X/Z, half extents, top elevation.
+const slabs = [
+  ...playingSurfaces,
+  [176, -56, 2.11, 14, 2.155], [176, 12, 2.11, 14, 2.155],
+  [279, -151, 10, 2.11, 2.155], [326, -151, 12, 2.11, 2.155],
+  [300, 311, 2.11, 48, -0.395],
+  [419, 330, 6, 2.11, 1.305], [481, 326, 6, 2.11, 1.305],
+  [424, 251, 6, 2.11, 1.305], [481, 169, 6, 2.11, 1.305],
+  [556, 182, 6, 2.11, 1.305], [495, 255, 2.11, 20, 1.305],
+]
+// The same generator exports the main wing wall 0.15 m outside the
+// facade. Its plinth projects 2.85 m below the covered walk, 0.30 m
+// on the short sides. Pool and sports hall walls have no matching wing.
+for (const plan of plans) {
+  for (const [x, z, w, d] of plan.walls) {
+    if (w < 8 || d < 8) continue
+    const wing = plan.labels.find(([, a, b]) => b === z && Math.abs(x - w / 2 - 2.91 - Number(a)) < 0.001)
+    if (wing) slabs.push([x, z, w / 2 + 2.7, d / 2 + 0.15, Number(wing[3]) - 3.68])
+  }
+}
+
 export const palms: number[][] = []
 export function obstruction(x: number, z: number, r = 0.36) {
+  return gardenObstacle(x, z, r) ? '景观设施' : siteObstacle(x, z, r)
+}
+function siteObstacle(x: number, z: number, r: number) {
   const obstacle = land.blocked(x, z, r)
   if (obstacle) return obstacle
+  // Keep the open side of the stage walkable, including the bevel.
+  const dx = x - 417, dz = z + 99
+  if (Math.abs(dx) <= 14 + r && Math.abs(dz) <= 14 + r) {
+    if (Math.abs(dx - 4) < 0.47 + r && Math.abs(Math.abs(dz) - 6) < 0.47 + r) return '灯柱'
+    const radius = Math.hypot(dx, dz)
+    if (radius > 9 - r && radius < 12.72 + r && Math.abs(Math.atan2(dz, -dx)) < 1.2 + r / 9)
+      return '看台'
+  }
   if (walls.some(([a, b, w, d]) => Math.abs(x - a) < w / 2 + r && Math.abs(z - b) < d / 2 + r)) return '建筑'
   if (palms.some(([a, b]) => Math.hypot(x - a, z - b) < r + 0.29)) return '树池'
   return ''
@@ -17,23 +82,35 @@ export function obstruction(x: number, z: number, r = 0.36) {
 for (let x = 24; x <= 150; x += 12)
   for (const side of [-1, 1]) {
     const z = -0.137 * x + side * 17
-    if (!obstruction(x, z, 2) && land.roadDistance(x, z) > 2) palms.push([x, z])
+    if (!siteObstacle(x, z, 2) && land.roadDistance(x, z) > 2) palms.push([x, z])
   }
 for (let x = 44; x < 590; x += 14)
   for (let z = -242; z < 384; z += 14) {
     const d = land.waters[0].distance(x, z, 20)
     if (!((d > 4 && d < 18) || (x > 381 && x < 590 && (z === 122 || z === 206 || z === 304)))) continue
-    if (!obstruction(x, z, 3.2) && land.roadDistance(x, z) > 2) palms.push([x, z])
+    // Continue the palm row behind the stage instead of planting on it.
+    const plantingZ = Math.hypot(x - 417, z + 99) < 14 ? -113 : z
+    if (!obstruction(x, plantingZ, 3.2) && land.roadDistance(x, plantingZ) > 2) palms.push([x, plantingZ])
   }
 export function floor(x: number, z: number) {
+  // The stage has a 40-sided rim with a 6 cm bevel on its last 30 cm.
+  const dx = x - 417, dz = z + 99
+  if (Math.abs(dx) <= 9.4 && Math.abs(dz) <= 9.4) {
+    const half = Math.PI / 40
+    const angle = (Math.abs(Math.atan2(dz, dx)) % (2 * half)) - half
+    const radius = (Math.hypot(dx, dz) * Math.cos(angle)) / Math.cos(half)
+    if (radius <= 9.4) return 1.28 - 0.2 * Math.max(0, radius - 9.1)
+  }
+  let support = -Infinity
+  for (const [a, b, rx, rz, top] of slabs)
+    if (Math.abs(x - a) <= rx && Math.abs(z - b) <= rz) support = Math.max(support, top)
   for (const [a, b, sign, n, y] of stairs) {
     const run = (x - a) * sign
+    // The last B3 bay overlaps the bottom treads at B4.
     if (Math.abs(z - b) <= 10 && run >= 0 && run < 0.4 * n)
-      return y + 0.15 * (n - Math.floor(run / 0.4)) + 0.01
-    if (Math.abs(z - b) < (b === -22 ? 24 : 32) && run < 0 && run >= -2.9) return y + 0.15 * n + 0.04
+      return Math.max(support, y + 0.15 * (n - Math.floor(run / 0.4)) + 0.01)
   }
-  if (Math.hypot(x - 417, z + 99) < 9.4) return 1.28
-  return land.height(x, z)
+  return support === -Infinity ? land.height(x, z) : support
 }
 export const stops: [string, number, number, number, number][] = [
   ['正门', -10, 0, 0, 0.13],

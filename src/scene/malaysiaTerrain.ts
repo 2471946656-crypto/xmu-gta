@@ -47,11 +47,16 @@ export const malaysia: CampusSurvey = {
     { id: 'axis', bounds: [110, 242, -220, 172], height: 2.1, transition: 30 },
     { id: 'lab-court', bounds: [243, 314, -182, -108], height: 2.1, transition: 18 },
     { id: 'B4', bounds: [336, 376, -192, -112], height: 1.32, transition: 17 },
+    // Level the paved approach across B3, then taper before the B4 treads.
+    { id: 'B3-walk', bounds: [314, 332, -156, -146], height: 2.1, transition: 4 },
     { id: 'pitch', bounds: [43, 163, 261, 382], height: -1.15, transition: 35 },
     { id: 'courts', bounds: [211, 287, 256, 386], height: -0.9, transition: 28 },
     { id: 'B1', bounds: [303, 362, 253, 376], height: -0.45, transition: 15 },
     { id: 'east-halls', bounds: [389, 586, 126, 370], height: 1.25, transition: 24 },
     { id: 'west-halls', bounds: [445, 591, -244, 118], height: 1.25, transition: 25 },
+    // Grade the full 2 m cells under the stage and its stone seating. The
+    // shoreline still eases down to the lake after the foundation pass.
+    { id: 'music', bounds: [402, 430, -113, -85], height: 1.12, transition: 8 },
   ],
 }
 

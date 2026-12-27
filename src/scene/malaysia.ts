@@ -1,6 +1,6 @@
 // The Sepang campus owns this document's only WebGL context.
 import * as T from 'three'
-import { dressBay, promenade } from './sepangFinish'
+import { dressBay, promenade, lakeFinish } from './sepangFinish'
 import { groundTiles, sepangBatches } from './sepangBatches'
 import {
   world,
@@ -29,16 +29,11 @@ const lawn = promenade()
 world.add(groundTiles(lawn))
 const water = land.waters[0]
 const outline = new T.Shape(water.points.map(([x, z]) => new T.Vector2(x, -z)))
-const ripples = new T.MeshStandardMaterial({
-  color: 0x237a7c,
-  roughness: 0.175,
-  metalness: 0.32,
-  side: T.DoubleSide,
-  envMapIntensity: 1.4,
-})
+const ripples = lakeFinish()
 const lake = new T.Mesh(new T.ShapeGeometry(outline), ripples)
 lake.rotation.x = -Math.PI / 2
 lake.position.y = water.level
+lake.receiveShadow = true
 world.add(lake)
 const [models, player] = await Promise.all([assets, playerPromise])
 world.add(player.root)

@@ -20,6 +20,7 @@ for (const plan of plans)
     }
 // Tie the three surveyed road ends together with a paved foot crossing.
 // This is a surface treatment, not a change to the vehicle road survey.
+path(-7.5, 0, 8.5, 4.2) // arrival apron, through the middle gate opening
 path(23.5, -2.5, 3.6, 9.8)
 path(155.5, -22, 26.5, 24)
 path(481.5, 230, 78.5, 4)
