@@ -72,6 +72,24 @@ try{
   world.updateMatrixWorld(true)
   const plot=world.getObjectByName('nanguang-life')
   assert.ok(plot)
+  const details=plot.getObjectByName('Market display cases and pendants')
+  const close={position:new Vector3(278,5,-263)}
+  details.update(close)
+  const fixture=details.children[0],active=fixture.count
+  assert.equal(active,518)
+  assert.ok(fixture.visible&&!fixture.castShadow)
+  const marketHeight=pads.find(p=>p.id==='Nanguang_Market').height
+  const atDistance=d=>details.update({position:new Vector3(290+d,marketHeight,-279.6)})
+  atDistance(81)
+  assert.equal(fixture.count,active)
+  atDistance(83)
+  assert.equal(fixture.count,0)
+  assert.equal(fixture.visible,false)
+  atDistance(71)
+  assert.equal(fixture.count,0)
+  atDistance(69)
+  assert.equal(fixture.count,active)
+  console.log({fixtures:active,total:fixture.instanceMatrix.count})
   assert.equal(nanguangActive.value,1)
   let draws=0,instances=0,triangles=0,disposals=0
   plot.traverse(node=>{

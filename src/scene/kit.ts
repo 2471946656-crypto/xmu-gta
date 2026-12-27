@@ -1,6 +1,6 @@
 import * as T from 'three'
-import { loader, prepare, normalSurfaces, sheet, world } from './engine'
-import { lampPosts, streetUsers } from './jingxianLights'
+import { loader, prepare, darkness, normalSurfaces, sheet, world } from './engine'
+import { lampPosts, streetUsers, receiveLampLight } from './jingxianLights'
 import { elevation } from './terrain'
 import { bounds, level } from './site'
 import { moduleWidth, registerSpeedBump } from './surface_physics'
@@ -135,6 +135,17 @@ export async function jingxianKit() {
     )
   }
   const district = await scatterKit(items, level, { recoverOnLoad: true, tagPrefix: jingxianKitPrefix })
+  // Reuse the paving footprint for the metal fittings and benches. Each
+  // district owns its materials and several instance batches can share one.
+  const illuminated = new Set<T.MeshStandardMaterial>()
+  for (const obj of district.root.children) {
+    if (!(obj instanceof T.InstancedMesh)) continue
+    const m = obj.material
+    if (!(m instanceof T.MeshStandardMaterial) || illuminated.has(m)) continue
+    if (!/^(KitBronze|Brass|KitTeak|KitPaving)$/.test(m.name)) continue
+    receiveLampLight(m, darkness, true)
+    illuminated.add(m)
+  }
   streetUsers.value++
   const detached = () => {
     district.root.removeEventListener('removed', detached)

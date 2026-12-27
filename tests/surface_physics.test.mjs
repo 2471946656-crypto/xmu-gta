@@ -81,14 +81,14 @@ test('kit recovery is local and disposal rolls back even a partial load', async 
         if (id.endsWith('/src/scene/engine.ts')) return `
           import { Scene, MathUtils } from 'three'
           export const { clamp, lerp } = MathUtils, ramp = t => clamp(t, 0, 1)
-          export const world = new Scene(), loader = {}, normalSurfaces = {}
+          export const world = new Scene(), loader = {}, normalSurfaces = {}, darkness = {value:0}
           export const prepare = o => o, sheet = () => null
         `
       },
     }],
   })
   t.after(() => vite.close())
-  const { loader, world } = await vite.ssrLoadModule('/src/scene/engine.ts')
+  const { loader, world, darkness } = await vite.ssrLoadModule('/src/scene/engine.ts')
   loader.loadAsync = loadKit
   const { jingxianKit, scatterKit } = await vite.ssrLoadModule('/src/scene/kit.ts')
   const { obstacle, walls, level } = await vite.ssrLoadModule('/src/scene/site.ts')
@@ -107,6 +107,24 @@ test('kit recovery is local and disposal rolls back even a partial load', async 
   assert.equal(shader.uniforms.streetUsers, streetUsers)
   assert.match(shader.fragmentShader, /lampNight > 0.0 && streetUsers > 0.0/)
   const spots = shader.uniforms.lampHeads.value
+  // Check the actual GLB materials. A kit may use the same bronze on
+  // several meshes, but only one light pass belongs on that material.
+  const lit = new Set()
+  for (const { material } of street.root.children) {
+    const program = { ...ShaderLib.standard, uniforms: {} }
+    material.onBeforeCompile(program)
+    if (!program.uniforms.lampHeads) continue
+    lit.add(material.name)
+    assert.equal(program.uniforms.lampHeads.value, spots)
+    assert.equal(program.uniforms.lampNight, darkness)
+    assert.equal(program.uniforms.streetUsers, streetUsers)
+    assert.equal(program.fragmentShader.match(/uniform vec2 lampHeads/g)?.length, 1)
+    assert.match(program.vertexShader, /modelMatrix \* instanceMatrix/)
+    assert.doesNotMatch(program.fragmentShader, /float shaft =/)
+  }
+  assert.ok(lit.has('KitBronze') && lit.has('KitTeak') && lit.has('Brass'))
+  assert.ok(!lit.has('SpotGlass'))
+  assert.match(shader.fragmentShader, /float shaft =/)
   const glass = street.root.children.find((mesh) => mesh.material.name === 'SpotGlass')
   assert.ok(glass)
   assert.equal(glass.count, 4)
