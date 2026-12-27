@@ -277,6 +277,48 @@ class CollabTests(unittest.TestCase):
             self.assertTrue(any("identity field" in e for e in bad["errors"]))
             self.assertTrue(any("disallowed file type" in e for e in bad["errors"]))
 
+    def test_verify_checks_identity_fields_in_reports_and_extra_json(self):
+        with tempfile.TemporaryDirectory() as td:
+            sub = Path(td)
+            meta = {"schemaVersion": 1, "taskId": "glb-check", "toolVersions": {},
+                    "platform": "linux-x86_64", "outputs": [{"path": "check.json"}]}
+            (sub / "result.json").write_text(json.dumps(meta), encoding="utf-8")
+            report = sub / "check.json"
+            report.write_text(json.dumps({"devices": [{"HostName": "private-device"}]}), encoding="utf-8")
+            extra = sub / "logs" / "extra.JSON"
+            extra.parent.mkdir()
+            extra.write_text(json.dumps([{"username": "private-account"}]), encoding="utf-8")
+
+            result = collab.verify_submission(sub)
+            self.assertFalse(result["ok"])
+            self.assertTrue(any("check.json" in e and "HostName" in e for e in result["errors"]))
+            self.assertTrue(any("logs/extra.JSON" in e and "username" in e for e in result["errors"]))
+            self.assertNotIn("private-", json.dumps(result))
+
+            report.write_text(json.dumps({"devices": [{"model": "GPU"}]}), encoding="utf-8")
+            extra.write_text("{}", encoding="utf-8")
+            clean = collab.verify_submission(sub)
+            self.assertTrue(clean["ok"], clean["errors"])
+            self.assertEqual(clean["warnings"], ["undeclared extra file in submission: logs/extra.JSON"])
+
+            report.write_text("{", encoding="utf-8")
+            invalid = collab.verify_submission(sub)
+            self.assertEqual(len(invalid["errors"]), 1)
+            self.assertIn("check.json: invalid JSON", invalid["errors"][0])
+
+    def test_verify_scans_large_json_reports_for_personal_paths(self):
+        with tempfile.TemporaryDirectory() as td:
+            sub = Path(td)
+            meta = {"schemaVersion": 1, "taskId": "glb-check", "toolVersions": {},
+                    "platform": "linux-x86_64", "outputs": [{"path": "check.json"}]}
+            (sub / "result.json").write_text(json.dumps(meta), encoding="utf-8")
+            report = {"notes": "x" * (2 * 1024 * 1024), "source": "/" + "home/" + "example/render"}
+            (sub / "check.json").write_text(json.dumps(report), encoding="utf-8")
+            result = collab.verify_submission(sub)
+            self.assertFalse(result["ok"])
+            self.assertTrue(any("check.json" in e and "home directory" in e for e in result["errors"]))
+            self.assertNotIn(report["source"], json.dumps(result))
+
     def test_verify_submission_requires_every_expected_output(self):
         with tempfile.TemporaryDirectory() as td:
             catalog = Path(td) / "catalog.json"
