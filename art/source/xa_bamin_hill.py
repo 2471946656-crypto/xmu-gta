@@ -4,12 +4,13 @@ use the same lake height, smoothed pads and tree contacts as the game.
 Blender X north, Y west. Local building facades face south (-X).
 """
 import json
-from math import atan2, cos, hypot, pi, sin
+from math import atan2, cos, hypot, pi, sin, tan
 from pathlib import Path
 from random import Random
 from shutil import copy2
 import sys
 from time import time_ns
+from types import SimpleNamespace
 
 import bpy as B
 from mathutils import Vector
@@ -27,6 +28,16 @@ links, walls = {},[]
 terrain = json.loads((f.ROOT/'.work/bamin-ground.json').read_text())
 pads = terrain['pads']
 south = -pi/2
+
+# Keep the entrance on the original south line. The upper floors step
+# back from the single-storey glazed podium seen in the completion photos.
+front, tower_back, podium_back = 725, 765, 790
+tower_center = (front+tower_back)/2
+half = (tower_back-front)/2
+extension = podium_back-tower_back
+# Keep the north eave on the survey line but set the columns back a
+# metre so the footpath beside the ramp rail stays over two metres wide.
+setback = 1
 
 # The fifth bay stops at the brick return, not at a full module.
 # Share these openings with the distance-filtered shades in bamin.ts.
@@ -62,9 +73,9 @@ def window(b,x,y,z,width,h,n=3):
 
 def engineering_floor(top):
     b=f.Batch()
-    b.box(STONE,0,0,2.19,109.8,58,4.38)
+    b.box(STONE,0,0,2.19,109.8,2*half,4.38)
     for side in (-1,1):
-        b.tr=f.local((0,29*side,0),0 if side<0 else pi)
+        b.tr=f.local((0,half*side,0),0 if side<0 else pi)
         for j in (-1,1):
             for pier,bay in zip(piers,bays):
                 x=j*bay['center']
@@ -89,56 +100,116 @@ def engineering_floor(top):
                 window(b,j*(brick_edge+54.9)/2,0,.91,54.9-brick_edge-.89,2.86,5)
         b.tr=f.local((54.9*side,0,0),side*pi/2)
         for k in range(8):
-            x=(k-3.5)*7.25
-            b.box(BRICK,x,-.17,2.19,4.78,.72,4.38)
-            window(b,x+3.23,0,.28,1.62,3.78,2)
-            b.box(CUT,x+3.23,-.32,.08,1.72,.79,.23)
+            x=(k-3.5)*half/4
+            if k in (3,4):
+                # Pale central return between the narrow red end walls.
+                b.box(PLASTER,x,-.05,2.19,5,.26,4.38)
+                window(b,x,-.19,.81,2.75,3.12,2)
+                b.box(PLASTER,x,-.33,.4,5,.62,.77)
+            else:
+                sign=1 if x>0 else -1
+                b.box(BRICK,x+.8*sign,-.17,2.19,3.33,.72,4.38)
+                window(b,x-1.65*sign,0,.28,1.34,3.78,2)
+                b.box(CUT,x-1.65*sign,-.32,.08,1.62,.79,.23)
     return b
+
+
+def podium_bays(b,width,count,entry=None):
+    # Local -Y faces out. Stone plinth, red pilasters, glazed doors and
+    # overlapping white louvres under the continuous roof edge.
+    pitch=width/count
+    for k in range(count):
+        x=(k-(count-1)/2)*pitch
+        door=k==entry
+        sill=.09 if door else .91
+        window(b,x,-.12,sill,pitch-.97,4.7-sill,4)
+        if door:
+            b.box(CUT,x,-1.06,4.51,pitch-.48,2.16,.2)
+            b.box(LIGHT,x,-1.76,4.385,pitch-.97,.135,.06)
+            for s in (-1,1):
+                b.box(METAL,x+s*.17,-.26,1.24,.062,.21,1.05)
+        else:
+            b.box(MASON,x,-.17,.4,pitch-.74,.59,1)
+        b.box(VENT,x,-.16,5.46,pitch-.83,.21,1.53)
+        for j in range(6):
+            b.box(PLASTER,x,-.4,4.85+j*.236,pitch-.81,.38,.109,(-.24,0,0))
+        b.box(CUT,x,-.27,6.27,pitch-.72,.67,.17)
+    for k in range(count+1):
+        x=(k-count/2)*pitch
+        b.box(STONE,x,-.32,.34,1.04,.86,1.03)
+        b.box(BRICK,x,-.31,3.57,.92,.77,5.58)
+        b.box(CUT,x,-.34,6.47,1.06,.87,.29)
+        for z in (1.21,5.98):
+            b.box(PLASTER,x,-.71,z,.24,.06,.31)
+        b.box(METAL,x,-.69,3.54,.056,.032,4.08)
+
+
+def podium_roof(b):
+    b.box(PLASTER,0,half+extension+setback+.96,7.26,112.12,.58,.2)
+    for side in (-1,1):
+        b.box(PLASTER,55.77*side,half+(extension+setback)/2,7.26,.58,extension+setback+1.34,.2)
+    # Two raised banks of framed roof lights behind the tower.
+    for x in (-29,29):
+        y=half+extension/2
+        b.box(CUT,x,y,7.4,32.6,14.6,.46)
+        b.box('Rooflight',x,y,7.65,32,14,.16)
+        for j in range(-8,9):
+            b.box(METAL,x+j*2,y,7.77,.12,14.22,.14)
+        for j in range(-2,3):
+            b.box(PLASTER,x,y+j*3.5,7.84,32.23,.13,.12)
 
 
 def engineering_base():
     b=f.Batch()
-    b.box(STONE,0,0,3.31,110,58,7.85)
-    b.box(CUT,0,0,6.94,111.84,60.2,.64)
-    b.box(MASON,0,0,.34,110.25,58.24,1.31)
+    depth=podium_back-front
+    b.box(STONE,0,extension/2,3.31,110,depth,7.85)
+    b.box(CUT,0,(extension+setback)/2,6.94,111.84,depth+setback+2.2,.64)
+    b.box(MASON,0,0,.34,110.25,2*half+.24,1.31)
     for side in (-1,1):
-        b.tr=f.local((0,29*side,0),0 if side<0 else pi)
-        for k in range(-6,7):
-            x=k*8.23
-            window(b,x,-.135,.17 if not k else .86,6.71,5.34,4)
-            b.box(CUT,x-4.11,-.38,3.38,.94,1,6.85)
+        if side<0:
+            b.tr=f.local((0,-half,0))
+            for k in range(-6,7):
+                x=k*8.23
+                window(b,x,-.135,.17 if not k else .86,6.71,5.34,4)
+                b.box(CUT,x-4.11,-.38,3.38,.94,1,6.85)
+        else:
+            b.tr=f.local((0,half+extension,0),pi)
+            podium_bays(b,109,13)
         b.tr=f.local((55*side,0,0),side*pi/2)
-        for k in range(7):
-            x=(k-3)*8.17
-            window(b,x,-.145,1.18,5.74,4.75,4)
-            b.box(STONE,x-3.82,-.319,3.38,1.11,.99,6.83)
+        for k in range(4):
+            x=(k-1.5)*half/2
+            window(b,x,-.145,1.18,6.71,4.75,4)
+            b.box(STONE,x-4.46,-.319,3.38,1.11,.99,6.83)
+        b.tr=f.local((55*side,half+extension/2,0),side*pi/2)
+        podium_bays(b,extension-.96,3,0 if side>0 else 2)
     b.tr=None
+    podium_roof(b)
     # Open central porte-cochere with two perforated red screens.
-    b.box(PLASTER,0,-33.57,6.97,37.8,10.61,1.14)
-    b.box(CUT,0,-33.44,6.32,36.28,10.28,.32)
+    b.box(PLASTER,0,-half-4.57,6.97,37.8,10.61,1.14)
+    b.box(CUT,0,-half-4.44,6.32,36.28,10.28,.32)
     for side in (-1,1):
         for x in (9.62,17.91):
-            b.box(STONE,x*side,-37.6,3.12,1.13,1.44,6.72)
+            b.box(STONE,x*side,-half-8.6,3.12,1.13,1.44,6.72)
         for j in range(15):
-            b.box(BRICK,side*(10.27+.51*j),-37.49,3.1,.272,.45,6.22)
+            b.box(BRICK,side*(10.27+.51*j),-half-8.49,3.1,.272,.45,6.22)
         for j in range(10):
-            b.box(BRICK,side*13.73,-37.49,.39+.59*j,7.32,.55,.208)
-        b.box(LIGHT,side*5.9,-34.17,6.1,.39,6.9,.17)
+            b.box(BRICK,side*13.73,-half-8.49,.39+.59*j,7.32,.55,.208)
+        b.box(LIGHT,side*5.9,-half-5.17,6.1,.39,6.9,.17)
     return b
 
 
 def engineering_roof():
     b=f.Batch()
-    b.box(PLASTER,0,0,.11,113.9,61.23,.73)
-    b.box(ROOF,0,0,.49,111.52,59.44,.22)
+    b.box(PLASTER,0,0,.11,113.9,2*half+3.23,.73)
+    b.box(ROOF,0,0,.49,111.52,2*half+1.44,.22)
     for side in (-1,1):
-        b.box(PLASTER,side*56.02,0,.62,.79,60.19,.58)
-        b.box(PLASTER,0,side*29.97,.64,112.95,.78,.61)
+        b.box(PLASTER,side*56.02,0,.62,.79,2*half+2.19,.58)
+        b.box(PLASTER,0,side*(half+.97),.64,112.95,.78,.61)
     for x in (-48,0,48):
-        b.box(STONE,x,24,1.4,8.65,9.3,2.21)
-        b.box(CUT,x,24,2.61,9.71,10.2,.44)
+        b.box(STONE,x,half-5,1.4,8.65,9.3,2.21)
+        b.box(CUT,x,half-5,2.61,9.71,10.2,.44)
         for j in range(5):
-            b.box(VENT,x,19.06,.91+.32*j,5.71,.47,.13)
+            b.box(VENT,x,half-9.94,.91+.32*j,5.71,.47,.13)
     return b
 
 
@@ -181,14 +252,15 @@ def roof(width,depth,rise):
 def labs():
     group='Engineering'
     y=pads[group]
-    place(group,'Portico',engineering_base,754,951,y)
-    wall(754,951,59,111,49.25)
+    place(group,'Portico',engineering_base,tower_center,951,y)
+    wall(tower_center,951,2*half+1,111.5,49.25)
+    wall(tower_back+extension/2,951,extension+1.5,111.5,7.91)
     for j in (-1,1):
         wall(716.4,951+j*13.73,1.44,9.42,6.6)
     for i in range(9):
         place(group,'Crown' if i==8 else 'Research',lambda:engineering_floor(i==8),
-              754,951,y+7+4.38*i)
-    place(group,'PlantDeck',engineering_roof,754,951,y+46.42)
+              tower_center,951,y+7+4.38*i)
+    place(group,'PlantDeck',engineering_roof,tower_center,951,y+46.42)
     group='CompositeLab'
     y=pads[group]
     for x,w,a in [(823,953,south),(823,976.43,south),(823,999.86,south),(847.45,953,0)]:
@@ -356,44 +428,61 @@ def garden():
         wall(x,w,.41,.41,5)
 
 
-def stall():
+def stall(plan,deep):
     b=f.Batch()
-    b.box(STONE,0,0,.005,3,6.21,.062)
-    b.box(TURF,.16,1.35,.051,1.91,2.66,.035)
+    back=plan.deepBack if deep else plan.back
+    # The two radial seams meet exactly at both eaves, even on the deep bays.
+    def wedge(material,rear,front,z,h,slope=0):
+        corners=[(-1,rear),(1,rear),(1,front),(-1,front)]
+        b.add(material,[(side*(plan.radius-y)*tan(plan.step/2),y,z+dz+slope*y)
+                        for dz in (0,h) for side,y in corners],f.face6)
+    wedge(STONE,-back,plan.front,plan.deckTop-.11,.11)
+    b.box(TURF,plan.matX,plan.matY,(plan.matTop+plan.deckTop)/2,
+          plan.matWidth,plan.matDepth,plan.matTop-plan.deckTop)
     b.lathe(PLASTER,-1.36,-1.84,[(-.25,.224),(.18,.224),(.31,.164),(3.85,.137)],n=12)
+    if deep:
+        b.lathe(PLASTER,-1.43,-6.85,[(-.25,.224),(.18,.224),(.31,.164),(3.31,.137)],n=12)
     b.box(VENT,-1.39,1.33,.53,.073,2.18,.97)
     for y in (.24,2.42):
         b.box(METAL,-1.39,y,.57,.09,.097,1.12)
     b.box(METAL,-1.39,1.33,1.12,.081,2.22,.093)
     b.bar(CUT,(-1.36,-1.85,2.86),(-1.36,1.32,3.96),.161,.14)
-    b.box(PLASTER,0,0,3.97,3.095,7.53,.23,(.095,0,0))
+    wedge(PLASTER,-back,plan.front,3.855,.23,.095)
     b.box(LIGHT,0,1.3,3.94,.25,1.76,.081,(.095,0,0))
-    b.box(CUT,0,3.71,4.39,3.09,.16,.37)
+    wedge(CUT,plan.front-.14,plan.front+.02,4.16,.37)
     return b
 
 
 def driving_range():
     group='Golf'
-    for i in range(30):
-        w=1096+(i-14.5)*3
-        offset=.0025*(w-1096)**2
-        x=621.2+offset
-        a=south-atan2(.005*(w-1096),1)
-        place(group,'Tee',stall,x,w,pads[group],a)
+    plan=SimpleNamespace(**terrain['rangePlan'])
+    for i in range(plan.count):
+        angle=plan.start+(i+.5)*plan.step
+        c,s=cos(angle),sin(angle)
+        x,w=plan.x-plan.radius*c,-plan.z+plan.radius*s
+        a=south-angle
+        deep=i<plan.deepCount
+        place(group,'TeeDeep' if deep else 'Tee',lambda:stall(plan,deep),x,w,pads[group],a)
         # Preserve each aisle between the screens and rear colonnade.
         tr=f.local((x,w,0),a)
         p=tr @ Vector((-1.36,-1.84,0))
         wall(p.x,p.y,.46,.46,4)
-        for j in (-1,0,1):
-            p=tr @ Vector((-1.39,1.33+j*.73,0))
-            wall(p.x,p.y,.76,.23,1.16)
+        if deep:
+            p=tr @ Vector((-1.43,-6.85,0))
+            wall(p.x,p.y,.46,.46,3.3)
+        # Short axis-aligned bounds hug the screen as it turns through 46°.
+        length=2.28/5
+        for j in range(-2,3):
+            p=tr @ Vector((-1.39,1.33+j*length,0))
+            wall(p.x,p.y,length*c+.1*s,length*s+.1*c,1.16)
 
 
 def build():
     f.clean()
     f.register({**MATERIALS,VENT:'465361',WOOD:'ad5b32',BARK:'6d4733',
                 LEAF:'446834',TIP:'70893d',BLOOM:'df5123',REED:'98a941',
-                PLUME:'272935',BILL:'d7381f',FOAM:'b4dfe4',TURF:'21613f'})
+                PLUME:'272935',BILL:'d7381f',FOAM:'b4dfe4',TURF:'21613f',
+                'Rooflight':('476977',.21,.38)})
     labs()
     place('Engineering','Ramp',ramp,0,0,pads['Engineering'],0)
     garden()
@@ -406,7 +495,8 @@ def build():
         backup.mkdir(parents=True,exist_ok=True)
         copy2(path,backup/f'{time_ns()}.blend')
     (root/'src/scene/bamin.json').write_text(
-        json.dumps(dict(walls=walls,bays=bays),separators=(',',':')).replace('],[','],\n[')+'\n',
+        json.dumps(dict(towerFaces=[front,tower_back],walls=walls,bays=bays),
+                   separators=(',',':')).replace('],[','],\n[')+'\n',
         encoding='utf-8')
     B.context.scene.render.filepath='//'
     for screen in B.data.screens:

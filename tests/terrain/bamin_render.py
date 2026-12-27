@@ -1,4 +1,4 @@
-"""Reopen the complete district and check scale before four Cycles proofs.
+"""Reopen the complete district and check scale before Cycles proofs.
 
 Run in Blender through tools/slot. Sampled relief and water are added to the studio only.
 """
@@ -41,7 +41,8 @@ def studio(name,points,faces,material):
     f.coll('Survey').objects.link(o)
 grid=survey['grid']
 n=len(grid[0])
-vertices=[(550+2*i,554+2*j,z) for i,row in enumerate(grid) for j,z in enumerate(row)]
+x0,w0=survey['origin']
+vertices=[(x0+2*i,w0+2*j,z) for i,row in enumerate(grid) for j,z in enumerate(row)]
 faces=[(k,k+n,k+n+1,k+1) for k in range(n*(len(grid)-1)) if k%n!=n-1]
 studio('Surface',vertices,faces,'Lawn')
 for water in survey['waters']:
@@ -96,19 +97,31 @@ scene.render.use_stamp=False
 scene.render.use_stamp_filename=False
 scene.render.use_stamp_date=False
 scene.view_settings.look='AgX - Medium High Contrast'
+g=survey['pads']['Golf']
 views = [
+    ('engineering-front',(601,951,39),(743,951,36),37),
+    ('engineering-detail',(794,873,15.1),(777,896,16.2),31),
+    ('engineering-oblique',(863,847,100),(754,945,27),28),
+    ('engineering-rear',(847,951,69),(763,951,29),20),
     ('front',(607,951,40.4),(754,951,36.9),32),
     ('detail',(944.25,786.95,14.79),(927.58,786.43,13.825),27),
     ('oblique',(554,594,464),(848,889,8),0),
     ('rear',(856,1068,67),(771,949,26),30),
-    ('range',(642,1149,19.2),(628,1101,18.65),27)
+    ('range',(603,1127,g+1.68),(595,1133,g+1.94),24),
+    ('range-front',(657,1096,g+12),(598,1129,g+1.9),21),
+    ('range-oblique',(612,1050,g+73),(596,1120,g+1.8),30),
+    ('range-rear',(538,1161,g+14),(599,1129,g+1.9),22)
 ]
 select=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
 for name,eye,at,lens in views:
     if select and name not in select:
         continue
-    if name=='rear':
-        sun.rotation_euler=Vector((-.54,-.36,-1)).to_track_quat('-Z','Y').to_euler()
+    direction=(-.54,-.36,-1) if name=='rear' else (.58,-.49,-1)
+    if name in ('range','range-front','range-oblique'):
+        direction=(-.82,.34,-1)
+    elif name in ('engineering-detail','engineering-oblique','engineering-rear'):
+        direction=(-.54,.61,-1)
+    sun.rotation_euler=Vector(direction).to_track_quat('-Z','Y').to_euler()
     cam.location=eye
     cam.rotation_euler=(Vector(at)-Vector(eye)).to_track_quat('-Z','Y').to_euler()
     cam.data.type='PERSP' if lens else 'ORTHO'
@@ -116,6 +129,9 @@ for name,eye,at,lens in views:
         cam.data.lens=lens
     else:
         cam.data.ortho_scale=681
-    scene.render.filepath=str(target / f'blender-{name}.png')
+    ext='jpg' if name.startswith(('range-','engineering-')) else 'png'
+    scene.render.image_settings.file_format='JPEG' if ext=='jpg' else 'PNG'
+    scene.render.image_settings.quality=93
+    scene.render.filepath=str(target / f'blender-{name}.{ext}')
     b.ops.render.render(write_still=True)
     print('Rendered',name,flush=True)

@@ -4,8 +4,8 @@ import { clockTime, glow, texture } from './engine'
 import { bounds, addWalkSurface } from './site'
 import type { District } from './stream'
 import { buildingPads } from './xiangan'
-import { bays } from './bamin.json'
-import { baminWalls, inBaminWall } from './baminSite'
+import { bays, towerFaces } from './bamin.json'
+import { baminWalls, inBaminWall, rangeSurface } from './baminSite'
 
 const pads=Object.fromEntries(buildingPads.map(p=>[p.id,p.height]))
 function reserve(){
@@ -14,7 +14,7 @@ function reserve(){
 }
 export const baminDistrict:District={
  id:'xa-bamin-hill',url:'/XA_BaminHill.glb',
- bounds:[[711,872,-1013,-890],[820,1100,-937,-646],[616,865,-1204,-1045]],
+ bounds:[[711,872,-1013,-890],[820,1100,-937,-646],[570,865,-1204,-1045]],
  loadRadius:158,unloadRadius:205,reserve,
  canRetry:(x,z)=>!inBaminWall(x,z,.94),
  collisions(){
@@ -30,6 +30,7 @@ export const baminDistrict:District={
     if(d<=2.54&&u<=7.415)return pads.Lakeside+.4655
     if(u<=2.005&&d<=3.46)return pads.Lakeside+(d<=3?.31:.155)
    }
+   return rangeSurface(x,z,pads.Golf)
   })
   return ()=>{detach();remove()}
  }
@@ -107,7 +108,7 @@ function engineeringTrim(scene:T.Group){
  const trim=new FacadeDetails(112),box=trim.box.bind(trim)
  const stone=0x928472,bronze=0x6e5440,anodised=0x394e55
  for(const side of [-1,1]){
-  trim.section(754+29*side,pads.Engineering,-951,side*Math.PI/2)
+  trim.section(towerFaces[side<0?0:1],pads.Engineering,-951,side*Math.PI/2)
   for(const s of [-1,1]){
    for(const {center,width,panes} of bays){
     const x=s*center
@@ -139,6 +140,8 @@ function engineeringTrim(scene:T.Group){
   }
   box(0,46.209,1.252,111.3,.219,.422,anodised)
   box(0,46.343,1.496,112.5,.078,.131,0xb48b62)
+  // The north ground floor belongs to the projecting glazed podium.
+  if(side>0)continue
   for(let k=-6;k<=6;k++){
    const x=k*8.23
    box(x,5.897,.522,6.76,.115,.624,anodised)

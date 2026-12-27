@@ -7,15 +7,17 @@ const server=await createServer({
 })
 try{
  const {land,buildingPads}=await server.ssrLoadModule('/src/scene/xiangan.ts')
+ const {rangePlan}=await server.ssrLoadModule('/src/scene/baminPads.ts')
  const pads=Object.fromEntries(buildingPads.map(p=>[p.id,p.height]))
  const pond=land.waters.find(w=>w.name==='天鹅池')
  if(Math.abs(pond.level+.24-pads.Lakeside)>.001)throw Error('Check the Lakeside pad against Swan Pond')
  const waters=land.waters.filter(w=>w.points.some(([x,z])=>x>550&&x<1130&&z< -554&&z> -1220))
   .map(({points,level})=>({points:points.map(([x,z])=>[x,-z]),level}))
- const grid=[]
- for(let x=550;x<=1130;x+=2){
+ // Allow the studio camera to see past both ends of the range.
+ const grid=[],origin=[400,554]
+ for(let x=origin[0];x<=1130;x+=2){
   const row=[]
-  for(let w=554;w<=1220;w+=2)row.push(+land.height(x,-w).toFixed(3))
+  for(let w=origin[1];w<=1360;w+=2)row.push(+land.height(x,-w).toFixed(3))
   grid.push(row)
  }
  let seed=41729
@@ -33,6 +35,6 @@ try{
  }
  const shore=pond.points.map(([x,z])=>[x,-z,land.height(x,z)])
  await mkdir('.work',{recursive:true})
- await writeFile('.work/bamin-ground.json',JSON.stringify({grid,pads,waters,shore,planting,level:pond.level}))
+ await writeFile('.work/bamin-ground.json',JSON.stringify({grid,origin,pads,waters,shore,planting,level:pond.level,rangePlan}))
  console.log({pads,trees:planting.length,shore:shore.length})
 }finally{await server.close()}
