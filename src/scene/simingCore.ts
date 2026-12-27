@@ -112,7 +112,7 @@ export function mountSimingCore(root:T.Group,skies:T.Texture[]){
 }
 
 // One reduced planar pass for the island and shoreline. Reuse the last frame
-// when the orbit is stationary. Waves remain animated by the water shader.
+// while the camera, weather and shoreline pose are unchanged. Waves remain animated by the water shader.
 export function furongReflection(scene:T.Scene,renderer:T.WebGLRenderer,camera:T.PerspectiveCamera,y:number){
  const target=new T.WebGLRenderTarget(480,270)
  const reflected=new T.PerspectiveCamera()
@@ -139,14 +139,17 @@ export function furongReflection(scene:T.Scene,renderer:T.WebGLRenderer,camera:T
     #include <opaque_fragment>
    `)
  }
- let stamp=-Infinity,weather=-1
+ let stamp=-Infinity,weather=-1,dirty=false
  const previous=new T.Matrix4()
- return (now:number,mode:number)=>{
+ return (now:number,mode:number,poseChanged=false)=>{
   const distance=camera.position.distanceTo(eye.set(-76,0,505))
   amount.value=.44*(1-T.MathUtils.smoothstep(distance,235,370))
   if(amount.value<=0)return
   camera.updateMatrixWorld(true)
-  if(weather===mode&&(previous.equals(camera.matrixWorld)||now-stamp<98))return
+  // Defer, rather than drop, the final landing pose inside the mirror rate limit.
+  dirty ||= poseChanged
+  if(weather===mode&&(now-stamp<98||(!dirty&&previous.equals(camera.matrixWorld))))return
+  dirty=false
   stamp=now
   weather=mode
   previous.copy(camera.matrixWorld)

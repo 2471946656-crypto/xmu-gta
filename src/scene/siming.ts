@@ -13,6 +13,7 @@ import { OrbitControls } from 'three/examples/jsm/controls/OrbitControls.js'
 import { loadTerrain, sea, lakes, contains } from './simingTerrain'
 import { surface } from './simingSurface'
 import { details } from './simingDetails'
+import { egretView, lakeEgret } from './egret'
 import './siming.css'
 
 const scene = new T.Scene()
@@ -75,6 +76,7 @@ const coastWeather = mountSimingCoast(coast,skies)
 const buildingWeather = mountSimingCore(core,skies)
 scene.add(haiyun, coast, core)
 const time = surface(scene, terrain)
+const updateEgret = await lakeEgret(scene, terrain, loader, sea + lakes[0].level)
 const { bulb, updateCrowns } = details(scene, terrain)
 const reflect = furongReflection(scene,renderer,camera,sea+lakes[0].level)
 
@@ -126,6 +128,7 @@ const stops: [string, number, number, number, number, number][] = [
   ['凌云隧道', -255, 1355, -286, 40, 1349],
   ['芙蓉四', -160, 795, -191, 47, 736],
   ['思源谷入口', -13, 1006, -17, 52, 988],
+  ['湖畔白鹭', egretView.x, egretView.z, -20.94, .68, 513.02],
 ]
 const hud = document.querySelector('main')!
 hud.className = 'siming'
@@ -168,6 +171,8 @@ function setWeather(m: number) {
 }
 weather.onclick = () => setWeather((mode + 1) % 3)
 setWeather(0)
+// Only the bird stop allows a close orbit; panning away restores the terrain limits.
+let birdFocus = false
 const controls = stops.map(([label, x, z, u, v, w]) => {
   const button = document.createElement('button')
   button.textContent = label
@@ -175,7 +180,9 @@ const controls = stops.map(([label, x, z, u, v, w]) => {
     for (const b of controls) b.setAttribute('aria-pressed', String(b === button))
     orbit.enabled = true
     walk.enter(0)
-    orbit.target.set(x, floor(x, z), z)
+    birdFocus = x === egretView.x && z === egretView.z
+    orbit.minDistance = birdFocus ? 3.55 : 12
+    orbit.target.set(x, floor(x, z) + (birdFocus ? .42 : 0), z)
     camera.position.set(u, v, w)
     orbit.update()
   }
@@ -230,10 +237,14 @@ function animate(ms: number) {
   const target = orbit.target
   target.x = T.MathUtils.clamp(target.x, -1120, 1430)
   target.z = T.MathUtils.clamp(target.z, -390, 2700)
-  target.y = floor(target.x, target.z)
+  if (birdFocus && Math.hypot(target.x - egretView.x, target.z - egretView.z) > 4) {
+    birdFocus = false
+    orbit.minDistance = 12
+  }
+  target.y = floor(target.x, target.z) + (birdFocus ? .42 : 0)
   transit(target.x,target.z)
   const eye = camera.position
-  eye.y = Math.max(eye.y, floor(eye.x, eye.z) + 3)
+  eye.y = Math.max(eye.y, floor(eye.x, eye.z) + (birdFocus ? .65 : 3))
   camera.lookAt(target)
   if (updateCrowns(eye)) canopyShadowAt = ms + 200
   if (target.distanceTo(sun.target.position) > 85 || !sun.shadow.map || ms >= canopyShadowAt) {
@@ -251,7 +262,8 @@ function animate(ms: number) {
     }
     rainGeometry.attributes.position.needsUpdate = true
   }
-  reflect(ms,mode)
+  const poseChanged = updateEgret(eye, ms, mode)
+  reflect(ms, mode, poseChanged)
   renderer.render(scene, camera)
   requestAnimationFrame(animate)
 }

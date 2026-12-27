@@ -424,3 +424,129 @@ test('crown LOD keeps each planting, hue and shadow exactly once as the camera m
   assert.ok(extraTriangles > 0 && extraTriangles < 100000)
   console.log({ extraTriangles })
 })
+
+test('Furong egret follows the bank through a full orbit, pose cycle and weather switch', async () => {
+  const { Scene, Texture, Vector3 } = await import('three')
+  const { lakeEgret, egretBank } = await import('../src/scene/egret.ts')
+  const { x, z } = egretBank
+  const water = sea + lakes[0].level
+  assert.ok(ground(x, z) > water && ground(x - 2, z) < water)
+  assert.ok(clearsRoads(x, z, 1) && !contains(lakes[0].points, x, z))
+  const scene = new Scene()
+  const update = await lakeEgret(scene, terrain, {
+    async loadAsync(path) {
+      const map = new Texture()
+      map.name = path
+      return map
+    },
+  }, water)
+  const group = scene.getObjectByName('egret')
+  const [bird] = group.children
+  const cel = scene.getObjectByName('egret-cel')
+  assert.equal(scene.children.length, 2)
+  const eye = new Vector3(x, 1, z + 3)
+  const steps = [[0,'stand'],[940,'blink'],[1030,'stand'],[1560,'watch'],[2680,'stand'],
+    [3300,'lean'],[3570,'reach'],[3660,'peck'],[3870,'reach'],[4040,'lean'],[4360,'stand']]
+  for (const [ms, pose] of steps) {
+    assert.equal(update(eye, ms, 0), true)
+    if (!ms) assert.equal(cel.children[0].material.map.name, '/npc/egret-cel/watch.webp')
+    assert.equal(bird.material.map.name, '/npc/egret/' + pose + '.webp')
+    if (ms < 3200) assert.equal(update(eye, ms + 1, 0), false)
+  }
+  update(eye, 0, 0)
+  for (const actor of [group, cel]) {
+    const { x, z } = actor.position
+    assert.ok(ground(x, z) > water && !contains(lakes[0].points, x, z))
+    const [bird, shadow] = actor.children
+    const tones = new Set()
+    let error = 0
+    for (let i = 0; i < 72; i++) {
+      const a = i * Math.PI / 36
+      eye.set(x + 3 * Math.sin(a), 1, z + 3 * Math.cos(a))
+      update(eye, i * 40, i % 3)
+      tones.add(bird.material.color.getHex())
+      scene.updateMatrixWorld(true)
+      assert.ok(new Vector3(0, 0, 1).transformDirection(bird.matrixWorld)
+        .dot(new Vector3(Math.sin(a), 0, Math.cos(a))) > .999)
+      for (const dx of [-.07, .07]) {
+        const p = bird.localToWorld(new Vector3(dx, 0, 0))
+        error = Math.max(error, Math.abs(p.y - ground(p.x, p.z)))
+      }
+    }
+    assert.equal(tones.size, 3)
+    assert.ok(error < .001, 'foot error: ' + error)
+    const vertices = shadow.geometry.attributes.position
+    for (let i = 0; i < vertices.count; i++) {
+      const p = shadow.localToWorld(new Vector3().fromBufferAttribute(vertices, i))
+      assert.ok(Math.abs(p.y - ground(p.x, p.z) - .004) < .001)
+    }
+  }
+  update(eye.set(x, 1, z + 150), 1200, 0)
+  assert.equal(group.visible, false)
+  update(eye.set(x, 1, z + 3), 1600, 2)
+  assert.equal(group.visible, true)
+  assert.equal(bird.material.map.name, '/npc/egret/watch.webp')
+})
+
+test('Furong egrets beat their wings, swim in water, then return to the same feet', async () => {
+  const { Scene, Texture, Vector3 } = await import('three')
+  const { lakeEgret, egretBank } = await import('../src/scene/egret.ts')
+  const water = sea + lakes[0].level
+  const eye = new Vector3(egretBank.x + 3, 1, egretBank.z)
+  const scene = new Scene()
+  const loaded = new Set()
+  const update = await lakeEgret(scene, terrain, {
+    async loadAsync(path) {
+      loaded.add(path)
+      const texture = new Texture()
+      texture.name = path.split('/').pop().split('.')[0]
+      return texture
+    },
+  }, water)
+  for (const [name, offset] of [['egret', 0], ['egret-cel', 2180]]) {
+    const actor = scene.getObjectByName(name)
+    const [bird, shadow, ...rings] = actor.children
+    const sample = ms => update(eye, 14040 + ms - offset, 0)
+    sample(0)
+    const home = actor.position.clone()
+    const last = home.clone()
+    const poses = new Set()
+    let strokes = 0, beats = 0, distance = 0, previous
+    for (let ms = 0; ms <= 14040; ms += 15) {
+      const changed = sample(ms)
+      const { x, y, z } = actor.position
+      const pose = bird.material.map.name
+      poses.add(pose)
+      const floating = ms >= 7020 && ms < 12420
+      const landed = ms < 5400 || ms === 14040
+      assert.equal(shadow.visible, landed)
+      assert.ok(actor.position.distanceTo(last) < .04, 'continuous path at ' + ms)
+      assert.ok(rings.every(r => r.visible === floating))
+      if (floating) {
+        assert.ok(changed)
+        assert.ok(contains(lakes[0].points, x, z) && ground(x, z) < water - .08)
+        assert.ok(Math.abs(y + .33 - water) < .013)
+        assert.ok(rings.every(r => Math.abs(y + r.position.y - water - .005) < 1e-6))
+        assert.ok(['paddle', 'swim'].includes(pose))
+        if (pose === 'paddle' && previous !== pose) strokes++
+        if (ms > 7020) {
+          distance += Math.abs(z - last.z)
+          assert.ok(bird.matrix.elements[2] * (z - last.z) > 0)
+        }
+      } else if (!landed) {
+        assert.ok(['up', 'lift', 'level', 'down'].includes(pose))
+        assert.ok(y + .33 >= ground(x, z))
+        if (pose === 'down' && previous !== pose) beats++
+      } else {
+        assert.ok(actor.position.equals(home))
+      }
+      previous = pose
+      last.copy(actor.position)
+    }
+    assert.equal(poses.size, 12)
+    assert.equal(beats, 6)
+    assert.equal(strokes, 6)
+    assert.ok(distance > 1)
+  }
+  assert.equal(loaded.size, 24)
+})

@@ -922,6 +922,54 @@
       ],
       "license": "Project-original (procedural)",
       "origin": "Seeded botanical silhouettes, petal clusters and alpha dilation; no photographic inputs"
+    },
+    {
+      "id": "npc-egret",
+      "visibility": "public",
+      "sourceScript": "art/source/npc_egret.py",
+      "fetchScript": null,
+      "inputDir": null,
+      "outputDir": "public/npc/egret",
+      "outputs": [
+        "watch.webp",
+        "stand.webp",
+        "blink.webp",
+        "lean.webp",
+        "reach.webp",
+        "peck.webp",
+        "up.webp",
+        "lift.webp",
+        "level.webp",
+        "down.webp",
+        "swim.webp",
+        "paddle.webp"
+      ],
+      "license": "Project-original (procedural)",
+      "origin": "Original pixel art for Furong Lake, drawn with Pillow primitives; lossless RGBA WebP, no external inputs"
+    },
+    {
+      "id": "npc-egret-cel",
+      "visibility": "public",
+      "sourceScript": "art/source/npc_egret_cel.py",
+      "fetchScript": null,
+      "inputDir": null,
+      "outputDir": "public/npc/egret-cel",
+      "outputs": [
+        "watch.webp",
+        "stand.webp",
+        "blink.webp",
+        "lean.webp",
+        "reach.webp",
+        "peck.webp",
+        "up.webp",
+        "lift.webp",
+        "level.webp",
+        "down.webp",
+        "swim.webp",
+        "paddle.webp"
+      ],
+      "license": "Project-original (procedural)",
+      "origin": "Original cel animation for Furong Lake, drawn with supersampled cubic paths; lossless RGBA WebP, no external inputs"
     }
   ],
   "terrainData": {
