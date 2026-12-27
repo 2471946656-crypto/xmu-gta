@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 import {readFile} from 'node:fs/promises'
 import {createServer} from 'vite'
-import {Raycaster,Vector3} from 'three'
+import {Box3,Raycaster,Vector3} from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
@@ -75,6 +75,7 @@ try{
   assert.equal(obstacle(x,z,.43,0,'restore'),'芙蓉生活区')
   assert.equal(restoreBikeHeading(x,z,.6),undefined)
  }
+ let platformSamples=0,platformError=0,kerbGap=Infinity,maxRamp=0
  let maxError=0,samples=0,draws=0,triangles=0,instances=0,unbatched=0
  for(let cycle=0;cycle<2;cycle++){
   // The west footpath remains outside neighbouring sports and Nanguang loads.
@@ -86,6 +87,54 @@ try{
   world.updateMatrixWorld(true)
   const plot=world.getObjectByName('furong-center')
   assert.ok(plot)
+  // Sample the actual rendered stone faces, including the two end ramps,
+  // independent of boardingLevel and of the collision records for the sign.
+  const platform=plot.getObjectByName('Furong boarding platform')
+  assert.ok(platform?.isMesh)
+  const sign=plot.children.find(node=>node.name.startsWith('BUS_'))
+  assert.ok(sign)
+  const foot=new Box3().setFromObject(sign,true).min.y
+  assert.ok(Math.abs(foot+.11-level(267.08,-363.52))<.001,'sign sockets seated')
+  let released=0
+  for(const asset of [platform.geometry,platform.material])
+   asset.addEventListener('dispose',()=>released++)
+  const c=Math.cos(Math.PI+.67),s=Math.sin(Math.PI+.67)
+  const stopPoint=(u,v)=>[267.08+c*u-s*v,-363.52-s*u-c*v]
+  for(const v of [-3.299,-3.18,-2.691,-1.64,-.76,.33,1.079]){
+   let last
+   for(let j=0;j<=120;j++){
+    const [x,z]=stopPoint(-8.394+j*.1399,v)
+    const ground=land.height(x,z)
+    kerbGap=Math.min(kerbGap,land.roadDistance(x,z))
+    ray.ray.origin.set(x,ground+.44,z)
+    const [hit]=ray.intersectObject(platform,false)
+    assert.ok(hit,'gap in boarding platform at '+x+','+z)
+    const top=level(x,z)
+    platformError=Math.max(platformError,Math.abs(top-hit.point.y))
+    if(last!==undefined)maxRamp=Math.max(maxRamp,Math.abs(top-last)/.1399)
+    last=top
+    platformSamples++
+    assert.ok(top-ground>.004&&top-ground<.16,'platform grading '+(top-ground))
+    if(j===0||j===120)assert.ok(top-ground<.045,'ramp meets path')
+    if(v===-1.64)assert.equal(obstacle(x,z,.43),'','waiting area')
+   }
+  }
+  assert.ok(platformError<.001)
+  const studs=platform.getObjectByName('Furong warning studs')
+  assert.equal(studs.count,320)
+  for(let j=0;j<20;j++)for(const v of [-2.715,-2.59]){
+   const [x,z]=stopPoint(-8.4+(j+.0625)*.84,v)
+   const ground=level(x,z)
+   ray.ray.origin.set(x,ground+.25,z)
+   const [hit]=ray.intersectObject(studs,false)
+   assert.ok(hit && hit.point.y-ground>.005 && hit.point.y-ground<.006,'warning stud height')
+  }
+  assert.ok(maxRamp<.08)
+  assert.ok(kerbGap>.2,'platform cuts into Qunxian road')
+  for(const u of [-1,0,1,1.72]){
+   const [x,z]=stopPoint(u,0)
+   assert.ok(Math.abs(level(x,z)-level(267.08,-363.52))<.05,'sign and bin feet')
+  }
   const batches=[]
   let disposed=0
   draws=triangles=instances=unbatched=0
@@ -132,9 +181,11 @@ try{
    assert.equal(obstacle(x,z,.43),'芙蓉生活区')
   update(700,-700)
   assert.equal(disposed,instances)
+  assert.equal(released,2)
+  assert.equal(level(267.08,-363.52),land.height(267.08,-363.52))
   assert.equal(obstacle(181,-378,.43),'')
   assert.equal(level(179,-368),base)
   assert.equal(world.getObjectByName('furong-center'),undefined)
  }
- console.log({samples,maxError,shoulderGrade,clearance,draws,triangles,instances,unbatched})
+ console.log({platformSamples,platformError,kerbGap,maxRamp,samples,maxError,shoulderGrade,clearance,draws,triangles,instances,unbatched})
 }finally{await server.close()}

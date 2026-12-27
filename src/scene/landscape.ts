@@ -1,6 +1,6 @@
 import {sportsMounted,sportsCut} from './sportsSite'
 import {drawNanguangPaths,nanguangPaving,nanguangActive} from './nanguangSite'
-import {drawFurongPaths} from './furongSite'
+import {drawFurongPaths,stopMarkings} from './furongSite'
 import {labApron} from './labDetails'
 import {southLabPaving} from './southLabSite'
 import {drawOceanPaths,registerOceanRails} from './oceanSite'
@@ -132,6 +132,7 @@ function landscapeMaterial(){
     ${labApron}
     ${dewangPaving}
     diffuseColor.rgb=mix(shoulder,tar,path.r)+path.g*vec3(.76,.57,.27);
+    ${stopMarkings}
     diffuseColor.rgb*=1.-rain*(.18+.24*path.r);
    `).replace('#include <roughnessmap_fragment>',`
     #include <roughnessmap_fragment>
