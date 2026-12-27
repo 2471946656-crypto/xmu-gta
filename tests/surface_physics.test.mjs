@@ -73,7 +73,7 @@ test('kit recovery is local and disposal rolls back even a partial load', async 
   // Load the real district, collision grid and tyre registry without a browser.
   const vite = await createServer({
     configFile: false,
-    server: { middlewareMode: true, hmr: false, watch: null },
+    server: { middlewareMode: true, hmr: false, ws: false, watch: null },
     optimizeDeps: { noDiscovery: true },
     plugins: [{
       name: 'headless-kit',

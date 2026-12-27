@@ -1,6 +1,7 @@
 import {northwestDistrict,prepareNorthwest} from './northwest'
 import {prepareSports,sportsDistrict} from './sports'
 import {nanguangDistrict,prepareNanguang} from './nanguang'
+import {shuttleDistrict,prepareShuttle} from './shuttle'
 import {furongDistrict,prepareFurong} from './furong'
 import {southLabDistrict,prepareSouthLab} from './southLab'
 import {oceanDistrict,prepareOcean} from './ocean'
@@ -348,6 +349,7 @@ function instancePlantings(scene:T.Group){
 function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation) {
  scene.name=d.id
  prepare(scene)
+ if(d.id===shuttleDistrict.id)return prepareShuttle(scene)
  if(d.id===nanguangDistrict.id)return prepareNanguang(scene,glazing)
  if(d.id===northeastDistrict.id)return prepareNortheast(scene,glazing)
  if(d.id===northwestDistrict.id)return prepareNorthwest(scene,glazing)
@@ -467,6 +469,7 @@ export const districts:CampusDistrict[]=[
  sportsDistrict,
  nanguangDistrict,
  furongDistrict,
+ shuttleDistrict,
  southLabDistrict,
  oceanDistrict,
  northeastDistrict,

@@ -1,6 +1,7 @@
 import {northwestBlocked} from './northwestSite'
 import { sportsBlockedOnLoad, sportsFloor } from './sportsSite'
 import {inResidenceWall} from './nanguangSite'
+import {shuttleBlocked} from './shuttle'
 import {furongBlocked} from './furongSite'
 import {oceanBlocked} from './oceanSite'
 import {inNortheastWall} from './northeastSite'
@@ -51,6 +52,7 @@ export function solid(x:number,z:number,w:number,d:number,height=6,tag='设施')
 let ringBuilt=false
 export function obstacle(x:number,z:number,r:number,y=0,checkLimit:boolean|'restore'=true){
  if(northwestBlocked(x,z,r,y,checkLimit==='restore'))return '西北宿舍区'
+ if(checkLimit!=='restore'&&shuttleBlocked(x,z,r,y))return '校园接驳车'
  if(furongBlocked(x,z,r,y,checkLimit==='restore'))return '芙蓉生活区'
  if(oceanBlocked(x,z,r,y,checkLimit==='restore'))return '东园溪学院区'
  if(medBlocked(x,z,r,y,checkLimit==='restore'))return '医药学部'

@@ -26,7 +26,8 @@ import {
 import { group, cycle, human, car, shadow } from "./people";
 import { bag } from "./scene/cast";
 import { loadPlayer } from "./scene/player";
-import { caseTargetShift, helperInShelter, helperOffset, nearShelter, slideCase, welcomeCat } from "./scene/npc";
+import { shuttleBarrier, updateShuttle } from "./scene/shuttle";
+import { shelterBarrier, welcomeCat } from "./scene/npc";
 import * as environment from "./world";
 const hud = document.querySelector("main")!,
   tip = document.querySelector("footer")!,
@@ -376,6 +377,7 @@ function frame(dt: number) {
   hadSports = hasSports;
   sorting?.update(p.x,p.z);
   let shelter = updateCat(t, p);
+  let shuttle = updateShuttle(p);
   if (t > timer) toast.textContent = "";
   updateTerrain(p.x, p.z);
   if (seenSouth !== southRevision) {
@@ -507,7 +509,8 @@ function frame(dt: number) {
         u[1] += (z - u[1]) * r;
         // A breadcrumb recorded before the shelter existed can run through it.
         // Detach in the same frame, before drawing the helper or the suitcase.
-        if (shelter && helperInShelter(u)) shelter = updateCat(t, p);
+        if (shelter && shelterBarrier.helperInside(u)) shelter = updateCat(t, p);
+        if (shuttle && shuttleBarrier.helperInside(u)) shuttle = updateShuttle(p);
         walking = true;
         a.root.rotation.y = Math.atan2(x - u[0], z - u[1]);
       }
@@ -524,7 +527,8 @@ function frame(dt: number) {
       desired,
       dt * 1.7,
     );
-    if (shelter && offset < 0) offset = helperOffset(u[0], u[1], offset);
+    if (shelter && offset < 0) offset = shelterBarrier.helperOffset(u[0], u[1], offset);
+    if (shuttle && offset < 0) offset = shuttleBarrier.helperOffset(u[0], u[1], offset);
     a.root.userData.side = offset;
     a.root.position.set(u[0] + offset, level(u[0] + offset, u[1]), u[1]);
     a.pose(t, walking, !p.status && near === i);
@@ -536,9 +540,12 @@ function frame(dt: number) {
     onRack ? new V(0, 0.739, -0.584) :
       p.helper >= 0 ? new V(0.47, 0, -0.05) : new V(0.414, 0, -0.32),
   );
-  // Turning can swing the suitcase under the canopy even when the player is clear.
+  // Turning can swing the suitcase into the shuttle or shelter while the owner is clear.
   // Correct only the ground case. Keep the player's position and steering intact.
-  const shift = shelter && !onRack && caseTargetShift(target.x, target.z, owner.position);
+  const atBay = shuttle && (shuttleBarrier.near(owner.position.x, owner.position.z) ||
+    shuttleBarrier.near(p.lx, p.lz));
+  const barrier = atBay ? shuttleBarrier : shelter ? shelterBarrier : undefined;
+  const shift = !onRack && barrier?.caseTargetShift(target.x, target.z, owner.position);
   if (shift) {
     target.x += shift[0];
     target.z += shift[1];
@@ -546,8 +553,8 @@ function frame(dt: number) {
   // Ease the hand-off, then follow the grip or rack without trailing behind.
   const gap = dist(target.x, target.z, p.lx, p.lz);
   const step = onRack || gap < 0.25 ? 1 : Math.min(1, 5 * dt / gap);
-  if (shelter && !onRack && step < 1) {
-    [p.lx, p.lz] = slideCase(p.lx, p.lz, target.x, target.z, step, owner.position);
+  if (barrier && !onRack && step < 1) {
+    [p.lx, p.lz] = barrier.slideCase(p.lx, p.lz, target.x, target.z, step, owner.position);
   } else {
     p.lx += (target.x - p.lx) * step;
     p.lz += (target.z - p.lz) * step;
@@ -639,7 +646,7 @@ function frame(dt: number) {
   cam.lookAt(cam.position.clone().add(dir));
   if (!first) cam.rotateX(0.109);
   const pulling = p.helper < 0 && !p.ride;
-  const rail = pulling && shelter && (shift || (step < 1 && nearShelter(p.x, p.z)))
+  const rail = pulling && barrier && (shift || (step < 1 && barrier.near(p.x, p.z)))
     ? root.worldToLocal(luggage.grip.getWorldPosition(new V()))
     : undefined;
   player.pose(t, dt, speed, t < waveUntil, pulling,

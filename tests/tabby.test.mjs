@@ -244,7 +244,7 @@ test('a late or failed optional model never leaves an invisible obstacle',async 
 test('the public rig reaches the actual rail on either side and frees the waving hand', async()=>{
   // Keep the production player, skeleton, rail and IK, replacing only the renderer.
   const server=await createServer({
-    configFile:false,envDir:false,server:{middlewareMode:true,hmr:false,watch:null},
+    configFile:false,envDir:false,server:{middlewareMode:true,hmr:false,ws:false,watch:null},
     optimizeDeps:{noDiscovery:true},plugins:[{name:'tabby-rail',load(id){
       if(id.endsWith('/src/scene/engine.ts'))return `
         import {PerspectiveCamera} from 'three'

@@ -338,6 +338,34 @@
       ]
     },
     {
+      "id": "veh-shuttle",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/Veh_Shuttle.blend",
+      "export": "art/exports/Veh_Shuttle.glb",
+      "output": "public/veh/Shuttle.glb",
+      "sources": [
+        "art/source/veh_shuttle.py"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-normal",
+        "11"
+      ],
+      "origin": "Original electric shuttle with hinged side gates, axle pivots and two distance levels.",
+      "license": "Project-original geometry and hand-drawn lettering, no external assets",
+      "usedBy": [
+        "src/scene/shuttle.ts"
+      ],
+      "budget": {
+        "nearTriangles": 30000,
+        "farTriangles": 3000,
+        "packedBytes": 220000
+      }
+    },
+    {
       "id": "transport-cycle",
       "visibility": "public",
       "kind": "runtime-glb",

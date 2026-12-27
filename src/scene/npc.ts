@@ -4,79 +4,107 @@ const X = 13.28, Z = -33.2, half = .48
 // The side handle and luggage tag extend to .24 m and .16 m from the case centre.
 const caseRadius = .29, helperRadius = .25
 const ownerGap = .445 // .2453 m packed radius plus about .20 m for the feet
-const distanceSquared = (x:number,z:number)=>
-  Math.max(0,Math.abs(x-X)-half)**2+Math.max(0,Math.abs(z-Z)-half)**2
-const occupied = (x:number,z:number,r:number)=>distanceSquared(x,z) < r*r
-export const nearShelter = (x:number,z:number)=>distanceSquared(x,z)<=1
-export const helperInShelter = ([x,z]:number[])=>occupied(x,z,helperRadius)
 
-// The helper can catch up at 4.1 m/s but can only tuck back in at 1.7 m/s.
-// Reserve enough distance to finish the sideways motion before the corner.
-export function helperOffset(x:number,z:number,side:number) {
-  const room=Math.max(0,Math.sqrt(distanceSquared(x,z))-helperRadius-.001)
-  return Math.max(side,-room*1.7/4.1)
+export type Travellers={x:number,z:number,bx:number,bz:number,ba:number,ride:boolean,
+  lx:number,lz:number,helper:number,people:number[][]}
+
+export function caseBarrier(X:number,Z:number,half:number,depth=half,yaw=0) {
+  const c=Math.cos(yaw),s=Math.sin(yaw)
+  const distanceSquared = (x:number,z:number)=>
+    Math.max(0,Math.abs(c*(x-X)-s*(z-Z))-half)**2+Math.max(0,Math.abs(s*(x-X)+c*(z-Z))-depth)**2
+  const occupied = (x:number,z:number,r:number)=>distanceSquared(x,z) < r*r
+  const near = (x:number,z:number)=>distanceSquared(x,z)<=1
+  const helperInside = ([x,z]:number[])=>occupied(x,z,helperRadius)
+
+  // The helper can catch up at 4.1 m/s but can only tuck back in at 1.7 m/s.
+  // Reserve enough distance to finish the sideways motion before the corner.
+  function helperOffset(x:number,z:number,side:number) {
+    const room=Math.max(0,Math.sqrt(distanceSquared(x,z))-helperRadius-.001)
+    return Math.max(side,-room*1.7/4.1)
+  }
+
+  // Offset from the closest point on an oriented rectangle. A hand-off
+  // inside the box uses the nearest face as its escape direction.
+  function clearance(x:number,z:number,margin:number) {
+    const u=c*(x-X)-s*(z-Z), v=s*(x-X)+c*(z-Z)
+    const dx=Math.sign(u)*Math.max(0,Math.abs(u)-half)
+    const dz=Math.sign(v)*Math.max(0,Math.abs(v)-depth)
+    const d=Math.hypot(dx,dz)
+    let a=0,b=0
+    if(d>0){
+      a=dx*(margin/d-1)
+      b=dz*(margin/d-1)
+    }else if(half-Math.abs(u)<depth-Math.abs(v)){
+      a=(u<0 ? -1 : 1)*(half+margin)-u
+    }else b=(v<0 ? -1 : 1)*(depth+margin)-v
+    return [c*a+s*b,c*b-s*a] as [number,number]
+  }
+
+  function caseClearance(x:number,z:number) {
+    if (occupied(x,z,caseRadius)) return clearance(x,z,caseRadius+.001)
+  }
+
+  // Sliding straight out of the obstacle can leave the case around the owner's ankles.
+  // The tangent at the corrected point is outside the entire convex footprint.
+  // Slide along that tangent to keep the packed case and the owner's feet apart.
+  function caseTargetShift(x:number,z:number,owner:{x:number,z:number}) {
+    const shift=caseClearance(x,z)
+    if (!shift) return
+    const [dx,dz]=shift, rx=x+dx-owner.x, rz=z+dz-owner.z
+    if (rx*rx+rz*rz>=ownerGap*ownerGap) return shift
+    const d=Math.hypot(dx,dz), tx=-dz/d, tz=dx/d
+    const along=rx*tx+rz*tz, normal=rx*tz-rz*tx
+    const slide=(along<0 ? -1 : 1)*Math.sqrt(ownerGap*ownerGap-normal*normal)-along
+    return [dx+tx*slide,dz+tz*slide]
+  }
+
+  // If the hand-off crosses the obstacle, follow its edge instead of teleporting
+  // the case to the far side or pinning it against the middle of a flat face.
+  function slideAlongEdge(x:number,z:number,tx:number,tz:number,step:number) {
+    const dx=(tx-x)*step, dz=(tz-z)*step
+    const shift=caseClearance(x+dx,z+dz)
+    if (!shift) return [x+dx,z+dz]
+    const [u,v]=shift
+    const side=(tz-Z)*(x-X)-(tx-X)*(z-Z) < 0 ? -1 : 1
+    const scale=side*Math.hypot(dx,dz)/Math.hypot(u,v)
+    const a=x-v*scale, b=z+u*scale
+    const [sx,sz]=caseClearance(a,b) ?? [0,0]
+    return [a+sx,b+sz]
+  }
+
+  // When the grip changes sides, the line between two clear targets can cross
+  // the owner's feet. Sweep around the player on the side facing away from the obstacle.
+  function slideCase(x:number,z:number,tx:number,tz:number,step:number,owner?:{x:number,z:number}) {
+    const next=slideAlongEdge(x,z,tx,tz,step)
+    if (!owner || !near(owner.x,owner.z) ||
+        Math.hypot(next[0]-owner.x,next[1]-owner.z)>=ownerGap) return next
+    const {x:px,z:pz}=owner
+    const [nx,nz]=clearance(px,pz,0).map(v=>-v)
+    const angle=(u:number,v:number)=>Math.atan2(nx*(v-pz)-nz*(u-px),nx*(u-px)+nz*(v-pz))
+    const from=angle(x,z), to=angle(tx,tz)
+    const turn=Math.min(Math.abs(to-from),step*Math.hypot(tx-x,tz-z)/ownerGap)
+    const a=Math.atan2(nz,nx)+from+Math.sign(to-from)*turn
+    const u=px+ownerGap*Math.cos(a), v=pz+ownerGap*Math.sin(a)
+    const [sx,sz]=caseTargetShift(u,v,owner) ?? [0,0]
+    return [u+sx,v+sz]
+  }
+
+  // Older saves may place a passenger, helper, case or parked bike here.
+  function inUse(p:Travellers) {
+    const {bx,bz,ba}=p
+    return occupied(p.x,p.z,p.ride ? .39 : .43) ||
+      ((!p.ride || p.helper>=0) && occupied(p.lx,p.lz,caseRadius)) ||
+      p.people.some(helperInside) ||
+      (near(bx,bz) && (occupied(bx,bz,.39) ||
+        occupied(bx+.55*Math.sin(ba),bz-.55*Math.cos(ba),.39) ||
+        occupied(bx-.55*Math.sin(ba),bz+.55*Math.cos(ba),.39)))
+  }
+  return {occupied, near, helperInside, helperOffset, caseClearance, caseTargetShift, slideCase, inUse}
 }
 
-// Keep the case clear through changes of heading, including the brief moment when
-// it trails behind the owner's hand. Use the same footprint as the deployed roof.
-export function caseClearance(x:number,z:number):[number,number]|undefined {
-  if (!occupied(x,z,caseRadius)) return
-  const u=x-X, v=z-Z
-  const dx=Math.sign(u)*Math.max(0,Math.abs(u)-half)
-  const dz=Math.sign(v)*Math.max(0,Math.abs(v)-half)
-  const d=Math.hypot(dx,dz), margin=caseRadius+.001
-  if (d>0) return [dx*(margin/d-1),dz*(margin/d-1)]
-  // A hand-off can put the centre inside the box. Choose the nearest face.
-  return Math.abs(u)>Math.abs(v)
-    ? [Math.sign(u)*(half+margin)-u,0]
-    : [0,(v<0 ? -1 : 1)*(half+margin)-v]
-}
-
-// Sliding straight out of the roof can leave the case around the owner's ankles.
-// The tangent at the corrected point is outside the entire convex footprint.
-// Slide along that tangent to keep the packed case and the owner's feet apart.
-export function caseTargetShift(x:number,z:number,owner:{x:number,z:number}) {
-  const shift=caseClearance(x,z)
-  if (!shift) return
-  const [dx,dz]=shift, rx=x+dx-owner.x, rz=z+dz-owner.z
-  if (rx*rx+rz*rz>=ownerGap*ownerGap) return shift
-  const d=Math.hypot(dx,dz), tx=-dz/d, tz=dx/d
-  const along=rx*tx+rz*tz, normal=rx*tz-rz*tx
-  const slide=(along<0 ? -1 : 1)*Math.sqrt(ownerGap*ownerGap-normal*normal)-along
-  return [dx+tx*slide,dz+tz*slide]
-}
-
-// If the hand-off crosses the shelter, follow its edge instead of teleporting
-// the case to the far side or pinning it against the middle of a flat face.
-function slideAlongRoof(x:number,z:number,tx:number,tz:number,step:number) {
-  const dx=(tx-x)*step, dz=(tz-z)*step
-  const shift=caseClearance(x+dx,z+dz)
-  if (!shift) return [x+dx,z+dz]
-  const [u,v]=shift
-  const side=(tz-Z)*(x-X)-(tx-X)*(z-Z) < 0 ? -1 : 1
-  const scale=side*Math.hypot(dx,dz)/Math.hypot(u,v)
-  const a=x-v*scale, b=z+u*scale
-  const [sx,sz]=caseClearance(a,b) ?? [0,0]
-  return [a+sx,b+sz]
-}
-
-// When the grip changes sides, the line between two clear targets can cross
-// the owner's feet. Sweep around the player on the side facing away from the hut.
-export function slideCase(x:number,z:number,tx:number,tz:number,step:number,owner?:{x:number,z:number}) {
-  const next=slideAlongRoof(x,z,tx,tz,step)
-  if (!owner || !nearShelter(owner.x,owner.z) ||
-      Math.hypot(next[0]-owner.x,next[1]-owner.z)>=ownerGap) return next
-  const {x:px,z:pz}=owner
-  const nx=Math.sign(px-X)*Math.max(0,Math.abs(px-X)-half)
-  const nz=Math.sign(pz-Z)*Math.max(0,Math.abs(pz-Z)-half)
-  const angle=(u:number,v:number)=>Math.atan2(nx*(v-pz)-nz*(u-px),nx*(u-px)+nz*(v-pz))
-  const from=angle(x,z), to=angle(tx,tz)
-  const turn=Math.min(Math.abs(to-from),step*Math.hypot(tx-x,tz-z)/ownerGap)
-  const a=Math.atan2(nz,nx)+from+Math.sign(to-from)*turn
-  const u=px+ownerGap*Math.cos(a), v=pz+ownerGap*Math.sin(a)
-  const [sx,sz]=caseTargetShift(u,v,owner) ?? [0,0]
-  return [u+sx,v+sz]
-}
+export const shelterBarrier=caseBarrier(X,Z,half)
+export const {near:nearShelter, helperInside:helperInShelter, helperOffset, caseClearance,
+  caseTargetShift, slideCase}=shelterBarrier
 
 // Blender empties retain their authored pivots after meshopt quantizes each child mesh.
 export function tabby(root: Group, ground: (x:number, z:number)=>number) {
@@ -120,19 +148,10 @@ export function welcomeCat({loader, world, prepare, bounds, level}:typeof import
     prepare(scene)
     model = scene
   }).catch(error=>console.warn('Failed to load campus cat',error))
-  return (t:number,p:{x:number,z:number,bx:number,bz:number,ba:number,ride:boolean,mode:number,
-    lx:number,lz:number,helper:number,people:number[][]})=>{
+  return (t:number,p:Travellers & {mode:number})=>{
     if (!pose || !model) return false
-    const {x,z,bx,bz,ba,mode} = p
-    // Old saves can put a student, helper, suitcase or parked bike inside the shelter.
-    // Wait for the entire footprint to clear before adding either mesh or wall.
-    const nearBike = Math.abs(bx-X)<1.5 && Math.abs(bz-Z)<1.5
-    const groundCase = !p.ride || p.helper >= 0
-    if (occupied(x,z,p.ride ? .39 : .43) || (groundCase && occupied(p.lx,p.lz,caseRadius)) ||
-      p.people.some(helperInShelter) ||
-      (nearBike && (occupied(bx,bz,.39) ||
-      occupied(bx+.55*Math.sin(ba),bz-.55*Math.cos(ba),.39) ||
-      occupied(bx-.55*Math.sin(ba),bz+.55*Math.cos(ba),.39)))) {
+    const {x,z,mode} = p
+    if (shelterBarrier.inUse(p)) {
       remove?.()
       remove = undefined
       model.removeFromParent()

@@ -25,7 +25,7 @@ export const cycleRadius = .338
 // pivot once, retaining Blender's material properties as vertex attributes.
 type Draw = T.Mesh<T.BufferGeometry,T.MeshStandardMaterial>
 const lamps: Record<string,number> = { MainLight:1, Running:2, RearLight:3, TurnLeft:4, TurnRight:5, PlateGreen:6, PlateYellow:7, PlateBlue:8, EVPlate:9 }
-function join(parts:Draw[],anchor:T.Object3D) {
+export function joinVehicleParts(parts:Draw[],anchor:T.Object3D) {
   let count=0,indices=0
   for (const {geometry:g} of parts) {
     count+=g.attributes.position.count
@@ -105,12 +105,12 @@ function rig(source:T.Object3D,pivots:string[]) {
     }
     walk(anchor)
     if (opaque.length){
-      const mesh=new T.Mesh(join(opaque,anchor),unpainted)
+      const mesh=new T.Mesh(joinVehicleParts(opaque,anchor),unpainted)
       mesh.name=anchor.name+'Surface'
       mesh.castShadow=mesh.receiveShadow=true
       g.add(mesh)
     }
-    if (transparent.length) g.add(new T.Mesh(join(transparent,anchor),glass))
+    if (transparent.length) g.add(new T.Mesh(joinVehicleParts(transparent,anchor),glass))
     return g
   }
   return group(source)
