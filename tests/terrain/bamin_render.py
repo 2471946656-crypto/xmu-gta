@@ -99,6 +99,10 @@ scene.render.use_stamp_date=False
 scene.view_settings.look='AgX - Medium High Contrast'
 g=survey['pads']['Golf']
 views = [
+    ('engineering-front',(601,951,39),(743,951,36),37),
+    ('engineering-detail',(794,873,15.1),(777,896,16.2),31),
+    ('engineering-oblique',(863,847,100),(754,945,27),28),
+    ('engineering-rear',(847,951,69),(763,951,29),20),
     ('front',(607,951,40.4),(754,951,36.9),32),
     ('detail',(944.25,786.95,14.79),(927.58,786.43,13.825),27),
     ('oblique',(554,594,464),(848,889,8),0),
@@ -115,6 +119,8 @@ for name,eye,at,lens in views:
     direction=(-.54,-.36,-1) if name=='rear' else (.58,-.49,-1)
     if name in ('range','range-front','range-oblique'):
         direction=(-.82,.34,-1)
+    elif name in ('engineering-detail','engineering-oblique','engineering-rear'):
+        direction=(-.54,.61,-1)
     sun.rotation_euler=Vector(direction).to_track_quat('-Z','Y').to_euler()
     cam.location=eye
     cam.rotation_euler=(Vector(at)-Vector(eye)).to_track_quat('-Z','Y').to_euler()
@@ -123,7 +129,7 @@ for name,eye,at,lens in views:
         cam.data.lens=lens
     else:
         cam.data.ortho_scale=681
-    ext='jpg' if name.startswith('range-') else 'png'
+    ext='jpg' if name.startswith(('range-','engineering-')) else 'png'
     scene.render.image_settings.file_format='JPEG' if ext=='jpg' else 'PNG'
     scene.render.image_settings.quality=93
     scene.render.filepath=str(target / f'blender-{name}.{ext}')

@@ -4,7 +4,7 @@ import { clockTime, glow, texture } from './engine'
 import { bounds, addWalkSurface } from './site'
 import type { District } from './stream'
 import { buildingPads } from './xiangan'
-import { bays } from './bamin.json'
+import { bays, towerFaces } from './bamin.json'
 import { baminWalls, inBaminWall, rangeSurface } from './baminSite'
 
 const pads=Object.fromEntries(buildingPads.map(p=>[p.id,p.height]))
@@ -108,7 +108,7 @@ function engineeringTrim(scene:T.Group){
  const trim=new FacadeDetails(112),box=trim.box.bind(trim)
  const stone=0x928472,bronze=0x6e5440,anodised=0x394e55
  for(const side of [-1,1]){
-  trim.section(754+29*side,pads.Engineering,-951,side*Math.PI/2)
+  trim.section(towerFaces[side<0?0:1],pads.Engineering,-951,side*Math.PI/2)
   for(const s of [-1,1]){
    for(const {center,width,panes} of bays){
     const x=s*center
@@ -140,6 +140,8 @@ function engineeringTrim(scene:T.Group){
   }
   box(0,46.209,1.252,111.3,.219,.422,anodised)
   box(0,46.343,1.496,112.5,.078,.131,0xb48b62)
+  // The north ground floor belongs to the projecting glazed podium.
+  if(side>0)continue
   for(let k=-6;k<=6;k++){
    const x=k*8.23
    box(x,5.897,.522,6.76,.115,.624,anodised)
