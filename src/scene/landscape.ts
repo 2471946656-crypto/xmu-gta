@@ -204,38 +204,110 @@ function addWater(){
  shore.receiveShadow=true
  world.add(shore)
 }
+function bridgeDeckMaterial(){
+ if(typeof document==='undefined')return new T.MeshStandardMaterial({color:0x4e5258,roughness:.92})
+ const canvas=document.createElement('canvas')
+ canvas.width=512;canvas.height=512
+ const c=canvas.getContext('2d')!
+ // Fine-aggregate bridge asphalt base (free of terrain grass/dirt patches).
+ c.fillStyle='#4a4e54'
+ c.fillRect(0,0,512,512)
+ for(let i=0;i<2800;i++){
+  const x=(i*97)%512,y=(i*193)%512
+  c.fillStyle=i%3===0?'rgba(255,255,255,0.035)':'rgba(0,0,0,0.055)'
+  c.fillRect(x,y,2,2)
+ }
+ // Subtle wheel-track wear lanes.
+ c.fillStyle='rgba(0,0,0,0.07)'
+ c.fillRect(112,0,66,512);c.fillRect(334,0,66,512)
+ // Granite gutter edges.
+ c.fillStyle='#9b9589'
+ c.fillRect(0,0,18,512);c.fillRect(494,0,18,512)
+ // Crisp white shoulder lines.
+ c.fillStyle='rgba(242,240,234,0.88)'
+ c.fillRect(28,0,9,512);c.fillRect(475,0,9,512)
+ // Dashed amber-yellow centerline (6 m repeat -> 3 m dash / 3 m gap).
+ c.fillStyle='rgba(238,186,62,0.90)'
+ c.fillRect(251,32,10,224)
+ const map=new T.CanvasTexture(canvas)
+ map.wrapS=T.ClampToEdgeWrapping
+ map.wrapT=T.RepeatWrapping
+ map.colorSpace=T.SRGBColorSpace
+ map.anisotropy=4
+ return new T.MeshStandardMaterial({map,roughness:.9,metalness:.02})
+}
 // The deck and tyres use the same grade. Underneath, the terrain follows
 // the channel. Keep the end slabs embedded in the bank at both approaches.
-function addBridges(material:T.Material){
+function addBridges(_material:T.Material){
  const all=new T.Group(),coarse=new T.Group()
+ const deckMat=bridgeDeckMaterial()
  for(const b of land.bridges){
   const rails=b.x> -360&&b.x< -150&&b.z< -490&&b.z> -530?coarse:all
+  const yaw=-Math.atan2(b.dz,b.dx)
   const lastSection=b.sections.length-1,w=b.half
   const points:number[]=[],uv:number[]=[],indices:number[]=[]
   for(let i=0;i<=lastSection;i++){
    const {t,left,right,depth}=b.sections[i]
+   const vCoord=t/6
    for(const [j,[x,y,z]] of [left,left,right,right].entries()){
     points.push(x,j===0||j===3?y-depth:y,z)
-    uv.push(x,-z)
+    uv.push(j<2?0:1,vCoord)
    }
    if(i)for(let j=0;j<3;j++){
     const k=(i-1)*4+j
     indices.push(k,k+1,k+4,k+1,k+5,k+4)
    }
-   // Railings and foundations stop at the surveyed ends of the span.
+   // Railings, curbs and foundations sit strictly outside [-w, w] at surveyed ends.
    if(i===0||i===lastSection)continue
-   for(const r of [-w,w]){
-    const [x,y,z]=b.point(t,r)
-    const post=box(rails,0xb5b4a6,x,y+.43,z,.23,1.24,.23)
-    post.rotation.y=-Math.atan2(b.dz,b.dx)
-    if(i===1)continue
-    for(const h of [.12,.49,.97])
-     rod(rails,h===.12?0xa1a194:0x56615b,h===.12?.14:.048,
-      b.point(b.sections[i-1].t,r,h),b.point(t,r,h))
+   const prevT=b.sections[i-1].t
+   const midT=(prevT+t)*.5
+   const segL=Math.max(.1,t-prevT)
+   const isEndPost=i===1||i===lastSection-1
+   const isMajorPier=t>8&&b.length-t>8&&(i-1)%8===0
+   for(const side of [-1,1]){
+    const curbR=side*(w+.19)
+    const railR=side*(w+.22)
+    if(i>1){
+     const [cx,cy,cz]=b.point(midT,curbR)
+     // Raised granite walkway curb plinth + lower concrete side girder fascia.
+     box(rails,0xc6bfb2,cx,cy+.10,cz,segL+.04,.24,.40).rotation.y=yaw
+     box(rails,0xb8b1a3,cx,cy-.36,cz,segL+.04,.64,.26).rotation.y=yaw
+     // Lower balustrade plinth & sculpted pearl-granite top coping rail.
+     rod(rails,0xd2cbbd,.11,b.point(prevT,railR,.28),b.point(t,railR,.28))
+     rod(rails,0xe6e1d7,.12,b.point(prevT,railR,1.08),b.point(t,railR,1.08))
+     // Vertical stone balusters spaced cleanly along the span.
+     const steps=Math.max(1,Math.round(segL/1.05))
+     for(let s=1;s<steps;s++){
+      const bt=prevT+(t-prevT)*s/steps
+      const [bx,by,bz]=b.point(bt,railR)
+      box(rails,0xd8d1c4,bx,by+.66,bz,.11,.74,.11).rotation.y=yaw
+     }
+    }
+    const [x,y,z]=b.point(t,railR)
+    if(isEndPost||isMajorPier){
+     const pw=isEndPost?.60:.48,ph=isEndPost?1.52:1.36
+     box(rails,0xd9d2c5,x,y+ph*.5-.08,z,pw,ph,pw).rotation.y=yaw
+     box(rails,0xebe6dc,x,y+ph-.02,z,pw+.12,.13,pw+.12).rotation.y=yaw
+     box(rails,0x993a2f,x,y+ph*.56,z,pw-.16,.44,pw+.03).rotation.y=yaw
+     // Classic campus bridge lamp post on major piers of long bridges.
+     if(b.length>30&&isMajorPier){
+      box(rails,0x2c3439,x,y+ph+1.22,z,.09,2.40,.09)
+      box(rails,0xfff0c8,x,y+ph+2.46,z,.24,.28,.24)
+      box(rails,0x2c3439,x,y+ph+2.64,z,.30,.08,.30)
+     }
+    }else if(i%2===0){
+     box(rails,0xd4cdc0,x,y+.66,z,.20,1.04,.20).rotation.y=yaw
+    }
    }
-   if(t>6&&b.length-t>6&&(i-1)%6===0)for(const r of [-w*.62,w*.62]){
-    const [x,y,z]=b.point(t,r)
-    box(rails,0x8e8c80,x,y-3.35,z,.68,6,.68)
+   // Twin reinforced concrete piers + cross-beam cap descending into the lakebed.
+   if(isMajorPier){
+    const [px,py,pz]=b.point(t,0)
+    box(rails,0xaba598,px,py-.92,pz,1.05,.52,w*2+.46).rotation.y=yaw
+    for(const r of [-w*.58,w*.58]){
+     const [x,y,z]=b.point(t,r)
+     box(rails,0x9b9589,x,y-3.65,z,.94,5.4,.76).rotation.y=yaw
+     box(rails,0xbab4a7,x,y-1.85,z,1.22,.36,.98).rotation.y=yaw
+    }
    }
   }
   // End caps and soffit close the shell for views from below the span.
@@ -254,7 +326,7 @@ function addBridges(material:T.Material){
   const slab=geometry.toNonIndexed()
   slab.computeVertexNormals()
   geometry.dispose()
-  const deck=new T.Mesh(slab,material)
+  const deck=new T.Mesh(slab,deckMat)
   deck.name=b.name+'桥'
   deck.receiveShadow=deck.castShadow=true
   world.add(deck)

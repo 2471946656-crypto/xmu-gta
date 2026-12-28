@@ -843,7 +843,6 @@ export async function installCampusBuses(
     applyCamera(cam, yaw, pitch, floorFn) {
       const rig = findRig(playerState.ridingBusId)
       if (!rig) return false
-      const b = rig.state
       if (camMode === 'interior') {
         const eyeLocal = new T.Vector3(1.45, 1.95, 0.48)
         rig.root.updateMatrixWorld(true)
@@ -856,16 +855,23 @@ export async function installCampusBuses(
         )
         cam.lookAt(eye.clone().add(dir))
       } else {
-        const back = new T.Vector3(-b.fx, 0, -b.fz)
-        const dist = 12.6
+        // Free 360-degree orbit camera around the bus driven by mouse drag / pointer lock.
+        const dist = 12.8
+        const orbitPitch = Math.max(-0.22, Math.min(0.84, pitch + 0.24))
+        const target = new T.Vector3(
+          rig.root.position.x,
+          rig.root.position.y + 1.85,
+          rig.root.position.z,
+        )
+        const horiz = Math.cos(orbitPitch) * dist
         const pos = new T.Vector3(
-          rig.root.position.x + back.x * dist,
-          rig.root.position.y + 4.35 - Math.sin(pitch) * 1.6,
-          rig.root.position.z + back.z * dist,
+          target.x - Math.sin(yaw) * horiz,
+          target.y + Math.sin(orbitPitch) * dist,
+          target.z + Math.cos(yaw) * horiz,
         )
         pos.y = Math.max(pos.y, floorFn(pos.x, pos.z) + 0.6)
         cam.position.copy(pos)
-        cam.lookAt(rig.root.position.x + b.fx * 1.6, rig.root.position.y + 1.85, rig.root.position.z + b.fz * 1.6)
+        cam.lookAt(target)
       }
       return true
     },
