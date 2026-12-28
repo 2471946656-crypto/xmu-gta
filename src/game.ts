@@ -23,8 +23,9 @@ import {
   pi,
   V,
 } from "./world";
-import { group, cycle, human, car, shadow } from "./people";
-import { bag } from "./scene/cast";
+import { group, cycle, car, shadow } from "./people";
+import { students } from "./scene/students";
+import { bag, human } from "./scene/cast";
 import { loadPlayer } from "./scene/player";
 import { shuttleBarrier, updateShuttle } from "./scene/shuttle";
 import { shelterBarrier, welcomeCat } from "./scene/npc";
@@ -34,21 +35,24 @@ const hud = document.querySelector("main")!,
   info = document.querySelector("aside")!,
   toast = document.querySelector("#toast")!;
 const transit = installTransit("xiangan",renderer,world,level);
-const [player, updateCampus] = await Promise.all([loadPlayer(), architecture()]);
+const [player, updateCampus, campusLife] = await Promise.all([loadPlayer(), architecture(), students()]);
 const updateCat = welcomeCat(environment);
 const root = group(), person = player.root;
 root.add(person);
 shadow(root);
 let waveUntil = 0;
-const attendant = human(2, true);
+const attendant = human(2, "staff");
+world.add(attendant.root);
 attendant.root.position.set(13.36, level(13.36, -37), -37);
 attendant.root.rotation.y = -pi / 2;
 const bike = cycle(),
   luggage = bag(),
   caseObj = luggage.root,
-  helpers = [human(1, true), human(2, true), human(3, true)],
-  crowd = Array.from({ length: 14 }, (_, i) => human(i)),
+  helpers = [0, 1, 2].map(i => human(i, "volunteer")),
+  pedestrian = human(13),
   cars = [car(0xe6e6db), car(0x355775)];
+world.add(pedestrian.root, ...helpers.map(h => h.root));
+for (const h of [attendant, pedestrian, ...helpers]) shadow(h.root);
 const walker = createCrossing(), roadUsers = [root, ...helpers.map(h => h.root)];
 const street = { junction, roadEdge, sidewalk: plan.sidewalk };
 const axles = (r = 0.338) => ({ front: wheel(r, street), rear: wheel(r, street) });
@@ -112,6 +116,10 @@ const wheelOffsets = [0.55, -0.55];
 const bikeOffsets = [0, ...wheelOffsets], footOffsets = [0];
 const wheelUsers = wheelOffsets.map(() => ({ position: new V() }));
 const ridingUsers = [...roadUsers, ...wheelUsers];
+const onFootTraffic = [...roadUsers, ...campusLife.traffic];
+const bikeTraffic = [...ridingUsers, ...campusLife.traffic];
+const movingUsers = [...ridingUsers, bike.g, caseObj, pedestrian.root];
+const mountedUsers = [...ridingUsers, pedestrian.root];
 // Positive values mean the point is inside the car's movement clearance.
 function overlap(c: T.Object3D, x: number, z: number) {
   return Math.min(
@@ -122,6 +130,7 @@ function overlap(c: T.Object3D, x: number, z: number) {
 // A braking car can roll onto the player. Allow movement out of its footprint.
 function blockedMove(x: number, z: number, fromX: number, fromZ: number) {
   return blocked(x, z, p.ride ? bikeRadius : 0.43) ||
+    campusLife.blocks(x, z, fromX, fromZ) ||
     cars.some(c => overlap(c, x, z) > Math.max(0, overlap(c, fromX, fromZ)));
 }
 function canSteer(heading: number) {
@@ -137,6 +146,7 @@ function bikeBlocker() {
   for (const q of bikeOffsets) {
     const x = p.bx + dx * q, z = p.bz + dz * q;
     if (blocked(x, z, bikeRadius)) return "车卡住了，骑不上去";
+    if (campusLife.occupied(x,z)) return "请等同学经过再上车";
     if (cars.some(c => overlap(c, x, z) > 0)) return "请等汽车驶离再上车";
   }
   if (!clearLine(p.x, p.z, p.bx, p.bz, bikeRadius)) return "请绕到自行车旁";
@@ -148,7 +158,7 @@ function board() {
       let x = p.x + s * 0.92 * Math.cos(p.heading),
         z = p.z + s * 0.92 * Math.sin(p.heading);
       if (
-        !blocked(x, z, 0.44) &&
+        !blocked(x, z, 0.44) && !campusLife.occupied(x,z) &&
         clearLine(p.x, p.z, x, z, bikeRadius) &&
         !cars.some(c => overlap(c, x, z) > 0)
       ) {
@@ -209,7 +219,10 @@ function interact() {
     p.helper = i;
     p.path = [[p.x, p.z]];
     say("好呀！我拉箱子，咱们红棚见。");
+    return;
   }
+  const reply = campusLife.talk(p.x,p.z);
+  if (reply) say(reply);
 }
 function pair(a: number[]): [number, number] {
   return [a[0], a[1]];
@@ -478,9 +491,10 @@ function frame(dt: number) {
   if (p.ride) {
     root.position.copy(bike.g.position);
     root.quaternion.copy(bike.g.quaternion);
-    // Match the same two clearance points used for movement and steering.
-    wheelOffsets.forEach((q, i) => wheelUsers[i].position.set(p.x + dx * q, y, p.z + dz * q));
   } else root.rotation.set(0, pi - p.heading, 0);
+  // Include the ends of a parked bicycle in the pedestrian clearance.
+  wheelOffsets.forEach((q, i) => wheelUsers[i].position.set(
+    p.bx + Math.sin(p.ba) * q, y, p.bz - Math.cos(p.ba) * q));
   let near = nearby();
   helpers.forEach((a, i) => {
     let u = p.people[i],
@@ -530,8 +544,10 @@ function frame(dt: number) {
     if (shelter && offset < 0) offset = shelterBarrier.helperOffset(u[0], u[1], offset);
     if (shuttle && offset < 0) offset = shuttleBarrier.helperOffset(u[0], u[1], offset);
     a.root.userData.side = offset;
+    const pace = Math.hypot(u[0] + offset - a.root.position.x, u[1] - a.root.position.z) / dt;
     a.root.position.set(u[0] + offset, level(u[0] + offset, u[1]), u[1]);
-    a.pose(t, walking, !p.status && near === i);
+    if (p.helper !== i) a.pose(t, walking ? pace : 0, !p.status && near === i, false);
+    else a.root.userData.pace = pace;
   });
   const owner = p.helper >= 0 ? helpers[p.helper].root : root;
   const onRack = p.ride && p.helper < 0;
@@ -561,14 +577,17 @@ function frame(dt: number) {
   }
   caseObj.position.set(p.lx, onRack ? target.y : level(p.lx, p.lz), p.lz);
   caseObj.quaternion.copy(owner.quaternion);
-  const crossing = stepTraffic(walker, cars, p.ride ? ridingUsers : roadUsers, dt, level);
-  crowd.forEach((a, i) => {
-    const x = i === 0 ? walker.x : i % 2 ? -7.2 : 10.18,
-      z = i === 0 ? crossingZ : -6 - ((i * 18 + t * 1.16) % 248);
-    a.root.position.set(x, level(x, z), z);
-    a.root.rotation.y = i === 0 ? walker.direction * pi / 2 : pi;
-    a.pose(t + i, i !== 0 || crossing);
-  });
+  if(p.helper >= 0){
+    const helper = helpers[p.helper];
+    helper.pose(t,helper.root.userData.pace,false,true,
+      undefined,owner.worldToLocal(luggage.grip.getWorldPosition(new V())));
+  }
+  attendant.pose(t,0,atDesk(),false);
+  const crossing = stepTraffic(walker, cars, p.ride ? bikeTraffic : onFootTraffic, dt, level, campusLife.traffic);
+  pedestrian.root.position.set(walker.x, level(walker.x,crossingZ), crossingZ);
+  pedestrian.root.rotation.y = walker.direction * pi / 2;
+  pedestrian.pose(t,crossing ? 1.6 : 0,false,false);
+  campusLife.update(t,dt,p.mode,p.x,p.z,p.ride ? mountedUsers : movingUsers,cars);
   cars.forEach((c, i) => {
     const dir = i ? 1 : -1, x = c.position.x, z = c.position.z;
     const carAxle = (sample: ReturnType<typeof wheel>, offset: number) => {
@@ -609,6 +628,8 @@ function frame(dt: number) {
           Math.round(dist(p.bx, p.bz)) +
           " m 可借车　 K 保存　 L 读取"
         : "沿敬贤路返回红棚　 K 保存　 L 读取";
+  if (!p.ride && !nearBike && !atDesk() && (p.status || near < 0) && campusLife.talk(p.x,p.z))
+    prompt += "　E　打招呼";
   if (tip.textContent !== prompt) tip.textContent = prompt;
   const readout =
     (p.status === 3

@@ -37,6 +37,10 @@ function wardrobe(tag:string,variation:number){
    [0x465564,0x393b40,0x697888,0x273341]:
    [0xa49676,0x555b58,0x404552,0x78735d])[variation%4])
   tint[5]=palette(f?0x856749:0x263643,[0x574638,0x303646,0x4f5e50,0x662f26][variation%4])
+ }else if(tag.startsWith('Track')){
+  tint[3]=palette(tag==='TrackA'?0x137b81:0xce4332,
+   [0x137b81,0xce4332,0x244e95,0x8c3462,0x148865,0xcb771c][variation%6])
+  tint[4]=palette(0x203653,[0x1a2845,0x31343e,0x243b3b][variation%3])
  }else if(tag==='Spinner'){
   tint[7]=palette(0x305370,[0x305370,0x9a573e,0xbcb6a5,0x446e68,0x43424d,0xbb935d][variation%6])
  }
@@ -145,14 +149,34 @@ function sideRig(b:Record<string,Joint>,s:number){
  }
 }
 
+// NPC-only pose constraints. All targets are in metres relative to the actor,
+// before the individual body proportions are applied.
+export type StudentPose={
+ grips?:readonly T.Vector3[]
+ rests?:readonly T.Vector3[]
+ seat?:T.Vector3
+ carry?:'phone'|'book'|'umbrella'
+ ball?:number
+ look?:number
+ ground?:(x:number,z:number)=>number
+}
+export function runner(index:number,source:T.Group){
+ const tag=index%2?'TrackB':'TrackA'
+ return actor(index,tag,source.getObjectByName(tag+'_Rig')!)
+}
+
 /** Returns an unmounted +Z-facing rig, origin at ground level. Speed is in metres per second. */
 export function human(index:number,role:Role='student'){
  const id=Math.abs(index|0),choices=roles[role],tag=choices[id%choices.length]
- const variation=Math.floor(id/choices.length)%12
- const root=new T.Group(),rig=cloneSkinned(template(tag+'_Rig')),b:Record<string,Joint>={}
- root.name=tag+' '+index
+ return actor(id,tag,template(tag+'_Rig'),choices.length)
+}
+function actor(id:number,tag:string,source:T.Object3D,count=2){
+ const variation=Math.floor(id/count)%12
+ const root=new T.Group(),rig=cloneSkinned(source),b:Record<string,Joint>={}
+ root.name=tag+' '+id
  const seed=hash(id+tag.charCodeAt(1)),offset=TAU*seed
- const female=tag==='Reception'||tag==='WelcomeA'||tag==='CampusA'
+ const athlete=tag.startsWith('Track')
+ const female=tag==='TrackA'||tag==='Reception'||tag==='WelcomeA'||tag==='CampusA'
  const scale=(female?.948:1.016)+.043*(hash(id+47)-.5)
  const waist=scale*(1+.095*(hash(id+9)-.5))
  rig.scale.set(waist,scale,scale)
@@ -181,20 +205,24 @@ export function human(index:number,role:Role='student'){
  const blinkHome=b.Lids.position.clone()
  const scratch=new V(),target=new V()
  let step=seed,previous=Number.NaN,didWave=0,didPull=0,level=-1
- function pose(t:number,speed:number,wave:boolean,pulling:boolean,crank?:number,rail?:T.Vector3){
-  const riding=crank!==undefined
+ function pose(t:number,speed:number,wave:boolean,pulling:boolean,crank?:number,rail?:T.Vector3,npc?:StudentPose){
+  const mounted=npc?.seat
+  const riding=!!mounted||crank!==undefined
   const first=!Number.isFinite(previous)||t<previous||t-previous>.45
   const dt=first?0:t-previous
   previous=t
   const distance=cam.position.distanceToSquared(root.getWorldPosition(scratch))
   const next=distance<42?0:distance<289?1:2
   if(next!==level){
-   lod.forEach((mesh,i)=>{mesh.visible=i===next;mesh.castShadow=next<2||distance<900})
+   lod.forEach((mesh,i)=>{mesh.visible=i===next;mesh.castShadow=true})
    level=next
   }
   const v=riding?0:clamp(Math.abs(speed)/scale,0,2.65)
   const travel=ease(v/.76)
-  const hz=Math.max(.72+.207*v,riding?0:Math.abs(speed)/scale*.554/.647)
+  const run=athlete?ease((v-.6)/1.6):0
+  const support=.554-.155*run
+  const strideSpeed=riding?0:Math.abs(speed)/scale
+  const hz=max(run>0?1.26+.085*v:.72+.207*v,strideSpeed*support/.647)
   step=((first?seed+t*hz:step+dt*hz*ease(v/.23))%1+1)%1
   didWave=mix(didWave,Number(wave),first?1:1-Math.exp(-7.2*dt))
   didPull=mix(didPull,Number(pulling),first?1:1-Math.exp(-10*dt))
@@ -208,8 +236,8 @@ export function human(index:number,role:Role='student'){
    pelvis.position.set(0,1.065/scale,-.155/scale)
    rotation(pelvis.quaternion,.11,0,0)
   }
-  const support=.554
-  const span=min(.647,v*support/hz)
+  if(mounted)pelvis.position.set(0,(mounted.y+(mounted.y>.9?.098:.116))/scale,mounted.z/scale)
+  const span=min(.647,strideSpeed*support/hz)
   // Resolve both foot contacts before solving the pelvis. Limiting hip height avoids
   // skating at heel-strike without shortening either femur or shin.
   for(const side of sides){
@@ -217,7 +245,11 @@ export function human(index:number,role:Role='student'){
    if(riding){
     // Match people.cycle's crank and offset the ankle from the pedal surface.
     hip.copy(thigh.position).applyQuaternion(pelvis.quaternion)
-    ankle.set(s*.167/waist,(.449+s*.16*cos(crank))/scale,(s*.16*sin(crank)-.066)/scale)
+    ankle.set(s*.167/waist,(.449+s*.16*cos(crank??0))/scale,(s*.16*sin(crank??0)-.066)/scale)
+    if(npc?.rests){
+     const foot=npc.rests[s>0?1:0]
+     ankle.set(foot.x/waist,foot.y/scale+.088,(foot.z-.052)/scale)
+    }
     footRotation.identity()
     continue
    }
@@ -225,20 +257,24 @@ export function human(index:number,role:Role='student'){
    const q=clamp((p-support)/(1-support))
    const z=p<=support?span*(.5-p/support):
     span*(ease(q)-.5-(1-support)/support*q*(1-q)*(1-2*q))
-   const pitch=travel*(p<=support?-.153*(1-ease(p/.124))+.30*ease((p-.4)/.154):
+   const pitch=travel*(p<=support?-.153*(1-ease(p/.124))+.30*ease((p/support-.72)/.28):
     .30-.453*q+.22*sin(TAU*q))
-   const y=.089*cos(pitch)+(pitch>=0?.193:-.071)*sin(pitch)+(.081+.017*v)*sin(Math.PI*q)*travel
+   const y=.089*cos(pitch)+(pitch>=0?.193:-.071)*sin(pitch)+(.081+.017*v+.12*run)*sin(Math.PI*q)*travel
    hip.copy(thigh.position).applyQuaternion(pelvis.quaternion)
    ankle.set(thigh.position.x+s*(.016*(1-travel)-.022*travel)+.007*sway,y,z+.018*idle*s)
+   if(npc?.ground)ankle.y+=npc.ground(ankle.x*waist,ankle.z*scale)/scale
    rotation(footRotation,pitch,s*.087,-s*.02*sin(Math.PI*q))
    const x=ankle.x-hip.x-pelvis.position.x
    pelvis.position.y=min(pelvis.position.y,ankle.y+sqrt(max(.1,.8408**2-x*x-(ankle.z-hip.z)**2))-hip.y)
   }
   rotation(chestBasis,.005+.032*travel+.006*inhale,.109*cycle+.03*sin(slow)-.067*pull,-.021*sway-.02*idle+.015*greet)
-  if(riding)rotation(chestBasis,.39+.006*inhale,0,0)
+  if(run)rotation(chestBasis,.17*run,.19*cycle,-.045*sway)
+  if(riding)rotation(chestBasis,(mounted?.32:.39)+.006*inhale,0,0)
   chestPivot.copy(chest.position).applyQuaternion(pelvis.quaternion).add(pelvis.position)
   local(chest.quaternion,pelvis.quaternion,chestBasis)
   rotation(headBasis,.026+.017*sin(slow*1.7)+.016*cos(a*2)*travel+.029*greet*sin(t*5),(.145*sin(slow*.54)+.058*cos(slow*1.38))*(1-.9*greet)+.045*cycle,.022*idle-.052*greet)
+  if(npc?.carry==='phone')rotation(headBasis,.42+.015*inhale,.14,0)
+  else if(npc?.look)rotation(headBasis,.04,npc.look+.04*sin(slow),.03)
   local(head.quaternion,chestBasis,headBasis)
   const blink=clamp(1-Math.abs((t+seed*4.2)%(3.47+seed*1.6)-.12)/.103)
   b.Lids.position.copy(blinkHome).addScaledVector(scratch.set(0,-.0112,.0017),ease(blink))
@@ -252,12 +288,20 @@ export function human(index:number,role:Role='student'){
    const length=.531-.019*max(0,swing)
    wrist.set(s*dx,-sqrt(max(.025,length*length-dx*dx-dz*dz)),dz).add(shoulder)
    rotation(handRotation,-.096-.38*swing,s*.145,-s*.075)
+   if(run){
+    wrist.lerp(target.set(s*.037,-.206+.148*swing,.205+.124*swing).add(shoulder),run)
+    rotation(handRotation,-1.25-.62*swing,s*.18,-s*.11)
+   }
    const up=s<0?greet:0
    let hold=rail ? (s*rail.x>.08 && up<.01 ? pull : 0) : (s>0 ? pull : 0)
    if(riding){
     // Rotate the palm over the bar and solve from the grip, not the wrist.
     handRotation.setFromEuler(euler.set(-.85,-s*Math.PI/2,0,'XYZ'))
     wrist.set(s*.293/waist,1.09/scale,.267/scale)
+    if(npc?.grips){
+     const bar=npc.grips[s>0?1:0]
+     wrist.set(bar.x/waist,bar.y/scale,bar.z/scale)
+    }
     wrist.sub(scratch.set(s*grip.position.x,grip.position.y,grip.position.z).applyQuaternion(handRotation))
    }
    if(!riding&&up>0){
@@ -280,7 +324,25 @@ export function human(index:number,role:Role='student'){
     wrist.lerp(target,hold)
     handRotation.slerp(aim,hold)
    }
-   reach(chestBasis,shoulder,wrist,handRotation,s*(.24+up*.82),-.14-up*.72,-1+up*.58)
+   const carrying=s>0&&npc?.carry
+   if(s>0&&npc?.ball!==undefined){
+    wrist.set(.34/waist,max(.933,(npc.ball+.153)/scale),.172/scale)
+    handRotation.setFromEuler(euler.set(-Math.PI/2,-Math.PI/2,0,'XYZ'))
+   }else if(carrying){
+    const bob=.014*inhale+.012*cos(2*a)*travel
+    if(carrying==='phone'){
+     wrist.set(.125,1.27+bob,.30)
+     rotation(handRotation,-1.96,-.32,.27)
+    }else if(carrying==='book'){
+     wrist.set(.082,1.072+bob,.237)
+     rotation(handRotation,-1.52,-.91,.03)
+    }else{
+     wrist.set(.234,1.198+bob,.253)
+     rotation(handRotation,-1.74,-.24,.11)
+    }
+    hold=carrying==='umbrella'?1:.46
+   }else if(run)hold=.67*run
+   reach(chestBasis,shoulder,wrist,handRotation,s*(.24+up*.82),-.14-up*.72-.55*run,-1+up*.58)
    side.curl.rotation.z=-s*(riding?1.07:.096-.412*up+.975*hold)
    side.fold.rotation.z=-s*(riding?1.05:.067-.229*up+.984*hold)
    side.thumb.rotation.y=s*(riding?.44:.061+.384*hold-.21*up)
@@ -288,5 +350,5 @@ export function human(index:number,role:Role='student'){
  }
  pose(0,0,false,false)
  previous=Number.NaN
- return {root,grip,pose}
+ return {root,grip,pose,head,rig}
 }

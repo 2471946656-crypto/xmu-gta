@@ -416,6 +416,31 @@
       ]
     },
     {
+      "id": "npc-students",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/NPC_Students.blend",
+      "export": "art/exports/NPC_Students.glb",
+      "output": "public/npc/Students.glb",
+      "sources": [
+        "art/source/npc_students.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "art/Cast.blend"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16"
+      ],
+      "origin": "Original track wardrobe and student accessories, derived from project Cast rigs. Face and hands use MPFB2 CC0 data, see refs/cast/LICENSE.ASSETS.md",
+      "license": "Project-original + CC0-1.0 (MPFB2 data)",
+      "usedBy": [
+        "src/scene/students.ts",
+        "src/scene/cast.ts"
+      ]
+    },
+    {
       "id": "npc-tabby",
       "visibility": "public",
       "kind": "runtime-glb",

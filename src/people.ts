@@ -3,8 +3,7 @@ import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js
 import { box, ball, rod, make, world, pi, level, texture } from "./world";
 const black = 0x242732,
   m = 0xabb3b9,
-  red = 0xb83c2c,
-  skin = 0xe8af85;
+  red = 0xb83c2c;
 export function group(parent: T.Object3D = world, x = 0, y = 0, z = 0) {
   const g = new T.Group();
   parent.add(g);
@@ -47,59 +46,6 @@ export function shadow(g: T.Group, w = 1.05, d = 0.8) {
   o.rotation.x = -pi / 2;
   o.castShadow = false;
   return o;
-}
-export function human(i: number, helper = false) {
-  const root = group(),
-    body = group(root),
-    shirt = helper ? 0xc32c26 : [0x425875, 0xd4a151, 0xedece5, 0x718a81][i % 4],
-    hair = i % 3 ? 0x302221 : 0x171823,
-    limbs: T.Group[] = [];
-  ball(body, shirt, 0, 1.15, 0, 0.229, 0.367, 0.145);
-  ball(body, black, 0, 0.878, 0, 0.189, 0.134, 0.14);
-  rod(body, skin, 0.078, [0, 1.37, 0], [0, 1.56, 0]);
-  ball(body, skin, 0, 1.589, 0.015, 0.142, 0.176, 0.143);
-  ball(body, hair, 0, 1.678, -0.016, 0.16, 0.123, 0.164);
-  ball(body, hair, 0, 1.59, -0.079, 0.143, 0.143, 0.091);
-  if (i % 2) ball(body, hair, 0, 1.456, -0.164, 0.11, 0.216, 0.077);
-  ball(body, hair, -0.083, 1.674, 0.103, 0.082, 0.045, 0.059).rotation.z = 0.46;
-  for (let s of [-1, 1]) {
-    ball(body, black, s * 0.056, 1.592, 0.146, 0.013, 0.019, 0.009);
-    ball(body, skin, s * 0.139, 1.567, 0, 0.022, 0.038, 0.019);
-    rod(
-      body,
-      helper ? 0xffda86 : black,
-      0.013,
-      [s * 0.109, 1.42, 0.084],
-      [0, 1.205, 0.157],
-    );
-    let leg = group(body, 0.103 * s, 0.86, 0),
-      arm = group(body, 0.235 * s, 1.365, 0);
-    limbs.push(leg, arm);
-    rod(leg, 0x344156, 0.083, [0, 0, 0], [0, -0.38, 0.01]);
-    rod(leg, 0x303d50, 0.071, [0, -0.38, 0.01], [0, -0.77, 0]);
-    ball(leg, 0xe4dfd3, 0, -0.785, 0.045, 0.087, 0.072, 0.149);
-    rod(arm, shirt, 0.085, [0, 0, 0], [s * 0.045, -0.22, 0]);
-    ball(arm, shirt, 0, 0, 0, 0.084, 0.084, 0.084);
-    rod(arm, skin, 0.052, [s * 0.043, -0.207, 0], [s * 0.062, -0.54, 0.074]);
-    ball(arm, skin, s * 0.062, -0.57, 0.08, 0.054, 0.072, 0.05);
-    join(arm);
-    join(leg);
-  }
-  box(body, 0xf8ece1, 0, 1.158, 0.156, 0.09, 0.119, 0.012);
-  box(body, 0x275383, 0, 1.188, 0.166, 0.085, 0.023, 0.01);
-  if (!helper) ball(body, 0x493939, 0, 1.154, -0.151, 0.197, 0.25, 0.099);
-  join(body);
-  shadow(root);
-  root.scale.setScalar(0.92 + 0.026 * (i % 4));
-  return {
-    root,
-    pose(t: number, walking: boolean, wave = false) {
-      let a = walking ? 0.47 * Math.sin(t * 8) : 0;
-      body.position.y = Math.abs(a) * 0.075;
-      limbs.forEach((o, j) => (o.rotation.x = j === 0 || j === 3 ? a : -a));
-      limbs[1].rotation.z = wave ? -2.47 + Math.sin(t * 7) * 0.26 : 0;
-    },
-  };
 }
 export function bag() {
   let g = group();
