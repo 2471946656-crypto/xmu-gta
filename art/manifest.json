@@ -832,6 +832,34 @@
       ]
     },
     {
+      "id": "sm-academic-north",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/SM_AcademicNorth.blend",
+      "export": "art/exports/SM_AcademicNorth.glb",
+      "output": "public/sm/AcademicNorth.glb",
+      "sources": [
+        "art/source/sm_academic.py",
+        "art/source/sm_academic_hero.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py",
+        "src/scene/simingAcademic.json"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Siming campus core academic & Guoguang/North quarter (#77). Main Library, Economics, Chemistry (Lu Jiaxi Hall), Nanqiang, Visitor Center, Zhong Mingxuan, Keli, Jianwen, Guoguang 1-3, Library reflecting pool, and hillside dorms built from OSM footprints and Copernicus GLO-30 terrain levels.",
+      "license": "Project-original geometry. OpenStreetMap contributors, ODbL 1.0 (building footprints). Copernicus GLO-30.",
+      "usedBy": [
+        "src/scene/siming.ts",
+        "src/scene/simingAcademic.ts"
+      ]
+    },
+    {
       "id": "sm-furong-tunnel",
       "visibility": "public",
       "kind": "runtime-glb",

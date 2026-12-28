@@ -4,6 +4,8 @@ import { loadSimingCoast, mountSimingCoast } from './simingCoast'
 import { settleCoast } from './simingCoastSite'
 import { loadSimingCore, mountSimingCore, furongReflection } from './simingCore'
 import { settleCore } from './simingCoreSite'
+import { loadSimingAcademic, mountSimingAcademic } from './simingAcademic'
+import { settleAcademic } from './simingAcademicSite'
 import { furongHills } from './furongHills'
 import { renderer, cam as camera } from './engine'
 import { furongWalk } from './furongWalk'
@@ -55,11 +57,12 @@ sun.shadow.bias = -0.0002
 const sky = new T.HemisphereLight(0xdcecff, 0xd6bba1)
 scene.add(sun, sun.target, sky)
 const loader = new T.TextureLoader()
-const [terrain, haiyun, coast, core, ...skies] = await Promise.all([
+const [terrain, haiyun, coast, core, academic, ...skies] = await Promise.all([
   loadTerrain(),
   loadHaiyun(),
   loadSimingCoast(),
   loadSimingCore(),
+  loadSimingAcademic(),
   ...['day', 'rain', 'night'].map(async (name) => {
     const texture = await loader.loadAsync('/materials/sky-' + name + '.webp')
     texture.mapping = T.EquirectangularReflectionMapping
@@ -71,10 +74,12 @@ settleHaiyun(terrain)
 settleCoast(terrain)
 settleCore(terrain)
 furongHills(terrain)
+settleAcademic(terrain)
 const haiyunWeather = mountHaiyun(haiyun,skies)
 const coastWeather = mountSimingCoast(coast,skies)
 const buildingWeather = mountSimingCore(core,skies)
-scene.add(haiyun, coast, core)
+const academicWeather = mountSimingAcademic(academic, skies)
+scene.add(haiyun, coast, core, academic)
 const time = surface(scene, terrain)
 const updateEgret = await lakeEgret(scene, terrain, loader, sea + lakes[0].level)
 const { bulb, updateCrowns } = details(scene, terrain)
@@ -129,6 +134,12 @@ const stops: [string, number, number, number, number, number][] = [
   ['芙蓉四', -160, 795, -191, 47, 736],
   ['思源谷入口', -13, 1006, -17, 52, 988],
   ['湖畔白鹭', egretView.x, egretView.z, -20.94, .68, 513.02],
+  ['总图书馆', 168, 305, 118, 42, 168],
+  ['经济学院', 229, 96, 156, 48, -28],
+  ['化学化工', 116, 150, 138, 34, 248],
+  ['南强钟铭选', 25, 315, -142, 52, 242],
+  ['访客中心', -74, -35, -138, 24, -108],
+  ['国光克立', 315, 520, 178, 86, 385],
 ]
 const hud = document.querySelector('main')!
 hud.className = 'siming'
@@ -159,6 +170,7 @@ function setWeather(m: number) {
   haiyunWeather(m)
   coastWeather(m)
   buildingWeather(m)
+  academicWeather(m)
   weather.textContent = ['晴天', '雨天', '夜晚'][mode] + '  ↻'
   scene.background = skies[m]
   scene.backgroundIntensity = [1.05, 0.76, 0.175][m]

@@ -3,6 +3,7 @@ import {shangxianField} from './shangxianFinish'
 import {coastPaths} from './simingCoastSite'
 import {qunxianCourt} from './qunxianFinish'
 import {corePaths} from './simingCoreSite'
+import {academicPaths} from './simingAcademicSite'
 import { cuts } from './furongHills'
 import { plantLakeBank } from './simingShore'
 import * as T from 'three'
@@ -46,6 +47,7 @@ function paintGround(detail = false) {
   }
   if (detail) {
     corePaths(c)
+    academicPaths(c)
     // Paint each band over the whole network before the next one, so
     // neither kerbs nor gutters run across intersecting carriageways.
     for (const r of roads) line(r.points, r.width + 3.2, '#908875')
@@ -66,6 +68,7 @@ function paintGround(detail = false) {
   haiyunPaths(c)
   coastPaths(c)
   corePaths(c)
+  academicPaths(c)
   for (const r of roads) line(r.points, r.width + 3, '#d9d3bd')
   for (const r of roads) line(r.points, r.width, r.width >= 9 ? '#656361' : '#8c8881')
   c.setLineDash([4, 6])
