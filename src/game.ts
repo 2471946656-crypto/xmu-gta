@@ -45,13 +45,13 @@ const hud = document.querySelector("main")!,
   info = document.querySelector("aside")!,
   toast = document.querySelector("#toast")!;
 const transit = installTransit("xiangan",renderer,world,level);
-const [player, updateCampus, welcome, campusLife, campusBuses] = await Promise.all([
+const [player, updateCampus, welcome, campusLife] = await Promise.all([
   loadPlayer(),
   architecture(),
   loadWelcome(),
   students(),
-  installCampusBuses(level),
 ]);
+const campusBuses = await installCampusBuses(level, campusLife.template);
 const viewBudget = new ViewBudget(detectViewHints(renderer.getContext?.()));
 const updateCat = welcomeCat(environment);
 const root = group(), person = player.root;
@@ -773,7 +773,9 @@ function frame(dt: number) {
   const crossing = stepTraffic(walker, cars, p.ride ? bikeTraffic : onFootTraffic, dt, level, campusLife.traffic);
   pedestrian.root.position.set(walker.x, level(walker.x,crossingZ), crossingZ);
   pedestrian.root.rotation.y = walker.direction * pi / 2;
-  campusLife.update(t,dt,p.mode,p.x,p.z,p.ride ? mountedUsers : movingUsers,cars);
+  const bumpSpeed = p.ride ? Math.abs(speed) : Math.max(footSpeed, key("ShiftLeft") && (forward !== 0 || side !== 0) ? 3.5 : 0);
+  campusLife.update(t,dt,p.mode,p.x,p.z,p.ride ? mountedUsers : movingUsers,cars,bumpSpeed);
+  if (campusLife.bumpToast) say(campusLife.bumpToast);
   cars.forEach((c, i) => {
     const dir = i ? 1 : -1, x = c.position.x, z = c.position.z;
     const cs = c.userData.speed || 0;

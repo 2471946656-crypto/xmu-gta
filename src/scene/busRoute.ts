@@ -375,13 +375,15 @@ export function createBusFleet(): { buses: BusState[]; stops: StopRuntime[] } {
     spawnTimer: 18 + (i % 4) * 7,
   }))
 
-  // Start XA 01 just ~24 m behind East Gate Stop so players immediately witness a live arrival!
+  // Run 6 shuttles around the 4.32 km loop (~95 s headway), starting XA 01 just behind East Gate!
   const eastS = stops[0].s
   const startDefs: [string, string, number, number][] = [
     ['xa-01', 'XA 01', wrapS(eastS - 26, length), 5],
     ['xa-02', 'XA 02', wrapS(stops[2].s - 45, length), 7],
-    ['xa-03', 'XA 03', wrapS(stops[5].s - 80, length), 4],
-    ['xa-04', 'XA 04', wrapS(stops[8].s - 50, length), 6],
+    ['xa-03', 'XA 03', wrapS(stops[4].s - 60, length), 4],
+    ['xa-04', 'XA 04', wrapS(stops[6].s - 50, length), 6],
+    ['xa-05', 'XA 05', wrapS(stops[8].s - 55, length), 5],
+    ['xa-06', 'XA 06', wrapS(stops[9].s + 220, length), 4],
   ]
 
   const buses: BusState[] = startDefs.map(([id, code, s0, pax]) => {

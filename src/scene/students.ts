@@ -2,6 +2,7 @@ import * as T from 'three'
 import { texture, loader, world } from './engine'
 import { classmate, loadCast, type StudentPose } from './cast'
 import { loadTransport, cycle, scooter } from './transport'
+import { createFallRecovery } from '../character/fallRecovery'
 import { level, obstacle, clearLine } from './site'
 import { sportsMounted } from './sportsSite'
 import { axleOffsets, bumpHeight } from './surface_physics'
@@ -114,6 +115,9 @@ function pedestrian(
     phase: Math.floor((i - 91) / 2) * 2.27 + (i % 2 ? 0 : Math.PI),
     partner: 0,
     facing: 0,
+    fall: createFallRecovery(),
+    bumpX: 0,
+    bumpZ: 0,
     position: path ? path.at(start) : { x, z, yaw, curve: 0 },
     message: practice
       ? '先热热身，要一起打半场吗？'
@@ -245,14 +249,24 @@ function walk(
   pz: number,
   users: RoadUser[],
   leader: Pedestrian,
+  playerSpeed: number,
+  onBump: (msg: string) => void,
 ) {
   const { root, actor, path, pose, athlete } = p
   if (athlete && !sportsMounted.value) {
     root.removeFromParent()
     return
   }
+  const fallState = p.fall.step(dt)
   const oldAside = p.aside
-  if (path) {
+  if (fallState.active) {
+    // Slide along the knockback vector while stopping forward gait & checking walls.
+    const nx = root.position.x + fallState.dx
+    const nz = root.position.z + fallState.dz
+    if (!obstacle(nx, root.position.z, 0.36)) p.bumpX += fallState.dx
+    if (!obstacle(root.position.x, nz, 0.36)) p.bumpZ += fallState.dz
+    p.speed = 0
+  } else if (path) {
     let limit = p.pace * (mode === 1 ? 0.91 : 1)
     const gap = gapAhead(path, p.progress, leader.progress)
     if (gap < 2.5) limit = Math.min(limit, Math.max(0, (gap - 1.35) * 1.9))
@@ -277,19 +291,44 @@ function walk(
     p.speed += T.MathUtils.clamp(limit - p.speed, -dt * 4.8, dt * 1.85)
     p.progress = (p.progress + dt * p.speed) % path.length
     p.position = path.at(p.progress)
+  } else {
+    // Ease stationary/meetup students gently back after getting up from a bump.
+    p.bumpX *= Math.exp(-3.2 * dt)
+    p.bumpZ *= Math.exp(-3.2 * dt)
   }
   const { x, z, yaw } = p.position
-  root.position.set(x + Math.cos(yaw) * p.aside, 0, z - Math.sin(yaw) * p.aside)
+  root.position.set(x + Math.cos(yaw) * p.aside + p.bumpX, 0, z - Math.sin(yaw) * p.aside + p.bumpZ)
   const distance = show(root, px, pz, athlete ? 160 : 130)
   if (!isFinite(distance)) return
   root.position.y = level(root.position.x, root.position.z)
+
+  // Trigger a full 4-phase fall & get-up when a running/cycling player bumps into this student.
+  if (!fallState.active && !fallState.recovering && playerSpeed >= 2.2) {
+    const bx = root.position.x - px
+    const bz = root.position.z - pz
+    const bd = Math.hypot(bx, bz)
+    if (bd > 0.01 && bd < 1.08) {
+      const nx = bx / bd, nz = bz / bd
+      // Face away along knockback direction so the prone fall matches impact momentum!
+      if (p.fall.trigger(nx, nz, Math.min(3.2, 1.9 + playerSpeed * 0.25))) {
+        p.speed = 0
+        p.nextPose = 0
+        root.rotation.y = Math.atan2(nx, nz)
+        onBump(p.athlete ? '哎哟！跑步当心撞到呀！' : '哎呀，被撞摔倒了，慢点跑嘛！')
+      }
+    }
+  }
+
   // Turn into a side-step rather than sliding sideways with the chest fixed.
-  const crossing = Math.atan2((p.aside - oldAside) / dt, Math.max(0.9, p.speed))
-  p.facing += (crossing * 0.62 - p.facing) * (1 - Math.exp(-8 * dt))
-  root.rotation.y = yaw + p.facing
-  // Never wait for a distant pose tick to swap a prop at the hand.
-  if (t < p.nextPose && (!p.dress || p.dress.umbrella.visible === (mode === 1))) return
-  p.nextPose = t + delay(distance)
+  if (!p.fall.active) {
+    const crossing = Math.atan2((p.aside - oldAside) / dt, Math.max(0.9, p.speed))
+    p.facing += (crossing * 0.62 - p.facing) * (1 - Math.exp(-8 * dt))
+    root.rotation.y = yaw + p.facing
+  }
+  // Never wait for a distant pose tick to swap a prop or step an active fall!
+  if (!p.fall.active && t < p.nextPose && (!p.dress || p.dress.umbrella.visible === (mode === 1))) return
+  p.nextPose = p.fall.active ? 0 : t + delay(distance)
+  pose.fall = p.fall.active ? p.fall.progress : undefined
   // Face the other student. They take turns talking, with a quiet pause
   // between the emphatic gesture and the listener's answering nod.
   const beat = t * 0.93 + p.phase
@@ -322,9 +361,9 @@ function walk(
     p.ball.rotation.x = t * 2
     pose.ball = height
   }
-  p.dress?.dress(mode === 1, pose)
-  actor.pose(t, p.speed, false, false, undefined, undefined, pose)
-  p.dress?.attach(mode === 1)
+  p.dress?.dress(mode === 1 && !p.fall.active, pose)
+  actor.pose(t, p.fall.active ? 0 : p.speed, false, false, undefined, undefined, pose)
+  if (!p.fall.active) p.dress?.attach(mode === 1)
 }
 
 // One shared contact pass under the feet, including when the direct light
@@ -449,6 +488,7 @@ export async function students() {
   const shadows = contacts(people.length)
   const rain = rainBatch(scene, people)
   const roots = people.map((p) => p.root)
+  let pendingToast = ''
   function update(
     t: number,
     dt: number,
@@ -457,11 +497,17 @@ export async function students() {
     z: number,
     users: RoadUser[],
     cars: TrafficCar[],
+    playerSpeed = 0,
   ) {
+    pendingToast = ''
     advanceRiders(traffic, dt, users, cars, mode === 1)
     for (const r of riders) ride(r, t, mode, x, z)
     for (const group of groups)
-      group.forEach((p, i) => walk(p, t, dt, mode, x, z, users, group[(i + 1) % group.length]))
+      group.forEach((p, i) =>
+        walk(p, t, dt, mode, x, z, users, group[(i + 1) % group.length], playerSpeed, (msg) => {
+          pendingToast = msg
+        }),
+      )
     rain(mode === 1)
     shadows(roots, x, z)
   }
@@ -489,8 +535,9 @@ export async function students() {
         (v) => footprint({ x, z }, v) < Math.min(0.79, footprint({ x: fromX, z: fromZ }, v)),
       ) ||
       people.some(
-        ({ root }) =>
+        ({ root, fall }) =>
           root.parent &&
+          !fall.active &&
           (x - root.position.x) ** 2 + (z - root.position.z) ** 2 <
             Math.min(0.61 ** 2, (fromX - root.position.x) ** 2 + (fromZ - root.position.z) ** 2),
       )
@@ -509,5 +556,16 @@ export async function students() {
       )
     )
   }
-  return { update, talk, blocks, occupied, standingAt, traffic }
+  return {
+    update,
+    talk,
+    blocks,
+    occupied,
+    standingAt,
+    traffic,
+    template: scene,
+    get bumpToast() {
+      return pendingToast
+    },
+  }
 }

@@ -193,6 +193,7 @@ export type StudentPose=MotionInput & {
  grips?:readonly T.Vector3[]
  rests?:readonly T.Vector3[]
  seat?:T.Vector3
+ uprightSeat?:boolean
  carry?:'phone'|'book'|'umbrella'
  ball?:number
  paired?:boolean
@@ -282,7 +283,8 @@ function actor(id:number,tag:string,source:T.Object3D,count:number,role:Role,arr
   // Keep the gait clock advancing between distant poses. Contact and hand-off
   // remain frame-rate even when the camera has moved away from the luggage.
   const hz=min(1.93,.74+.266*v+.12*style)
-  const hipYaw=feet.advance(root.matrixWorld,dt,!!first||riding||flight>0||level!==0,pace,travel)
+  const falling=(motion?.fall??0)>0
+  const hipYaw=feet.advance(root.matrixWorld,dt,!!first||riding||flight>0||level!==0||falling,pace,travel)
   const cadence=feet.rate(hz*ease(v/.23)*(1-flight))
   step=((first?seed+t*hz:step+dt*cadence)%1+1)%1
   // In full tuck both feet are independent of the gait. Prepare the leading
@@ -331,7 +333,8 @@ function actor(id:number,tag:string,source:T.Object3D,count:number,role:Role,arr
   if(riding){
    pelvis.position.set(0,1.065/scale,-.155/scale)
    if(mounted)pelvis.position.set(.006*pedal,(mounted.y+(mounted.y > .9 ? .098 : .116))/scale,mounted.z/scale)
-   rotation(pelvis.quaternion,.11,.018*pedal,.023*pedal)
+   if(npc?.uprightSeat)rotation(pelvis.quaternion,.02,0,0)
+   else rotation(pelvis.quaternion,.11,.018*pedal,.023*pedal)
   }
   // In stance the foot travels at -v relative to the hips. Shorten stance
   // into a flight phase at running speed instead of speeding up a short walk.
@@ -415,7 +418,10 @@ function actor(id:number,tag:string,source:T.Object3D,count:number,role:Role,arr
     (.105+.08*run+.046*style)*cycle+.048*sin(slow)+.23*gaze-.058*speak-.091*lean,
     -.032*sway-.025*idle+.74*shift-.14*lean-.065*toss)
   }
-  if(riding)rotation(chestBasis,(mounted ? .352 : .39)+.006*inhale,.025*pedal+.04*corner,.018*pedal-.072*corner)
+  if(riding){
+   if(npc?.uprightSeat)rotation(chestBasis,.04+.008*inhale,.06*gaze,.01*idle)
+   else rotation(chestBasis,(mounted ? .352 : .39)+.006*inhale,.025*pedal+.04*corner,.018*pedal-.072*corner)
+  }
   if(fp&&fw>0){
    rotation(lifted,fp.chestPitch,fp.chestYaw,0)
    chestBasis.slerp(lifted,fw)
@@ -474,7 +480,7 @@ function actor(id:number,tag:string,source:T.Object3D,count:number,role:Role,arr
     pole.lerp(scratch.set(s*.52,.22,-.82),fw)
    }
    let reachable=false
-   if(npc&&!riding){
+   if(npc&&!riding&&fw<.05){
     const pump=-s*cos(a+.16+.21*run+.14*style)*travel
     const bend=.029+.029*style+.022*idle*s
     const armZ=.045+(.186+.038*style)*pump+.021*sin(slow+s)+bend
@@ -570,7 +576,7 @@ function actor(id:number,tag:string,source:T.Object3D,count:number,role:Role,arr
      handRotation.slerp(side.heldRotation,hold)
     }
    }
-   const carrying=s>0&&npc?.carry
+   const carrying=s>0&&fw<.05&&npc?.carry
    if(s>0&&npc?.ball!==undefined){
     wrist.set(.34/waist,max(.933,(npc.ball+.153)/scale),.172/scale)
     handRotation.setFromEuler(euler.set(-Math.PI/2,-Math.PI/2,0,'XYZ'))

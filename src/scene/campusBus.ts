@@ -1,8 +1,8 @@
 import * as T from 'three'
 import { loader, darkness, wetness, world } from './engine'
+import { classmate, loadCast, type StudentPose } from './cast'
 import {
   BUS_WHEEL_RADIUS,
-  NANQIANG_ROUTE,
   busDoorWorldPoint,
   createBusFleet,
   estimateEtaSeconds,
@@ -16,6 +16,13 @@ import {
   type YieldObstacle,
 } from './busRoute'
 import { createBusHud } from './busHud'
+
+type RealActor = ReturnType<typeof classmate>
+
+type SeatedRig = {
+  actor: RealActor
+  pose: StudentPose
+}
 
 type BusRig = {
   state: BusState
@@ -33,17 +40,19 @@ type BusRig = {
   ledCanvas: HTMLCanvasElement
   ledTex: T.CanvasTexture
   lastLed: string
-  paxMeshes: T.Group[]
-  playerProxy: T.Group
+  driver: SeatedRig
+  paxActors: SeatedRig[]
+  playerProxy: SeatedRig
   pitch: number
   roll: number
   lastDoorUpdate: number
+  lastPaxPose: number
 }
 
 type WalkerNpc = {
-  group: T.Group
-  legs: [T.Object3D, T.Object3D]
-  mode: 'wait' | 'board' | 'alight'
+  actor: RealActor
+  pose: StudentPose
+  mode: 'board' | 'alight'
   busId: string
   stopIndex: number
   progress: number
@@ -51,7 +60,18 @@ type WalkerNpc = {
   startZ: number
   targetX: number
   targetZ: number
+}
+
+type WaiterRig = {
+  actor: RealActor
+  pose: StudentPose
+  baseX: number
+  baseZ: number
+  prop: T.Object3D | null
+  kind: 'phone' | 'book' | 'headphones' | 'plain'
   phase: number
+  avoidX: number
+  avoidZ: number
 }
 
 type StopVisual = {
@@ -60,106 +80,58 @@ type StopVisual = {
   ledCanvas: HTMLCanvasElement
   ledTex: T.CanvasTexture
   lastLed: string
-  waiters: T.Group[]
+  waiters: WaiterRig[]
+  nextPose: number
 }
 
 const SEAT_LOCAL_POS: [number, number, number][] = [
   // Local glTF coords (nose +X, right curbside +Z, ground Y=0).
-  [1.02, 0.90, 0.34],
-  [0.05, 0.90, -0.44], [0.05, 0.90, 0.0], [0.05, 0.90, 0.44],
-  [-0.92, 0.90, -0.44], [-0.92, 0.90, 0.0], [-0.92, 0.90, 0.44],
-  [-1.89, 0.90, -0.44], [-1.89, 0.90, 0.0], [-1.89, 0.90, 0.44],
-  [1.02, 0.90, -0.34],
+  [1.02, 0.85, 0.34],
+  [0.05, 0.85, -0.44], [0.05, 0.85, 0.0], [0.05, 0.85, 0.44],
+  [-0.92, 0.85, -0.44], [-0.92, 0.85, 0.0], [-0.92, 0.85, 0.44],
+  [-1.89, 0.85, -0.44], [-1.89, 0.85, 0.0], [-1.89, 0.85, 0.44],
+  [1.02, 0.85, -0.34],
 ]
 
-const SHIRT_COLORS = [0x24567a, 0xe8dfd0, 0x3b7a62, 0xb8523d, 0x5c8ab5, 0xd8a84a, 0x455365]
-const PANT_COLORS = [0x252d36, 0x3f4c59, 0x5a5042, 0x2c3c4f]
+const WAIT_SLOTS: [number, number][] = [
+  [-1.85, 0.04],
+  [-0.65, 0.14],
+  [0.55, 0.04],
+  [1.75, 0.14],
+]
 
-function makeStudentFigure(colorSeed: number, seated = false) {
-  const g = new T.Group()
-  const shirt = new T.MeshStandardMaterial({ color: SHIRT_COLORS[colorSeed % SHIRT_COLORS.length], roughness: 0.76 })
-  const pants = new T.MeshStandardMaterial({ color: PANT_COLORS[colorSeed % PANT_COLORS.length], roughness: 0.84 })
-  const skin = new T.MeshStandardMaterial({ color: 0xe6be9e, roughness: 0.62 })
-  const hair = new T.MeshStandardMaterial({ color: 0x1e1d20, roughness: 0.8 })
-  const shoeMat = new T.MeshStandardMaterial({ color: 0xeceae4, roughness: 0.7 })
-  const bagMat = new T.MeshStandardMaterial({ color: 0x213a4d, roughness: 0.8 })
+const propMat = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.63 })
+const tmpInv = new T.Matrix4()
+const tmpGrip = new T.Vector3()
 
-  // Continuous torso, shoulders, neck, head, hair cap, and backpack with zero floating gaps.
-  const hipY = seated ? 0.08 : 0.82
-  const pelvis = new T.Mesh(new T.BoxGeometry(0.28, 0.14, 0.19), pants)
-  pelvis.position.y = hipY + 0.04
-  pelvis.castShadow = !seated
-  g.add(pelvis)
+function cloneProp(source: T.Group, name: 'Phone' | 'Textbooks' | 'Headphones' | 'Cap') {
+  const found = source.getObjectByName(name)
+  if (!found) return null
+  const pivot = new T.Group()
+  const mesh = found.clone() as T.Mesh
+  mesh.material = propMat
+  mesh.castShadow = mesh.receiveShadow = true
+  pivot.add(mesh)
+  return pivot
+}
 
-  const torso = new T.Mesh(new T.CapsuleGeometry(0.145, 0.28, 6, 10), shirt)
-  torso.scale.set(1.08, 1.0, 0.72)
-  torso.position.y = hipY + 0.31
-  torso.castShadow = !seated
-  g.add(torso)
-
-  const neck = new T.Mesh(new T.CylinderGeometry(0.046, 0.052, 0.1, 8), skin)
-  neck.position.y = hipY + 0.56
-  g.add(neck)
-
-  const head = new T.Mesh(new T.SphereGeometry(0.112, 12, 10), skin)
-  head.position.y = hipY + 0.68
-  head.castShadow = !seated
-  g.add(head)
-
-  const cap = new T.Mesh(new T.SphereGeometry(0.118, 12, 8, 0, Math.PI * 2, 0, Math.PI * 0.58), hair)
-  cap.position.y = hipY + 0.695
-  g.add(cap)
-
-  const pack = new T.Mesh(new T.BoxGeometry(0.22, 0.3, 0.12), bagMat)
-  pack.position.set(0, hipY + 0.32, -0.14)
-  g.add(pack)
-
-  // Arms hanging cleanly from shoulders.
-  for (const side of [-1, 1]) {
-    const arm = new T.Mesh(new T.CapsuleGeometry(0.042, 0.3, 4, 8), shirt)
-    arm.position.set(side * 0.19, hipY + (seated ? 0.3 : 0.28), seated ? 0.1 : 0)
-    if (seated) arm.rotation.x = -0.9
-    else arm.rotation.z = side * 0.08
-    arm.castShadow = !seated
-    g.add(arm)
-    const hand = new T.Mesh(new T.SphereGeometry(0.04, 8, 6), skin)
-    hand.position.set(side * 0.20, hipY + (seated ? 0.2 : 0.09), seated ? 0.25 : 0)
-    g.add(hand)
+function makeSeatedActor(source: T.Group, id: number, grips?: [T.Vector3, T.Vector3]): SeatedRig {
+  const actor = classmate(id, source, false)
+  const pose: StudentPose = {
+    turn: 0,
+    air: 0,
+    vertical: 0,
+    gaze: 0,
+    seat: new T.Vector3(0, 0.84, -0.05),
+    uprightSeat: true,
+    grips: grips ?? [new T.Vector3(-0.16, 1.0, 0.24), new T.Vector3(0.16, 1.0, 0.24)],
+    rests: [new T.Vector3(-0.13, 0.56, 0.30), new T.Vector3(0.13, 0.56, 0.30)],
   }
+  return { actor, pose }
+}
 
-  // Legs pivoted cleanly from the hip sockets so walking never detaches calves.
-  const hipL = new T.Group()
-  const hipR = new T.Group()
-  hipL.position.set(-0.08, hipY + 0.02, 0)
-  hipR.position.set(0.08, hipY + 0.02, 0)
-
-  const addLeg = (pivot: T.Group) => {
-    if (seated) {
-      const thigh = new T.Mesh(new T.CapsuleGeometry(0.056, 0.28, 4, 8), pants)
-      thigh.rotation.x = Math.PI / 2
-      thigh.position.set(0, -0.01, 0.16)
-      pivot.add(thigh)
-      const calf = new T.Mesh(new T.CapsuleGeometry(0.048, 0.26, 4, 8), pants)
-      calf.position.set(0, -0.17, 0.3)
-      pivot.add(calf)
-      const shoe = new T.Mesh(new T.BoxGeometry(0.09, 0.06, 0.16), shoeMat)
-      shoe.position.set(0, -0.32, 0.33)
-      pivot.add(shoe)
-    } else {
-      const leg = new T.Mesh(new T.CapsuleGeometry(0.056, 0.65, 5, 8), pants)
-      leg.position.y = -0.38
-      leg.castShadow = true
-      pivot.add(leg)
-      const shoe = new T.Mesh(new T.BoxGeometry(0.095, 0.07, 0.17), shoeMat)
-      shoe.position.set(0, -0.78, 0.03)
-      shoe.castShadow = true
-      pivot.add(shoe)
-    }
-    g.add(pivot)
-  }
-  addLeg(hipL)
-  addLeg(hipR)
-  return { group: g, legs: [hipL, hipR] as [T.Object3D, T.Object3D] }
+function randomStudentId(base: number) {
+  return Math.floor(Math.random() * 72) + base
 }
 
 function paintLed(canvas: HTMLCanvasElement, text: string, accent = '#ffc652') {
@@ -192,7 +164,39 @@ function paintStopLed(canvas: HTMLCanvasElement, name: string, line2: string, co
   c.fillText(line2, canvas.width / 2, 102, canvas.width - 24)
 }
 
-function buildShelter(stop: StopRuntime, ground: (x: number, z: number) => number): StopVisual {
+function buildWaiter(source: T.Group, slot: number, stopSeed: number): WaiterRig {
+  const id = randomStudentId(stopSeed * 5 + slot)
+  const actor = classmate(id, source, false)
+  const pick = (id + slot) % 5
+  const kind: WaiterRig['kind'] = pick === 0 ? 'phone' : pick === 1 ? 'book' : pick === 2 ? 'headphones' : 'plain'
+  let prop: T.Object3D | null = null
+  if (kind === 'phone') {
+    prop = cloneProp(source, 'Phone')
+    if (prop) actor.root.add(prop)
+  } else if (kind === 'book') {
+    prop = cloneProp(source, 'Textbooks')
+    if (prop) actor.root.add(prop)
+  } else if (kind === 'headphones') {
+    const hp = cloneProp(source, 'Headphones')
+    if (hp) actor.head.add(hp)
+  } else if (id % 3 === 0) {
+    const cap = cloneProp(source, 'Cap')
+    if (cap) actor.head.add(cap)
+  }
+  const [baseX, baseZ] = WAIT_SLOTS[slot % WAIT_SLOTS.length]
+  actor.root.position.set(baseX, 0.08, baseZ)
+  actor.root.rotation.y = Math.PI
+  const pose: StudentPose = {
+    turn: 0,
+    air: 0,
+    vertical: 0,
+    gaze: 0,
+    carry: kind === 'phone' ? 'phone' : kind === 'book' ? 'book' : undefined,
+  }
+  return { actor, pose, baseX, baseZ, prop, kind, phase: Math.random() * Math.PI * 2, avoidX: 0, avoidZ: 0 }
+}
+
+function buildShelter(stop: StopRuntime, studentsTemplate: T.Group, ground: (x: number, z: number) => number): StopVisual {
   const def = stop.def
   const g = new T.Group()
   g.name = 'BusStop_' + def.id
@@ -238,17 +242,17 @@ function buildShelter(stop: StopRuntime, ground: (x: number, z: number) => numbe
     goldEdge.position.set(0, 2.55, -0.80)
     g.add(goldEdge)
 
-    // Glass windscreen + timber bench.
+    // Glass windscreen + timber bench tucked behind waiting students.
     const back = new T.Mesh(new T.BoxGeometry(4.3, 1.85, 0.04), glassMat)
     back.position.set(0, 1.25, 0.52)
     g.add(back)
     const bench = new T.Mesh(new T.BoxGeometry(2.8, 0.07, 0.42), woodMat)
-    bench.position.set(0, 0.48, 0.18)
+    bench.position.set(0, 0.48, 0.30)
     bench.castShadow = true
     g.add(bench)
     for (const bx of [-1.1, 1.1]) {
       const leg = new T.Mesh(new T.BoxGeometry(0.08, 0.46, 0.34), frameMat)
-      leg.position.set(bx, 0.23, 0.18)
+      leg.position.set(bx, 0.23, 0.30)
       g.add(leg)
     }
   }
@@ -285,22 +289,20 @@ function buildShelter(stop: StopRuntime, ground: (x: number, z: number) => numbe
   faceB.rotation.y = Math.PI
   g.add(faceB)
 
-  // Up to 4 waiting NPC students standing neatly on the platform edge.
-  const waiters: T.Group[] = []
+  // Up to 4 real randomized rigged XMU students waiting on the platform.
+  const waiters: WaiterRig[] = []
   for (let i = 0; i < 4; i++) {
-    const { group } = makeStudentFigure(i + def.name.length, false)
-    group.position.set(-1.35 + i * 0.9, 0.08, -0.38 + (i % 2) * 0.14)
-    group.rotation.y = Math.PI // Face -Z (the arriving bus lane).
-    group.visible = i < stop.waitingNpcs
-    g.add(group)
-    waiters.push(group)
+    const w = buildWaiter(studentsTemplate, i, def.name.length)
+    w.actor.root.visible = i < stop.waitingNpcs
+    g.add(w.actor.root)
+    waiters.push(w)
   }
 
   world.add(g)
-  return { stop, group: g, ledCanvas, ledTex, lastLed: '', waiters }
+  return { stop, group: g, ledCanvas, ledTex, lastLed: '', waiters, nextPose: 0 }
 }
 
-function buildBusRig(template: T.Group, state: BusState, index: number): BusRig {
+function buildBusRig(template: T.Group, studentsTemplate: T.Group, state: BusState, index: number): BusRig {
   const root = new T.Group()
   root.name = 'CampusBus_' + state.code
   const near = template.getObjectByName('Shuttle_Near')!.clone(true)
@@ -373,28 +375,31 @@ function buildBusRig(template: T.Group, state: BusState, index: number): BusRig 
     ;(isRight ? rightBlinkMats : leftBlinkMats).push(bm)
   }
 
-  // Uniformed driver gripping the wheel (local X=+1.2, Z=-0.33).
-  const driver = makeStudentFigure(0, true).group
-  driver.position.set(1.18, 0.9, -0.33)
-  driver.rotation.y = Math.PI / 2
-  near.add(driver)
+  // Real rigged driver holding the steering wheel!
+  const driver = makeSeatedActor(studentsTemplate, 10 + index * 3, [
+    new T.Vector3(-0.16, 1.16, 0.30),
+    new T.Vector3(0.16, 1.16, 0.30),
+  ])
+  driver.actor.root.position.set(1.06, 0, -0.33)
+  driver.actor.root.rotation.y = Math.PI / 2
+  near.add(driver.actor.root)
 
-  // Pool of seated passengers inside the cabin visible through Shuttle_Glass.
-  const paxMeshes: T.Group[] = SEAT_LOCAL_POS.map(([sx, sy, sz], k) => {
-    const fig = makeStudentFigure(k + 1 + index * 2, true).group
-    fig.position.set(sx - 0.04, sy, sz)
-    fig.rotation.y = Math.PI / 2
-    fig.visible = k < state.passengers
-    near.add(fig)
-    return fig
+  // Real randomized rigged seated passengers visible through Shuttle_Glass.
+  const paxActors: SeatedRig[] = SEAT_LOCAL_POS.map(([sx, , sz], k) => {
+    const sr = makeSeatedActor(studentsTemplate, randomStudentId(index * 11 + k))
+    sr.actor.root.position.set(sx - 0.12, 0, sz)
+    sr.actor.root.rotation.y = Math.PI / 2
+    sr.actor.root.visible = k < state.passengers
+    near.add(sr.actor.root)
+    return sr
   })
 
-  // Dedicated player-seated proxy (visible in exterior chase cam while riding).
-  const playerProxy = makeStudentFigure(2, true).group
-  playerProxy.position.set(SEAT_LOCAL_POS[0][0] - 0.04, SEAT_LOCAL_POS[0][1], SEAT_LOCAL_POS[0][2])
-  playerProxy.rotation.y = Math.PI / 2
-  playerProxy.visible = false
-  near.add(playerProxy)
+  // Player-seated proxy (visible in exterior chase view while riding).
+  const playerProxy = makeSeatedActor(studentsTemplate, 5)
+  playerProxy.actor.root.position.set(SEAT_LOCAL_POS[0][0] - 0.12, 0, SEAT_LOCAL_POS[0][2])
+  playerProxy.actor.root.rotation.y = Math.PI / 2
+  playerProxy.actor.root.visible = false
+  near.add(playerProxy.actor.root)
 
   const wheels = ['FL', 'FR', 'RL', 'RR']
     .map((id) => near.getObjectByName('Wheel_' + id))
@@ -420,11 +425,13 @@ function buildBusRig(template: T.Group, state: BusState, index: number): BusRig 
     ledCanvas,
     ledTex,
     lastLed: state.ledText,
-    paxMeshes,
+    driver,
+    paxActors,
     playerProxy,
     pitch: 0,
     roll: 0,
     lastDoorUpdate: -1,
+    lastPaxPose: -1,
   }
 }
 
@@ -448,6 +455,7 @@ export type CampusBusSystem = {
 
 export async function installCampusBuses(
   ground: (x: number, z: number) => number,
+  sharedStudentsTemplate?: T.Group,
 ): Promise<CampusBusSystem> {
   const { buses, stops } = createBusFleet()
   const playerState: BusPassengerState = {
@@ -462,16 +470,23 @@ export async function installCampusBuses(
   const rigs: BusRig[] = []
   const stopVisuals: StopVisual[] = []
   const walkers: WalkerNpc[] = []
+  let studentsTemplate: T.Group | undefined = sharedStudentsTemplate
 
   if (typeof self !== 'undefined') {
-    const asset = await loader.loadAsync('/veh/Shuttle.glb')
-    for (const st of stops) stopVisuals.push(buildShelter(st, ground))
-    buses.forEach((b, i) => rigs.push(buildBusRig(asset.scene, b, i)))
+    const [asset, stAsset] = await Promise.all([
+      loader.loadAsync('/veh/Shuttle.glb'),
+      studentsTemplate ? Promise.resolve(null) : loader.loadAsync('/npc/Students.glb'),
+      loadCast(),
+    ])
+    if (!studentsTemplate && stAsset) studentsTemplate = stAsset.scene
+    if (studentsTemplate) {
+      for (const st of stops) stopVisuals.push(buildShelter(st, studentsTemplate, ground))
+      buses.forEach((b, i) => rigs.push(buildBusRig(asset.scene, studentsTemplate!, b, i)))
+    }
   }
 
   let blinkClock = 0
   let stopHudClock = 0
-  const walkerColors = [0, 1, 2, 3, 4, 5]
 
   const findBus = (id: string | null) => buses.find((b) => b.id === id) ?? null
   const findRig = (id: string | null) => rigs.find((r) => r.state.id === id) ?? null
@@ -497,18 +512,20 @@ export async function installCampusBuses(
   }
 
   const spawnWalker = (mode: 'board' | 'alight', bus: BusState, stopIndex: number) => {
-    if (walkers.length > 10 || typeof self === 'undefined') return
+    if (walkers.length > 10 || !studentsTemplate || typeof self === 'undefined') return
     const st = stops[stopIndex].def
     const door = busDoorWorldPoint(bus, 0.9)
-    const plat = stopWorldPoint(st, st.shelterOffset - 0.35, (Math.random() - 0.5) * 1.8)
-    const { group, legs } = makeStudentFigure(walkerColors[walkers.length % walkerColors.length], false)
+    const plat = stopWorldPoint(st, st.shelterOffset - 0.35, (Math.random() - 0.5) * 2.2)
+    const actor = classmate(randomStudentId(stopIndex * 7 + walkers.length), studentsTemplate, false)
     const start = mode === 'alight' ? door : plat
-    const target = mode === 'alight' ? stopWorldPoint(st, st.shelterOffset + 0.3, (Math.random() > 0.5 ? 1 : -1) * 3.8) : door
-    group.position.set(start.x, ground(start.x, start.z), start.z)
-    world.add(group)
+    const target = mode === 'alight'
+      ? stopWorldPoint(st, st.shelterOffset + 0.25, (Math.random() > 0.5 ? 1 : -1) * 4.2)
+      : door
+    actor.root.position.set(start.x, ground(start.x, start.z), start.z)
+    world.add(actor.root)
     walkers.push({
-      group,
-      legs,
+      actor,
+      pose: { turn: 0, air: 0, vertical: 0, gaze: 0 },
       mode,
       busId: bus.id,
       stopIndex,
@@ -517,7 +534,6 @@ export async function installCampusBuses(
       startZ: start.z,
       targetX: target.x,
       targetZ: target.z,
-      phase: Math.random() * Math.PI * 2,
     })
   }
 
@@ -587,7 +603,6 @@ export async function installCampusBuses(
         }
       }
 
-      // Include player & cars in obstacle yielding (skip player when riding inside!).
       const yieldList = playerState.ridingBusId
         ? obstacles.filter((o) => o.label !== '玩家')
         : obstacles
@@ -612,26 +627,24 @@ export async function installCampusBuses(
         }
       }
 
-      // Update walking boarding/alighting NPC animations.
+      // Animate real rigged boarding/alighting walkers.
       for (let i = walkers.length - 1; i >= 0; i--) {
         const w = walkers[i]
-        w.progress += dt / 1.55
+        w.progress += dt / 1.65
         if (w.progress >= 1) {
-          world.remove(w.group)
+          world.remove(w.actor.root)
           walkers.splice(i, 1)
           continue
         }
         const u = w.progress
         const wx = w.startX + (w.targetX - w.startX) * u
         const wz = w.startZ + (w.targetZ - w.startZ) * u
-        w.group.position.set(wx, ground(wx, wz), wz)
-        w.group.rotation.y = Math.atan2(w.targetX - w.startX, w.targetZ - w.startZ)
-        const swing = Math.sin(t * 9.5 + w.phase) * 0.42
-        w.legs[0].rotation.x = swing
-        w.legs[1].rotation.x = -swing
+        w.actor.root.position.set(wx, ground(wx, wz), wz)
+        w.actor.root.rotation.y = Math.atan2(w.targetX - w.startX, w.targetZ - w.startZ)
+        w.actor.pose(t, 1.38, false, false, undefined, undefined, w.pose)
       }
 
-      // Update 3D bus rigs (4-wheel ground plane, suspension pitch/roll, doors, blinkers, LED, seated pax).
+      // Update 3D bus rigs (4-wheel ground plane, suspension pitch/roll, doors, blinkers, LED, real seated students).
       for (const rig of rigs) {
         const b = rig.state
         const c = Math.cos(b.yaw), s = Math.sin(b.yaw)
@@ -674,29 +687,43 @@ export async function installCampusBuses(
         }
 
         const isPlayerHere = playerState.ridingBusId === b.id
-        rig.playerProxy.visible = isPlayerHere && camMode === 'exterior'
+        rig.playerProxy.actor.root.visible = isPlayerHere && camMode === 'exterior'
         const npcPax = Math.max(0, b.passengers - (isPlayerHere ? 1 : 0))
-        rig.paxMeshes.forEach((m, k) => {
-          // Reserve seat 0 for player proxy when player is aboard.
-          m.visible = isPlayerHere ? k > 0 && k <= npcPax : k < npcPax
+        rig.paxActors.forEach((sr, k) => {
+          sr.actor.root.visible = isPlayerHere ? k > 0 && k <= npcPax : k < npcPax
         })
+
+        // Pose real seated driver & passengers when close enough to see inside windows.
+        const camDistSq = (px - b.x) ** 2 + (pz - b.z) ** 2
+        if (camDistSq < 55 * 55 && t - rig.lastPaxPose > (camDistSq < 22 * 22 ? 0.05 : 0.25)) {
+          rig.lastPaxPose = t
+          rig.driver.pose.gaze = b.steer * 0.45
+          rig.driver.actor.pose(t, 0, false, false, undefined, undefined, rig.driver.pose)
+          for (const sr of rig.paxActors) {
+            if (sr.actor.root.visible) sr.actor.pose(t, 0, false, false, undefined, undefined, sr.pose)
+          }
+          if (rig.playerProxy.actor.root.visible) {
+            rig.playerProxy.actor.pose(t, 0, false, false, undefined, undefined, rig.playerProxy.pose)
+          }
+        }
       }
 
-      // Refresh stop ETA boards & waiting student idle sway every ~0.4 s.
-      if (stopHudClock > 0.35) {
-        stopHudClock = 0
-        for (const sv of stopVisuals) {
-          let bestEta = Infinity
-          let bestBus: BusState | null = null
-          for (const b of buses) {
-            const eta = estimateEtaSeconds(b, sv.stop.def.s)
-            if (eta < bestEta) { bestEta = eta; bestBus = b }
-          }
-          const hereOpen =
-            bestBus &&
-            bestBus.activeStopIndex >= 0 &&
-            stops[bestBus.activeStopIndex].def.id === sv.stop.def.id &&
-            (bestBus.phase === 'opening' || bestBus.phase === 'boarding')
+      // Refresh stop ETA boards & animate real rigged waiting students (phone/book/headphones/polite sidestep!).
+      const refreshLed = stopHudClock > 0.35
+      if (refreshLed) stopHudClock = 0
+      for (const sv of stopVisuals) {
+        let bestEta = Infinity
+        let bestBus: BusState | null = null
+        for (const b of buses) {
+          const eta = estimateEtaSeconds(b, sv.stop.def.s)
+          if (eta < bestEta) { bestEta = eta; bestBus = b }
+        }
+        const hereOpen =
+          bestBus &&
+          bestBus.activeStopIndex >= 0 &&
+          stops[bestBus.activeStopIndex].def.id === sv.stop.def.id &&
+          (bestBus.phase === 'opening' || bestBus.phase === 'boarding')
+        if (refreshLed) {
           const line2 = hereOpen
             ? `${bestBus!.code} 正在上下客`
             : bestEta <= 6
@@ -707,15 +734,48 @@ export async function installCampusBuses(
             sv.ledTex.needsUpdate = true
             sv.lastLed = line2
           }
-          sv.waiters.forEach((w, k) => {
-            w.visible = k < sv.stop.waitingNpcs
-            if (w.visible) {
-              const approachShift = bestEta <= 8 ? -0.25 : 0
-              w.position.z = -0.38 + (k % 2) * 0.14 + approachShift
-              w.rotation.y = Math.PI + Math.sin(t * 0.9 + k * 1.4) * 0.08
-            }
-          })
         }
+
+        const stDistSq = (px - sv.group.position.x) ** 2 + (pz - sv.group.position.z) ** 2
+        const shouldPose = stDistSq < 60 * 60 && t >= sv.nextPose
+        if (shouldPose) sv.nextPose = t + (stDistSq < 18 * 18 ? 0 : 0.14)
+
+        sv.waiters.forEach((w, k) => {
+          w.actor.root.visible = k < sv.stop.waitingNpcs
+          if (!w.actor.root.visible || stDistSq > 110 * 110) return
+          // Step politely aside if the player walks right up to the same spot!
+          const wPos = new T.Vector3()
+          w.actor.root.getWorldPosition(wPos)
+          const pdx = wPos.x - px, pdz = wPos.z - pz
+          const pd = Math.hypot(pdx, pdz)
+          let targetAx = 0, targetAz = 0
+          if (!playerState.ridingBusId && pd < 0.95 && pd > 0.01) {
+            const sideShift = w.baseX >= 0 ? 0.55 : -0.55
+            targetAx = sideShift
+            targetAz = 0.08
+          }
+          w.avoidX += (targetAx - w.avoidX) * Math.min(1, dt * 4.5)
+          w.avoidZ += (targetAz - w.avoidZ) * Math.min(1, dt * 4.5)
+          const stepUp = bestEta <= 8 ? -0.18 : 0
+          w.actor.root.position.set(w.baseX + w.avoidX, 0.08, w.baseZ + w.avoidZ + stepUp)
+          if (shouldPose) {
+            // Glance toward approaching bus when ETA <= 12 s!
+            w.pose.gaze = bestEta <= 12 ? 0.38 : Math.sin(t * 0.65 + w.phase) * 0.14
+            w.actor.pose(t, 0, false, false, undefined, undefined, w.pose)
+            if (w.prop) {
+              w.actor.root.updateWorldMatrix(true, false)
+              w.actor.grip.getWorldPosition(tmpGrip).applyMatrix4(tmpInv.copy(w.actor.root.matrixWorld).invert())
+              w.prop.position.copy(tmpGrip)
+              w.prop.rotation.x = w.kind === 'phone' ? 0.58 : -0.09
+              if (w.kind === 'book') w.prop.position.x -= 0.062
+              if (w.kind === 'phone') {
+                w.prop.position.x -= 0.014
+                w.prop.position.z -= 0.016
+                w.prop.position.y += 0.016
+              }
+            }
+          }
+        })
       }
 
       // Update floating bus HUD card.
@@ -740,7 +800,6 @@ export async function installCampusBuses(
       if (!rig) return false
       const b = rig.state
       if (camMode === 'interior') {
-        // Seated right-side window seat eye level clearing the front seat grab handle.
         const eyeLocal = new T.Vector3(0.56, 1.66, 0.42)
         rig.root.updateMatrixWorld(true)
         const eye = eyeLocal.applyMatrix4(rig.root.matrixWorld)
@@ -752,11 +811,10 @@ export async function installCampusBuses(
         )
         cam.lookAt(eye.clone().add(dir))
       } else {
-        // Smooth exterior chase camera trailing the teal-and-ivory campus shuttle.
         const back = new T.Vector3(-b.fx, 0, -b.fz)
         const dist = 8.4
         const pos = new T.Vector3(
-          rig.root.position.x + back.x * dist + Math.sin(yaw) * 0.0,
+          rig.root.position.x + back.x * dist,
           rig.root.position.y + 3.45 - Math.sin(pitch) * 1.4,
           rig.root.position.z + back.z * dist,
         )
