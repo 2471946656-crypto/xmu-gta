@@ -37,6 +37,7 @@ import { bag, castWeather } from "./scene/cast";
 import { loadPlayer } from "./scene/player";
 import { shelterBarrier, welcomeCat } from "./scene/npc";
 import { shuttleBarrier, updateShuttle } from "./scene/shuttle";
+import { installCampusBuses } from "./scene/campusBus";
 import { installRoadVehicles } from "./scene/roadVehicles";
 import * as environment from "./world";
 const hud = document.querySelector("main")!,
@@ -44,7 +45,13 @@ const hud = document.querySelector("main")!,
   info = document.querySelector("aside")!,
   toast = document.querySelector("#toast")!;
 const transit = installTransit("xiangan",renderer,world,level);
-const [player, updateCampus, welcome, campusLife] = await Promise.all([loadPlayer(), architecture(), loadWelcome(), students()]);
+const [player, updateCampus, welcome, campusLife, campusBuses] = await Promise.all([
+  loadPlayer(),
+  architecture(),
+  loadWelcome(),
+  students(),
+  installCampusBuses(level),
+]);
 const viewBudget = new ViewBudget(detectViewHints(renderer.getContext?.()));
 const updateCat = welcomeCat(environment);
 const root = group(), person = player.root;
@@ -142,6 +149,7 @@ function overlap(c: T.Object3D, x: number, z: number) {
 function blockedMove(x: number, z: number, fromX: number, fromZ: number) {
   return blocked(x, z, p.ride ? bikeRadius : 0.43) ||
     campusLife.blocks(x, z, fromX, fromZ) ||
+    campusBuses.blocked(x, z, p.ride ? bikeRadius : 0.43) && !campusBuses.blocked(fromX, fromZ, p.ride ? bikeRadius : 0.43) ||
     cars.some(c => overlap(c, x, z) > Math.max(0, overlap(c, fromX, fromZ)));
 }
 function canSteer(heading: number) {
@@ -188,7 +196,39 @@ function bikeBlocker() {
   }
   if (!clearLine(p.x, p.z, p.bx, p.bz, bikeRadius)) return "请绕到自行车旁";
 }
+function tryBusAction() {
+  const act = campusBuses.interact(p.x, p.z, p.ride);
+  if (act.action === "none") {
+    if (act.message) say(act.message);
+    return !!act.message;
+  }
+  if (act.action === "board") {
+    cancelExchange();
+    caseOnGround = false;
+    auto = false;
+    speed = vY = pivot = 0;
+    const b = campusBuses.ridingBus();
+    if (b) p.yaw = Math.atan2(b.fx, -b.fz);
+    pitch = -0.05;
+  } else if (act.action === "alight" && act.x !== undefined && act.z !== undefined) {
+    p.x = act.x;
+    p.z = act.z;
+    p.lx = act.x + 0.55;
+    p.lz = act.z;
+    y = level(p.x, p.z);
+    speed = vY = 0;
+    if (act.yaw !== undefined) p.heading = p.yaw = act.yaw;
+    locomotion.reset();
+    resetActors = true;
+  }
+  if (act.message) say(act.message);
+  return true;
+}
 function board() {
+  if (campusBuses.ridingBus() || (!p.ride && campusBuses.nearOpenBus(p.x, p.z))) {
+    tryBusAction();
+    return;
+  }
   if (p.ride) {
     if (pivot || Math.abs(speed) > 0.42) return say("先按空格刹停");
     for (let s of [1, -1]) {
@@ -257,6 +297,10 @@ function canChat() {
 }
 function interact() {
   if (exchange || request >= 0) return;
+  if (campusBuses.ridingBus() || (!p.ride && campusBuses.nearOpenBus(p.x, p.z))) {
+    tryBusAction();
+    return;
+  }
   if (p.ride) return say("下车后办理");
   if (atDesk()) {
     if (waitingForLuggage())
@@ -411,7 +455,8 @@ window.addEventListener("keydown", (e) => {
       board();
       break;
     case "KeyV":
-      first = !first;
+      if (campusBuses.ridingBus()) say(campusBuses.toggleCam());
+      else first = !first;
       break;
     case "KeyH":
       hud.hidden = !hud.hidden;
@@ -517,7 +562,20 @@ function frame(dt: number) {
   let footSpeed = 0;
   let dx = 0,
     dz = 0;
-  if (p.ride) {
+  const ridingBus = campusBuses.ridingBus();
+  if (ridingBus) {
+    forward = 0;
+    side = 0;
+    auto = false;
+    locomotion.reset();
+    fall.reset();
+    speed = vY = 0;
+    p.x = ridingBus.x;
+    p.z = ridingBus.z;
+    p.lx = ridingBus.x;
+    p.lz = ridingBus.z;
+    y = level(p.x, p.z);
+  } else if (p.ride) {
     speed = approach(
       speed,
       key("Space") ? 0 : forward > 0 ? 7.6 : forward < 0 ? -1.5 : 0,
@@ -746,33 +804,61 @@ function frame(dt: number) {
     c.rotation.set(-Math.asin(T.MathUtils.clamp((front - rear) / (wb * 2), -1, 1)), i ? 0 : pi, 0, "YXZ");
   });
   roadFleet.update(cars, dt, p.mode);
-  const eye = new V(p.x, y + (p.ride ? 2.14 : 1.68), p.z),
-    dir = new V(
-      Math.sin(p.yaw) * Math.cos(pitch),
-      -Math.sin(pitch),
-      -Math.cos(p.yaw) * Math.cos(pitch),
-    );
-  if (p.ride) eye.y += .28 * (bike.g.position.y - y);
-  let len = p.ride ? 5.38 : 5.04;
-  for (let q = 0.14; q < len; q += 0.115) {
-    let v = eye.clone().addScaledVector(dir, -q);
-    if (v.y < cameraFloor(v.x, v.z) + 0.19 || blocked(v.x, v.z, 0.2, true)) {
-      len = Math.max(0, q - 0.13);
-      break;
+  const busTick = campusBuses.update(
+    t,
+    dt,
+    p.mode,
+    p.x,
+    p.z,
+    p.ride,
+    [
+      { x: walker.x, z: crossingZ, radius: 0.48, label: "行人" },
+      { x: p.x, z: p.z, radius: p.ride ? 0.55 : 0.43, label: "玩家" },
+      ...cars.map((c) => ({ x: c.position.x, z: c.position.z, radius: 1.05, label: "车辆" })),
+    ],
+    Boolean(hud.hidden),
+  );
+  if (busTick.toast) say(busTick.toast);
+  if (busTick.riding) {
+    const rb = campusBuses.ridingBus()!;
+    p.x = rb.x;
+    p.z = rb.z;
+    y = level(p.x, p.z);
+    p.lx = rb.x;
+    p.lz = rb.z;
+    person.visible = false;
+    caseObj.visible = false;
+    campusBuses.applyCamera(cam, p.yaw, pitch, cameraFloor);
+  } else {
+    caseObj.visible = true;
+    const eye = new V(p.x, y + (p.ride ? 2.14 : 1.68), p.z),
+      dir = new V(
+        Math.sin(p.yaw) * Math.cos(pitch),
+        -Math.sin(pitch),
+        -Math.cos(p.yaw) * Math.cos(pitch),
+      );
+    if (p.ride) eye.y += .28 * (bike.g.position.y - y);
+    let len = p.ride ? 5.38 : 5.04;
+    for (let q = 0.14; q < len; q += 0.115) {
+      let v = eye.clone().addScaledVector(dir, -q);
+      if (v.y < cameraFloor(v.x, v.z) + 0.19 || blocked(v.x, v.z, 0.2, true)) {
+        len = Math.max(0, q - 0.13);
+        break;
+      }
     }
+    camLen = Math.min(len, camLen + dt * 6);
+    person.visible = !first;
+    if (!first && camLen < 2.4) {
+      let f = 1 - camLen / 2.4;
+      eye.y += f * 1.32;
+      dir.y -= f * 2.55;
+      dir.normalize();
+    }
+    cam.position.copy(eye).addScaledVector(dir, first ? 0 : -camLen);
+    cam.position.y = Math.max(cam.position.y, cameraFloor(cam.position.x, cam.position.z) + 0.19);
+    cam.lookAt(cam.position.clone().add(dir));
+    if (!first) cam.rotateX(0.109);
   }
-  camLen = Math.min(len, camLen + dt * 6);
-  person.visible = !first;
-  if (!first && camLen < 2.4) {
-    let f = 1 - camLen / 2.4;
-    eye.y += f * 1.32;
-    dir.y -= f * 2.55;
-    dir.normalize();
-  }
-  cam.position.copy(eye).addScaledVector(dir, first ? 0 : -camLen);
-  cam.position.y = Math.max(cam.position.y, cameraFloor(cam.position.x, cam.position.z) + 0.19);
-  cam.lookAt(cam.position.clone().add(dir));
-  if (!first) cam.rotateX(0.109);
   const shared = exchange?.hands;
   const pulling = shared ? !!shared.player : !caseOnGround && p.helper < 0 && !p.ride;
   const greeting = p.status || shared ? -1 : near;
@@ -799,7 +885,16 @@ function frame(dt: number) {
   }
   let prompt = "WASD 行走　Shift 跑　点击转视角　H 隐藏";
   const nearBike = dist(p.bx, p.bz) <= bikeReach;
-  if (caseOnGround)
+  const openBusNear = !p.ride && !busTick.riding ? campusBuses.nearOpenBus(p.x, p.z) : null;
+  if (busTick.riding) {
+    const rb = campusBuses.ridingBus()!;
+    const open = rb.phase === "opening" || rb.phase === "boarding";
+    prompt = open
+      ? "E / F 下车　·　V 切换车内/车外视角"
+      : "E 按下车铃　·　V 切换车内/车外视角　·　拖动环视";
+  } else if (openBusNear)
+    prompt = `E / F 乘坐 ${openBusNear.code}（南强1线）`;
+  else if (caseOnGround)
     prompt = p.ride ? "F　下车后找回行李" : "行李在 " + Math.round(dist(p.lx, p.lz)) + " m 外　G 找回行李";
   else if (exchange?.committed)
     prompt = "行李已交接　·　正在收手";
