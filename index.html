@@ -54,6 +54,8 @@
       line-height: 1.8;
       width: max-content;
       max-width: 95vw;
+      word-break: keep-all;
+      overflow-wrap: break-word;
     }
     aside {
       position: absolute;
@@ -72,8 +74,12 @@
     @media (max-width: 700px) {
       footer {
         font-size: 12px;
-        max-width: 30%;
-        padding: 7px;
+        left: 12px;
+        right: 12px;
+        width: auto;
+        max-width: none;
+        padding: 7px 10px;
+        word-break: keep-all;
       }
       header {
         font-size: 16px;

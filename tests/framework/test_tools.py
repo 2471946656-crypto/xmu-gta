@@ -92,6 +92,17 @@ class CheckTests(unittest.TestCase):
                 self.assertEqual(cmd[:3], [sys.executable, str(root / "tools" / "slot"), "blender"])
                 self.assertEqual(cmd[cmd.index("--") + 1:], [str(root / "reports"), str(public)])
 
+    def test_mobile_hud_prompt_has_room_to_wrap_between_words(self):
+        html = (ROOT / "index.html").read_text(encoding="utf-8")
+        mobile_start = html.index("@media (max-width: 700px)")
+        mobile_css = html[mobile_start : html.index("</style>", mobile_start)]
+
+        self.assertIn("left: 12px;", mobile_css)
+        self.assertIn("right: 12px;", mobile_css)
+        self.assertIn("width: auto;", mobile_css)
+        self.assertIn("max-width: none;", mobile_css)
+        self.assertIn("word-break: keep-all;", mobile_css)
+
     def test_glb_valid_and_nan_detection(self):
         with tempfile.TemporaryDirectory() as td:
             good = Path(td) / "good.glb"
