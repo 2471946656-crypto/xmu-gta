@@ -10,6 +10,7 @@ export type MotionInput = {
   railYaw?: number
   ground?: (x: number, z: number) => number
   reset?: boolean
+  fall?: number
 }
 
 const clamp = (x: number, limit = 1) => Math.min(limit, Math.max(-limit, x))

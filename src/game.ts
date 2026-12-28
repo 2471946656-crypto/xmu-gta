@@ -1,4 +1,5 @@
 import { walkController } from "./character/controller";
+import { createFallRecovery } from "./character/fallRecovery";
 import { sportsFloor, sportsMounted } from "./scene/sportsSite";
 import { restoreSouthLab } from "./scene/southLab";
 import { restoreAxis } from "./scene/axis";
@@ -437,7 +438,7 @@ window.addEventListener("keydown", (e) => {
       break;
     case "Space":
       auto = false;
-      if (!p.ride && y <= level(p.x, p.z) + 0.005) vY = 4;
+      if (!p.ride && !fall.active && y <= level(p.x, p.z) + 0.005) vY = 4;
       break;
   }
 });
@@ -464,6 +465,8 @@ let seenSouth = 0;
 let camLen = 4.9,
   phase = 0;
 let hadSports = false;
+let wasAirborne = false, peakDropSpeed = 0;
+const fall = createFallRecovery();
 function frame(dt: number) {
   t += dt;
   updateCampus(p.x, p.z, viewBudget.scale, 1);
@@ -497,7 +500,18 @@ function frame(dt: number) {
   );
   const oldHeading = p.heading;
   const grounded = vY <= 0 && y <= level(p.x, p.z) + 0.01;
-  if (p.ride || resetActors) locomotion.reset();
+  if (p.ride || resetActors) {
+    locomotion.reset();
+    fall.reset();
+    wasAirborne = false;
+    peakDropSpeed = 0;
+  }
+  const fallState = fall.step(dt);
+  if (fallState.locked) {
+    forward = 0;
+    side = 0;
+    auto = false;
+  }
   let footSpeed = 0;
   let dx = 0,
     dz = 0;
@@ -537,6 +551,12 @@ function frame(dt: number) {
     else speed = 0;
     if (!test(p.x, Z)) p.z = Z;
     else speed = 0;
+  } else if (fallState.active && fallState.locked) {
+    const fx = p.x + fallState.dx, fz = p.z + fallState.dz;
+    if (!blockedMove(fx, p.z, p.x, p.z)) p.x = fx;
+    if (!blockedMove(p.x, fz, p.x, p.z)) p.z = fz;
+    locomotion.reset();
+    footSpeed = 0;
   } else {
     const step = locomotion.step(p, {
       forward, side, yawRate, running: !!key("ShiftLeft"), loaded: !caseOnGround && p.helper < 0,
@@ -551,6 +571,17 @@ function frame(dt: number) {
     travel(dt, p.ride ? Math.abs(speed) : footSpeed, p.ride, p.mode === 1, key("Space") !== 0);
   vY -= dt * 11;
   y = grounded ? floor : Math.max(floor, y + vY * dt);
+  if (!grounded) {
+    wasAirborne = true;
+    peakDropSpeed = Math.max(peakDropSpeed, -vY);
+  } else if (wasAirborne) {
+    if (!p.ride && fall.triggerLanding(peakDropSpeed, Math.sin(p.heading), -Math.cos(p.heading))) {
+      cancelExchange("摔倒了，先爬起来");
+      say("哎呀，摔了一跤！");
+    }
+    wasAirborne = false;
+    peakDropSpeed = 0;
+  }
   if (y <= floor) vY = 0;
   if (!p.status && !exchange && request < 0 && (p.z < -8 || p.z > 27.95) && nearby() < 0) p.status = 2;
   if (p.ride) {
@@ -685,6 +716,14 @@ function frame(dt: number) {
   campusLife.update(t,dt,p.mode,p.x,p.z,p.ride ? mountedUsers : movingUsers,cars);
   cars.forEach((c, i) => {
     const dir = i ? 1 : -1, x = c.position.x, z = c.position.z;
+    const cs = c.userData.speed || 0;
+    if (!p.ride && !fall.active && cs >= 1.8 && Math.abs(p.x - x) < 1.35 && Math.abs(p.z - z) < 2.55) {
+      const sideSign = Math.sign(p.x - x) || (i ? -1 : 1);
+      if (fall.trigger(sideSign * 0.9, dir * 0.45, 3.6)) {
+        cancelExchange("被车蹭到了");
+        say("小心看路，摔了一跤！");
+      }
+    }
     const carAxle = (sample: ReturnType<typeof wheel>, offset: number) => {
       const at = z + dir * offset;
       const { lift, hit, seam } = sample(x, at, c.userData.speed || 0, dt, 0);
@@ -745,6 +784,7 @@ function frame(dt: number) {
       handoff: shared,
       ground: footGround,
       reset: resetActors,
+      fall: fallState.active ? fallState.progress : undefined,
     });
   if (exchange) {
     if (exchange.afterPose(dt)) commitExchange(exchange.index, exchange.returning);

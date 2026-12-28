@@ -6,6 +6,7 @@ import {fitCollars} from './castFit'
 import {footPlant} from './footPlant'
 import {bodyMotion, fitFoot, type MotionInput as BodyInput} from './bodyMotion'
 import {handoffPose} from '../character/handoffPose'
+import {sampleFallPose} from '../character/fallRecovery'
 import type {SharedGrip} from './handoff'
 
 export type MotionInput = BodyInput & { handoff?: SharedGrip }
@@ -297,7 +298,10 @@ function actor(id:number,tag:string,source:T.Object3D,count:number,role:Role,arr
   const greet=ease(didWave),pull=ease(didPull)
   const acting=exchangePose(riding?undefined:motion?.handoff,dt,first||riding)
   const {forward,balance,watch,weight}=acting
-  if(!student&&!motion?.handoff&&!first&&!switched&&!riding&&!pulling&&!wave&&!flight&&!landing&&didPull<.001&&didWave<.001&&
+  const fp=!riding&&motion?.fall&&motion.fall>0?sampleFallPose(motion.fall):undefined
+  const fw=fp?fp.weight:0
+  const allowPull=pulling&&fw<.15
+  if(!student&&!motion?.handoff&&!fp&&!first&&!switched&&!riding&&!allowPull&&!wave&&!flight&&!landing&&didPull<.001&&didWave<.001&&
      t-lastSolve<(next===0?0:next===1?1/30:distance<1600?1/15:1/8)-1e-6)return
   lastSolve=t
   const a=step*TAU,cycle=mix(cos(a+.36*run)*travel,.79*lead,flight),sway=sin(a+.36*run)*travel*(1-flight)
@@ -319,6 +323,11 @@ function actor(id:number,tag:string,source:T.Object3D,count:number,role:Role,arr
   pelvis.position.z+=.044*forward
   rotation(pelvis.quaternion,.003+.064*landing,hipYaw-cycle*.091-.045*lean-.095*forward,
    .019*sway+.018*idle-.053*lean+.035*balance)
+  if(fp&&fw>0){
+   pelvis.position.set(mix(pelvis.position.x,0,fw),mix(pelvis.position.y,fp.pelvisY/scale,fw),mix(pelvis.position.z,fp.pelvisZ/scale,fw))
+   rotation(lifted,fp.pelvisPitch,0,fp.pelvisRoll)
+   pelvis.quaternion.slerp(lifted,fw)
+  }
   if(riding){
    pelvis.position.set(0,1.065/scale,-.155/scale)
    if(mounted)pelvis.position.set(.006*pedal,(mounted.y+(mounted.y > .9 ? .098 : .116))/scale,mounted.z/scale)
@@ -373,9 +382,15 @@ function actor(id:number,tag:string,source:T.Object3D,count:number,role:Role,arr
     ankle.y+=.041*acting.lift
    }
    const ground=motion?.ground
-   const fit=ground&&flight===0&&distance<289
+   const fit=ground&&flight===0&&fw<.05&&distance<289
    rotation(footRotation,pitch,fit?0:plant.yaw,-s*.02*sin(Math.PI*q)*travel*(1-flight))
    if(fit)fitFoot(ground,ankle,footRotation,waist,scale,plant.yaw,sole)
+   if(fp&&fw>0){
+    const fa=s>0?fp.leftAnkle:fp.rightAnkle
+    ankle.set(mix(ankle.x,fa[0]/waist,fw),mix(ankle.y,fa[1]/scale,fw),mix(ankle.z,fa[2]/scale,fw))
+    rotation(lifted,s>0?fp.leftFootPitch:fp.rightFootPitch,0,0)
+    footRotation.slerp(lifted,fw)
+   }
    // Move the centre of mass toward an overextended support before
    // flexing the knees. Keep the correction bounded during reversals.
    if(Math.abs(hipYaw)>.001){
@@ -401,6 +416,10 @@ function actor(id:number,tag:string,source:T.Object3D,count:number,role:Role,arr
     -.032*sway-.025*idle+.74*shift-.14*lean-.065*toss)
   }
   if(riding)rotation(chestBasis,(mounted ? .352 : .39)+.006*inhale,.025*pedal+.04*corner,.018*pedal-.072*corner)
+  if(fp&&fw>0){
+   rotation(lifted,fp.chestPitch,fp.chestYaw,0)
+   chestBasis.slerp(lifted,fw)
+  }
   chestPivot.copy(chest.position).applyQuaternion(pelvis.quaternion).add(pelvis.position)
   local(chest.quaternion,pelvis.quaternion,chestBasis)
   const glance=(.145*sin(slow*.54)+.058*cos(slow*1.38))*(1-.9*greet)+.045*cycle+.14*bank
@@ -411,6 +430,10 @@ function actor(id:number,tag:string,source:T.Object3D,count:number,role:Role,arr
    const nod=.074*listen*sin(t*7+offset)+.039*speak*sin(t*5.1+offset)+.095*reply*sin(t*5.8)
    rotation(headBasis,.027+.398*pocket+.16*toss+.013*inhale+.014*cos(2*a)*travel+nod,
      headYaw,.026*idle-.035*listen-.037*lean+.023*speak)
+  }
+  if(fp&&fw>0){
+   rotation(lifted,fp.headPitch,fp.headYaw,0)
+   headBasis.slerp(lifted,fw)
   }
   local(head.quaternion,chestBasis,headBasis)
   emote?.(student?t+offset:t,dt,headYaw,max(greet,reply,.52*speak,.24*listen),max(run,flight,landing),motion,first,watch)
@@ -438,9 +461,18 @@ function actor(id:number,tag:string,source:T.Object3D,count:number,role:Role,arr
     wrist.y+=.087*balance+.032*acting.lift
     wrist.z-=.078*forward
    }
-   const up=s<0&&!riding?greet:0
+   const up=s<0&&!riding&&fw<.15?greet:0
    rotation(handRotation,(-.096-.38*swing-.51*run-.46*flight*(1-run))*(1-up),mix(s*.145,Math.PI/2,up),mix(-s*.075,-Math.PI,up))
    pole.set(s*.24,-.14,-1)
+   if(fp&&fw>0){
+    const fwTarget=s>0?fp.leftWrist:fp.rightWrist
+    wrist.set(mix(wrist.x,fwTarget[0]/waist,fw),mix(wrist.y,fwTarget[1]/scale,fw),mix(wrist.z,fwTarget[2]/scale,fw))
+    // Roll about forward +Z so palms turn flat down onto the pavement (not inward).
+    rotation(lifted,s>0?fp.leftPalmPitch:fp.rightPalmPitch,0,0)
+    lifted.premultiply(railQ.setFromAxisAngle(scratch.set(0,0,1),s*1.35))
+    handRotation.slerp(lifted,fw)
+    pole.lerp(scratch.set(s*.52,.22,-.82),fw)
+   }
    let reachable=false
    if(npc&&!riding){
     const pump=-s*cos(a+.16+.21*run+.14*style)*travel
@@ -488,7 +520,7 @@ function actor(id:number,tag:string,source:T.Object3D,count:number,role:Role,arr
     handRotation.premultiply(lifted)
    }
    const angle=motion?.railYaw??0
-   if(!riding&&pulling&&up<.01&&Math.abs(angle)<.64&&(rail?s*rail.x>.08:s>0)){
+   if(!riding&&allowPull&&up<.01&&Math.abs(angle)<.64&&(rail?s*rail.x>.08:s>0)){
     // An obstacle can move the rail to either side. Mirror the palm offset,
     // and let go if this wrist would require more than the full arm span.
     const aim=rail ? railQ : pullingQ

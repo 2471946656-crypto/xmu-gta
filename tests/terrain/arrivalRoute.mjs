@@ -23,7 +23,7 @@ const stubs = {
   'scene/transit': 'export const installTransit=()=>()=>{}',
   'scene/campus': 'export const clearSouthOverlap=()=>false,southRevision=0',
   'scene/landscape': 'export const updateTerrain=()=>{}',
-  'scene/kit': 'export const jingxianKit=async()=>{},jingxianKitPrefix="kit"',
+  'scene/kit': 'export const jingxianKit=async()=>{},scatterKit=async()=>{},jingxianKitPrefix="kit"',
   sound: 'export const contact=()=>{}, travel=()=>{}',
 }
 
