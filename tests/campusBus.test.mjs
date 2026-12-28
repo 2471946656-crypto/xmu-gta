@@ -161,3 +161,35 @@ test('bus yields smoothly before a pedestrian in its lane and resumes once clear
   assert.equal(bus.yielding, false)
   assert.ok(bus.speed > 1.5, `bus should accelerate again, got speed=${bus.speed}`)
 })
+
+test('bus heading stays aligned with straight road segments and continuous across corners', () => {
+  const { points, length } = NANQIANG_ROUTE
+  const n = points.length
+  for (let i = 0; i < n; i++) {
+    const a = points[i]
+    const b = points[(i + 1) % n]
+    const segLen = i === n - 1 ? length - a.s : b.s - a.s
+    // C0 continuity across every vertex.
+    const before = sampleRoute(a.s - 0.001)
+    const after = sampleRoute(a.s + 0.001)
+    const seamDot = before.fx * after.fx + before.fz * after.fz
+    assert.ok(seamDot > 0.999, `tangent jump at vertex ${i}: dot=${seamDot}`)
+    if (segLen > 20) {
+      const segFx = (b.x - a.x) / segLen
+      const segFz = (b.z - a.z) / segLen
+      for (const frac of [0.25, 0.5, 0.75]) {
+        const sp = sampleRoute(a.s + segLen * frac)
+        const dot = sp.fx * segFx + sp.fz * segFz
+        assert.ok(dot > 0.9999, `heading drifted on seg ${i} (len=${segLen.toFixed(1)}) at frac=${frac}: dot=${dot}`)
+      }
+    }
+  }
+  // Explicitly verify the Jingxian Rd straightaway (z in [-30, -290]) points straight north (0, -1).
+  for (let s = 20; s <= 280; s += 20) {
+    const sp = sampleRoute(s)
+    if (Math.abs(sp.x) < 0.2 && sp.z <= -30 && sp.z >= -290) {
+      const dot = sp.fx * 0 + sp.fz * -1
+      assert.ok(dot > 0.9999, `Jingxian Rd heading drifted at z=${sp.z.toFixed(1)}: (${sp.fx.toFixed(4)}, ${sp.fz.toFixed(4)})`)
+    }
+  }
+})

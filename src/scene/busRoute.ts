@@ -217,6 +217,8 @@ function buildRoute(): { points: RoutePoint[]; length: number; stops: BusStopDef
   let s = 0
   const points: RoutePoint[] = []
   const segLen: number[] = []
+  const segFx: number[] = []
+  const segFz: number[] = []
   for (let i = 0; i < count; i++) {
     const a = smoothVerts[i]
     const b = smoothVerts[(i + 1) % count]
@@ -224,18 +226,19 @@ function buildRoute(): { points: RoutePoint[]; length: number; stops: BusStopDef
     segLen.push(L)
     const fx = L > 1e-6 ? (b.x - a.x) / L : 0
     const fz = L > 1e-6 ? (b.z - a.z) / L : -1
+    segFx.push(fx)
+    segFz.push(fz)
     points.push({ x: a.x, z: a.z, s, fx, fz, rx: -fz, rz: fx, width: a.width, curvature: 0 })
     s += L
   }
   const length = s
 
-  // Compute averaged tangent and signed curvature per vertex.
+  // Compute averaged tangent and signed curvature per vertex from unmodified segment directions.
   for (let i = 0; i < count; i++) {
-    const prev = points[(i - 1 + count) % count]
+    const prevIdx = (i - 1 + count) % count
     const curr = points[i]
-    const next = points[(i + 1) % count]
-    const t0x = prev.fx, t0z = prev.fz
-    const t1x = curr.fx, t1z = curr.fz
+    const t0x = segFx[prevIdx], t0z = segFz[prevIdx]
+    const t1x = segFx[i], t1z = segFz[i]
     const avgX = t0x + t1x, avgZ = t0z + t1z
     const avgL = Math.hypot(avgX, avgZ) || 1
     curr.fx = avgX / avgL
@@ -245,9 +248,8 @@ function buildRoute(): { points: RoutePoint[]; length: number; stops: BusStopDef
     const cross = t0x * t1z - t0z * t1x
     const dot = Math.max(-1, Math.min(1, t0x * t1x + t0z * t1z))
     const dAngle = Math.atan2(cross, dot)
-    const span = Math.max(1.5, (segLen[(i - 1 + count) % count] + segLen[i]) * 0.5)
+    const span = Math.max(1.5, (segLen[prevIdx] + segLen[i]) * 0.5)
     curr.curvature = Math.abs(Math.atan2(Math.sin(dAngle), Math.cos(dAngle))) / span
-    void next
   }
 
   const projectStop = (
@@ -342,12 +344,33 @@ export function sampleRoute(sRaw: number) {
   }
   const a = points[lo]
   const b = points[(lo + 1) % n]
+  const dx = b.x - a.x
+  const dz = b.z - a.z
   const segLen = lo === n - 1 ? length - a.s : b.s - a.s
   const t = segLen > 1e-6 ? Math.max(0, Math.min(1, (s - a.s) / segLen)) : 0
-  const x = a.x + (b.x - a.x) * t
-  const z = a.z + (b.z - a.z) * t
-  const tx = a.fx + (b.fx - a.fx) * t
-  const tz = a.fz + (b.fz - a.fz) * t
+  const x = a.x + dx * t
+  const z = a.z + dz * t
+  // Follow the true segment direction along straightaways; smoothstep into vertex tangents only near corners.
+  let tx = segLen > 1e-6 ? dx / segLen : a.fx
+  let tz = segLen > 1e-6 ? dz / segLen : a.fz
+  if (segLen > 1e-6) {
+    const segFx = tx
+    const segFz = tz
+    const blend = Math.min(3.5, segLen * 0.25)
+    const distA = s - a.s
+    const distB = segLen - distA
+    if (distA < blend) {
+      const u = distA / blend
+      const w = 1 - u * u * (3 - 2 * u)
+      tx = segFx + (a.fx - segFx) * w
+      tz = segFz + (a.fz - segFz) * w
+    } else if (distB < blend) {
+      const u = distB / blend
+      const w = 1 - u * u * (3 - 2 * u)
+      tx = segFx + (b.fx - segFx) * w
+      tz = segFz + (b.fz - segFz) * w
+    }
+  }
   const tL = Math.hypot(tx, tz) || 1
   const fx = tx / tL, fz = tz / tL
   const rx = -fz, rz = fx
