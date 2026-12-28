@@ -7,11 +7,12 @@ const RANDOM_NAMES = [
   '建南星光', '演武场风声', '思源湖影', '凌云路早八', '笃行不倦',
 ]
 
-const LOAD_SLIDES = [
-  { place: '翔安 · 东门', tip: '踏出东门大道便是敬贤路，红棚报到点就在前方，可免费借用凤凰自行车。' },
-  { place: '南强 1 线 · 厦门金龙纯电公交', tip: '在任意站台招手即停，按 E / F 上下车，按 V 切换车内靠窗与车外 360° 自由视角。' },
-  { place: '一期运动场 & 地下车库', tip: '操场与地面齐平、北口直通体育场，四角 P1–P4 地下车库入口均按实测位置还原。' },
-  { place: '芙蓉湖与跨湖石桥', tip: '沿群贤北路向北可眺望爱秋体育馆与游泳馆，按 K 随时存档、按 L 读取进度。' },
+const COVER_SLIDES = [
+  { url: '/ui/cover/east-gate.webp', label: '翔安 · 东门（廈門大學）', tip: '踏出东门大道便是敬贤路，红棚报到点就在前方，可免费借用凤凰自行车。' },
+  { url: '/ui/cover/dewang.jpg', label: '翔安 · 德旺图书馆', tip: '南强 1 线厦门金龙纯电公交招手即停，按 E / F 上下车，按 V 切换 360° 自由视角。' },
+  { url: '/ui/cover/swan-pond.webp', label: '八闽园 · 黑天鹅湖', tip: '校园水系与亭台沿路相连，湖畔黑天鹅会悠闲游弋，按 K 随时存档、按 L 读档。' },
+  { url: '/ui/cover/bridge-night.jpg', label: '德旺图书馆 · 跨湖石桥夜景', tip: '夜色下可切换天气/昼夜查看嘉庚楼群灯火与石桥倒影，联机模式下还能看见在线同学。' },
+  { url: '/ui/cover/furong-lake.webp', label: '思明 · 芙蓉湖与拱桥', tip: '点击右下角或按 M 键可随时跨校区前往思明山海校区与马来西亚分校。' },
 ]
 
 function randomNick() {
@@ -55,17 +56,15 @@ export function showLauncher(): Promise<GameSession> {
   return new Promise((resolve) => {
     const root = document.createElement('div')
     root.id = 'xmu-launcher'
+    const slidesHtml = COVER_SLIDES.map(
+      (s, i) => `<div class="xl-slide${i === 0 ? ' is-active' : ''}" style="background-image:url('${s.url}')"></div>`,
+    ).join('')
+    const dotsHtml = COVER_SLIDES.map(
+      (s, i) => `<button type="button" class="xl-dot-btn${i === 0 ? ' is-active' : ''}" data-idx="${i}" aria-label="${s.label}"></button>`,
+    ).join('')
     root.innerHTML = `
-      <div class="xl-bg"></div>
-      <div class="xl-sun"></div>
-      <div class="xl-water-glow"></div>
-      <svg class="xl-skyline" viewBox="0 0 1440 320" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
-        <g fill="#12122e">
-          <path d="M0,320 L0,255 L80,255 L110,218 L185,202 L260,218 L290,255 L420,255 L435,198 L452,198 L475,180 L540,174 L564,198 L610,198 L628,245 L720,245 L748,220 L820,206 L885,222 L910,255 L1035,255 L1060,235 L1140,218 L1220,235 L1250,255 L1440,255 L1440,320 Z"/>
-          <path d="M130,255 C135,210 155,155 182,112 C152,118 132,126 116,138 C134,116 154,104 180,101 C156,88 135,84 108,90 C138,76 164,78 188,92 C192,66 196,52 214,40 C205,64 202,80 202,94 C224,78 248,74 274,80 C248,88 228,96 208,108 C236,110 258,120 274,136 C248,126 226,122 200,120 C176,162 156,210 150,255 Z"/>
-          <path d="M1260,255 C1256,204 1244,158 1222,118 C1248,124 1268,132 1282,144 C1268,122 1250,110 1224,105 C1248,92 1272,88 1296,94 C1268,80 1240,82 1216,96 C1214,72 1208,56 1192,44 C1202,68 1206,84 1204,98 C1180,84 1156,80 1132,88 C1158,94 1178,102 1198,112 C1172,116 1150,124 1136,140 C1162,130 1184,124 1208,124 C1226,164 1236,206 1240,255 Z"/>
-        </g>
-      </svg>
+      <div class="xl-slides">${slidesHtml}</div>
+      <div class="xl-grade"></div>
       <div class="xl-vignette"></div>
       <div class="xl-shell">
         <div class="xl-topbar">
@@ -102,7 +101,10 @@ export function showLauncher(): Promise<GameSession> {
           </div>
         </div>
         <div class="xl-bottom">
-          <div>开放校园漫游 · 翔安东门 / 敬贤路 / 南强 1 线</div>
+          <div class="xl-slide-meta">
+            <span class="xl-dots">${dotsHtml}</span>
+            <span id="xl-scene-label">${COVER_SLIDES[0].label}</span>
+          </div>
           <div class="xl-campuses">
             <a href="?campus=siming">思明校区</a>
             <a href="?campus=malaysia">马来西亚分校</a>
@@ -152,8 +154,24 @@ export function showLauncher(): Promise<GameSession> {
       debounce = window.setTimeout(liveCheck, 220)
     })
 
+    const slideEls = [...root.querySelectorAll('.xl-slide')] as HTMLDivElement[]
+    const dotBtns = [...root.querySelectorAll('.xl-dot-btn')] as HTMLButtonElement[]
+    const sceneLabel = root.querySelector('#xl-scene-label') as HTMLSpanElement
+    let coverIdx = 0
+    const showSlide = (idx: number) => {
+      coverIdx = ((idx % COVER_SLIDES.length) + COVER_SLIDES.length) % COVER_SLIDES.length
+      slideEls.forEach((s, i) => s.classList.toggle('is-active', i === coverIdx))
+      dotBtns.forEach((d, i) => d.classList.toggle('is-active', i === coverIdx))
+      sceneLabel.textContent = COVER_SLIDES[coverIdx].label
+    }
+    dotBtns.forEach((btn) => {
+      btn.onclick = () => showSlide(Number(btn.dataset.idx) || 0)
+    })
+    const slidePoll = window.setInterval(() => showSlide(coverIdx + 1), 5600)
+
     const finish = (session: GameSession) => {
       clearInterval(poll)
+      clearInterval(slidePoll)
       root.classList.add('is-hidden')
       window.setTimeout(() => root.remove(), 580)
       resolve(session)
@@ -204,13 +222,18 @@ export function showLauncher(): Promise<GameSession> {
 export function showLoadingScreen(mode: 'solo' | 'online', nickname: string) {
   const el = document.createElement('div')
   el.id = 'xmu-loading'
+  const slidesHtml = COVER_SLIDES.map(
+    (s, i) => `<div class="xload-slide${i === 0 ? ' is-active' : ''}" style="background-image:url('${s.url}')"></div>`,
+  ).join('')
   el.innerHTML = `
-    <div class="xload-art"></div>
+    <div class="xload-slides">${slidesHtml}</div>
+    <div class="xl-grade"></div>
+    <div class="xl-vignette"></div>
     <div class="xload-badge">${mode === 'online' ? `多人联机 · ${nickname}` : '单人模式 · 鹭岛新生'}</div>
     <div class="xload-row">
       <div class="xload-tip-box">
-        <div class="xload-place" id="xload-place">${LOAD_SLIDES[0].place}</div>
-        <div class="xload-tip" id="xload-tip">${LOAD_SLIDES[0].tip}</div>
+        <div class="xload-place" id="xload-place">${COVER_SLIDES[0].label}</div>
+        <div class="xload-tip" id="xload-tip">${COVER_SLIDES[0].tip}</div>
       </div>
       <div class="xload-status-box">
         <div class="xload-ring"></div>
@@ -223,6 +246,7 @@ export function showLoadingScreen(mode: 'solo' | 'online', nickname: string) {
   `
   document.body.append(el)
 
+  const slideEls = [...el.querySelectorAll('.xload-slide')] as HTMLDivElement[]
   const placeEl = el.querySelector('#xload-place') as HTMLDivElement
   const tipEl = el.querySelector('#xload-tip') as HTMLDivElement
   const labelEl = el.querySelector('#xload-label') as HTMLSpanElement
@@ -231,10 +255,11 @@ export function showLoadingScreen(mode: 'solo' | 'online', nickname: string) {
 
   let slideIdx = 0
   const slideTimer = window.setInterval(() => {
-    slideIdx = (slideIdx + 1) % LOAD_SLIDES.length
-    placeEl.textContent = LOAD_SLIDES[slideIdx].place
-    tipEl.textContent = LOAD_SLIDES[slideIdx].tip
-  }, 3400)
+    slideIdx = (slideIdx + 1) % COVER_SLIDES.length
+    slideEls.forEach((s, i) => s.classList.toggle('is-active', i === slideIdx))
+    placeEl.textContent = COVER_SLIDES[slideIdx].label
+    tipEl.textContent = COVER_SLIDES[slideIdx].tip
+  }, 3600)
 
   let bestPct = 8
   return {

@@ -19,64 +19,86 @@
   pointer-events: none;
 }
 
-/* --- Sunset coastal sky backdrop --- */
-.xl-bg {
+/* --- Real XMU 3D cover carousel + GTA VI sunset color grade --- */
+.xl-slides,
+.xload-slides {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  background: #10142a;
+}
+
+.xl-slide,
+.xload-slide {
   position: absolute;
   inset: -4%;
-  background:
-    radial-gradient(circle at 72% 46%, rgba(255, 224, 152, 0.96) 0%, rgba(255, 146, 114, 0.72) 16%, rgba(255, 92, 138, 0.34) 36%, transparent 62%),
-    linear-gradient(180deg, #1b1742 0%, #4b235c 26%, #9e386d 50%, #e86b68 68%, #ffae72 80%, #24193f 80.5%, #0d1629 100%);
-  animation: xl-drift 26s ease-in-out infinite alternate;
+  background-size: cover;
+  background-position: center;
+  opacity: 0;
+  transform: scale(1.04);
+  filter: saturate(1.18) contrast(1.06) brightness(0.84);
+  transition: opacity 1.4s ease;
+  will-change: opacity, transform;
 }
 
-@keyframes xl-drift {
-  0% { transform: scale(1) translate3d(0, 0, 0); }
-  100% { transform: scale(1.06) translate3d(-1.5%, -1%, 0); }
+.xl-slide.is-active,
+.xload-slide.is-active {
+  opacity: 1;
+  animation: xl-kenburns 11s ease-out forwards;
 }
 
-.xl-sun {
+@keyframes xl-kenburns {
+  from { transform: scale(1.02) translate3d(0, 0, 0); }
+  to { transform: scale(1.11) translate3d(-1.4%, -0.8%, 0); }
+}
+
+/* Warm Vice/Sunset-over-Lu-Island grade uniting daylight & night scenes cleanly. */
+.xl-grade {
   position: absolute;
-  right: 21%;
-  top: 30%;
-  width: min(30vw, 310px);
-  aspect-ratio: 1;
-  border-radius: 50%;
-  background: linear-gradient(180deg, #fff6b8 0%, #ffbe5e 45%, #ff5c8a 100%);
-  box-shadow: 0 0 110px rgba(255, 140, 120, 0.65), 0 0 220px rgba(255, 90, 145, 0.35);
-  mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 64%, #000 67%, #000 76%, transparent 79%, #000 83%, transparent 94%);
-  opacity: 0.92;
-}
-
-.xl-water-glow {
-  position: absolute;
-  left: 0;
-  right: 0;
-  top: 76%;
-  bottom: 0;
-  background:
-    repeating-linear-gradient(180deg, rgba(255, 198, 122, 0.22) 0px, rgba(255, 198, 122, 0.22) 2px, transparent 2px, transparent 9px),
-    radial-gradient(ellipse 38% 80% at 72% 0%, rgba(255, 180, 118, 0.55), transparent 72%),
-    linear-gradient(180deg, rgba(36, 20, 62, 0.72), rgba(10, 14, 30, 0.96));
-}
-
-.xl-skyline {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 20%;
-  width: 100%;
-  height: 36vh;
+  inset: 0;
   pointer-events: none;
-  filter: drop-shadow(0 -6px 24px rgba(255, 108, 138, 0.28));
+  background:
+    radial-gradient(circle at 74% 34%, rgba(255, 198, 128, 0.28) 0%, rgba(255, 96, 138, 0.16) 40%, transparent 70%),
+    linear-gradient(180deg, rgba(44, 20, 68, 0.42) 0%, rgba(204, 82, 114, 0.18) 56%, rgba(12, 14, 34, 0.62) 100%);
+  mix-blend-mode: soft-light;
 }
 
 .xl-vignette {
   position: absolute;
   inset: 0;
   background:
-    radial-gradient(circle at 60% 45%, transparent 32%, rgba(8, 10, 26, 0.58) 100%),
-    linear-gradient(90deg, rgba(10, 10, 28, 0.78) 0%, rgba(10, 10, 28, 0.28) 48%, rgba(10, 10, 28, 0.14) 100%);
+    radial-gradient(circle at 64% 46%, transparent 28%, rgba(8, 10, 26, 0.62) 100%),
+    linear-gradient(90deg, rgba(8, 10, 26, 0.84) 0%, rgba(8, 10, 26, 0.44) 44%, rgba(8, 10, 26, 0.10) 100%),
+    linear-gradient(0deg, rgba(8, 10, 26, 0.66) 0%, transparent 32%);
   pointer-events: none;
+}
+
+.xl-slide-meta {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.xl-dots {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.xl-dot-btn {
+  width: 7px;
+  height: 7px;
+  padding: 0;
+  border: none;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.34);
+  cursor: pointer;
+  transition: width 0.22s ease, background 0.22s ease;
+}
+
+.xl-dot-btn.is-active {
+  width: 22px;
+  background: #ffcf68;
 }
 
 /* --- GTA VI-style left hero lockup & menu --- */
