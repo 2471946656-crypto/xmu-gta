@@ -1,0 +1,11 @@
+{
+  "center": [17.915, -602.68],
+  "angle": 0.131,
+  "grade": -1.55,
+  "apron": 22,
+  "stage": {"radius": 20, "count": 5, "rise": 0.144, "tread": 0.36, "segments": 144},
+  "seats": {"center": [-22.16, -2.8], "angle": [-0.414, 0.465], "radius": 46.1, "count": 6, "tread": 0.92, "rise": 0.155, "segments": 36},
+  "columns": {"radius": 17.3, "foot": 0.76},
+  "backstage": {"front": -4.1, "radius": 11.05, "height": 8.5},
+  "lamps": {"radius": 21.4, "count": 54, "height": 0.57}
+}

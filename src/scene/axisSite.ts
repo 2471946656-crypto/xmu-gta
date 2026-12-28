@@ -15,6 +15,23 @@ export const stoneCrossing:Road={
 export const axisMounted={value:0}
 export function axisPaving(c:CanvasRenderingContext2D){
  c.fillStyle='#0000ff'
+ // Junhai Haoyun: the arc above the seats and its three access paths.
+ c.save()
+ c.lineWidth=3.1
+ c.strokeStyle='#0000ff'
+ for(const points of [
+  [[22,-635.4],[33,-624],[38.1,-626.7],[43.2,-617.4],[46.6,-605.4],[47.2,-592.3],[45.5,-581.4]],
+  [[76.3,-610.1],[50.4,-605.7],[46.6,-605.4],[38,-605.4]],
+  [[38.1,-626.7],[61.1,-646],[68.4,-634.8],[73.2,-625.4],[76.3,-610.1],[77,-588.8],[74.8,-569.3]],
+  [[74.8,-569.3],[45.5,-581.4],[39.5,-583.9],[32.9,-566.4],[74.3,-557.2],[74.8,-569.3]],
+  [[33,-624],[37.3,-614.3],[40.5,-604.8],[40.7,-592.9],[39.5,-583.9]],
+  [[22,-635.4],[49.2,-655.9],[61.1,-646]]
+ ]){
+  c.beginPath()
+  for(const [x,z] of points)c.lineTo(x,z)
+  c.stroke()
+ }
+ c.restore()
  for(const [id,plot] of Object.entries(plan.plots)){
   const [l,r,a,b]=plot.bounds
   if(id==='Statue'||id==='Gate')continue

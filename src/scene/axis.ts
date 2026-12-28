@@ -4,6 +4,7 @@ import {texture,glow} from './engine'
 import {addWalkSurface,bounds,obstacle} from './site'
 import type {District,Footprint} from './stream'
 import {axisMounted} from './axisSite'
+import {inStageWall} from './lakeStageSite'
 import plan from './centralAxis.json'
 
 const walls:[...Footprint,number][]=[]
@@ -91,7 +92,7 @@ export function restoreAxis(p:{x:number,z:number,bx:number,bz:number,ba:number,r
   function blocked(x:number,z:number,all:boolean){
    return samples.some(t=>{
     const u=x+Math.sin(p.ba)*t,v=z-Math.cos(p.ba)*t
-    return inWall(u,v,r)||(all&&obstacle(u,v,r))
+    return inWall(u,v,r)||inStageWall(u,v,r)||(all&&obstacle(u,v,r))
    })
   }
   if(!blocked(x,z,false))return

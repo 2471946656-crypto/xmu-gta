@@ -7,6 +7,7 @@ import {southLabDistrict,prepareSouthLab} from './southLab'
 import {oceanDistrict,prepareOcean} from './ocean'
 import {northeastDistrict,prepareNortheast} from './northeast'
 import {axisDistrict,prepareAxis} from './axis'
+import {stageDistrict,prepareStage} from './lakeStage'
 import {baminDistrict,prepareBamin} from './bamin'
 import {medDistrict,prepareMed} from './med'
 import {northCoreDistrict,prepareNorthCore} from './northCore'
@@ -350,6 +351,7 @@ function prepareDistrict(d:CampusDistrict,scene:T.Group,ground:typeof elevation)
  scene.name=d.id
  prepare(scene)
  if(d.id===shuttleDistrict.id)return prepareShuttle(scene)
+ if(d.id===stageDistrict.id)return prepareStage(scene)
  if(d.id===nanguangDistrict.id)return prepareNanguang(scene,glazing)
  if(d.id===northeastDistrict.id)return prepareNortheast(scene,glazing)
  if(d.id===northwestDistrict.id)return prepareNorthwest(scene,glazing)
@@ -475,6 +477,7 @@ export const districts:CampusDistrict[]=[
  northeastDistrict,
  northwestDistrict,
  axisDistrict,
+ stageDistrict,
  baminDistrict,
  medDistrict,
  northCoreDistrict,

@@ -549,6 +549,32 @@
       ]
     },
     {
+      "id": "xa-lake-stage",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/XA_LakeStage.blend",
+      "export": "art/exports/XA_LakeStage.glb",
+      "output": "public/XA_LakeStage.glb",
+      "sources": [
+        "art/source/xa_lake_stage.py",
+        "art/source/fabricate.py",
+        "src/scene/lakeStage.json"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Xiang'an Student Square. OpenStreetMap ways 1466730532 and 1467233384. Stage structure estimated from 2020 XMU construction and opening photos.",
+      "license": "Project-original geometry. OpenStreetMap contributors, ODbL 1.0 for footprint anchors.",
+      "usedBy": [
+        "src/scene/lakeStage.ts",
+        "src/scene/campus.ts"
+      ]
+    },
+    {
       "id": "central-axis",
       "visibility": "public",
       "kind": "runtime-glb",

@@ -6,6 +6,7 @@ import {createServer} from 'vite'
 import {Raycaster,Vector3} from 'three'
 import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
+import {checkLakeStage} from './lakeStage.mjs'
 
 const plan=JSON.parse(await readFile('src/scene/centralAxis.json','utf-8'))
 const server=await createServer({
@@ -25,6 +26,7 @@ try{
  const {world,loader}=await load('engine')
  const {level,obstacle,walls}=await load('site')
  const {streamCampus,districts}=await load('campus')
+ const stage=districts.find(d=>d.id==='lake-stage')
  // Isolate the tested pack even if other optional districts are installed.
  for(const d of districts.slice())if(d.id!=="central-axis")
   districts.splice(districts.indexOf(d),1)
@@ -125,4 +127,6 @@ try{
   for(const [x,z,ground] of samples)assert.equal(level(x,z),ground)
  }
  console.log({centralAxis:samples.length,maxError,restored,disposed})
+ districts.splice(0,districts.length,stage)
+ await checkLakeStage({load,world,pending,update:streamCampus()})
 }finally{await server.close()}

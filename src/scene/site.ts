@@ -8,6 +8,7 @@ import {inNortheastWall} from './northeastSite'
 import {inBaminWall} from './baminSite'
 import {medBlocked} from './medSite'
 import {northCoreBlocked} from './northCoreSite'
+import {stageBlocked,stageGround} from './lakeStageSite'
 // Metropolitan survey. Origin projects to the middle arch. One world unit = one metre.
 import {gradeAt} from './terrain'
 import {land,campusLimit} from './xiangan'
@@ -51,6 +52,7 @@ export function bounds(l:number,r:number,a:number,b:number,height=6,tag='建筑'
 export function solid(x:number,z:number,w:number,d:number,height=6,tag='设施'){bounds(x-w*.5,x+w*.5,z-d*.5,z+d*.5,height,tag)}
 let ringBuilt=false
 export function obstacle(x:number,z:number,r:number,y=0,checkLimit:boolean|'restore'=true){
+ if(checkLimit!=='restore'&&stageBlocked(x,z,r,y))return '俊海浩韵学生广场'
  if(northwestBlocked(x,z,r,y,checkLimit==='restore'))return '西北宿舍区'
  if(checkLimit!=='restore'&&shuttleBlocked(x,z,r,y))return '校园接驳车'
  if(furongBlocked(x,z,r,y,checkLimit==='restore'))return '芙蓉生活区'
@@ -138,7 +140,7 @@ export function terrainFloor(x:number,z:number){
  if(inset>=0)return streetHeight(x,z)-.255*smooth(inset/2)
  const city=cityInset(x,z)
  if(city>=0)return -.025*smooth(city)
- const y=land.height(x,z,true)
+ const y=stageGround(x,z,land.height(x,z,true))
  return city<=-24?y:y*smooth((-city-1)/23)
 }
 let sample=terrainFloor,paving=streetHeight
