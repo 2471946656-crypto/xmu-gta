@@ -126,8 +126,8 @@
         "--quantize-texcoord",
         "16"
       ],
-      "origin": "Westward Jingxian Road & roundabout architectural blocks built in Blender from public plan estimates",
-      "license": "Project-original",
+      "origin": "Westward Jingxian Road and roundabout. Lab 4 follows OSM way 947167726 and the Fujian housing department's Energy Materials Building project photos. See refs/来源.md.",
+      "license": "Project-original geometry. OpenStreetMap contributors, ODbL 1.0 for the Lab 4 footprint.",
       "usedBy": [
         "src/scene/campus.ts"
       ]
@@ -366,6 +366,43 @@
       }
     },
     {
+      "id": "char-arrival",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/Char_Arrival.blend",
+      "export": "art/exports/Arrival.glb",
+      "output": "public/char/Arrival.glb",
+      "sources": [
+        "art/source/char_arrival.py",
+        "art/source/cast_base.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": ["art/Cast.blend"],
+      "packOptions": ["--quantize-position", "16"],
+      "origin": "Original arrival outfit, hair and pack over CampusB from Cast.blend. Face and hand topology from MPFB2 CC0 (refs/cast/README.md).",
+      "license": "Project-original + CC0-1.0 (MPFB2 data)",
+      "usedBy": ["src/scene/player.ts", "src/scene/cast.ts"]
+    },
+    {
+      "id": "char-welcome",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/Char_Welcome.blend",
+      "export": "art/exports/Welcome.glb",
+      "output": "public/char/Welcome.glb",
+      "sources": [
+        "art/source/char_welcome.py",
+        "art/source/char_arrival.py",
+        "art/source/cast_base.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": ["art/Cast.blend"],
+      "packOptions": ["--quantize-position", "16"],
+      "origin": "Original volunteer portrait, camellia hair clip and badge rig over WelcomeA from Cast.blend. Face and hand topology from MPFB2 CC0 (refs/cast/README.md).",
+      "license": "Project-original + CC0-1.0 (MPFB2 data)",
+      "usedBy": ["src/scene/arrival.ts", "src/scene/cast.ts"]
+    },
+    {
       "id": "transport-cycle",
       "visibility": "public",
       "kind": "runtime-glb",
@@ -424,6 +461,10 @@
       "output": "public/npc/Students.glb",
       "sources": [
         "art/source/npc_students.py",
+        "art/source/student_tailoring.py",
+        "art/source/char_arrival.py",
+        "art/source/cast_base.py",
+        "art/source/cast_portrait.py",
         "art/source/fabricate.py"
       ],
       "inputs": [
@@ -433,7 +474,7 @@
         "--quantize-position",
         "16"
       ],
-      "origin": "Original track wardrobe and student accessories, derived from project Cast rigs. Face and hands use MPFB2 CC0 data, see refs/cast/LICENSE.ASSETS.md",
+      "origin": "Original campus and running outfits, facial rigging and accessories derived from project Cast and Arrival rigs. Face and hands use MPFB2 CC0 data, see refs/cast/LICENSE.ASSETS.md",
       "license": "Project-original + CC0-1.0 (MPFB2 data)",
       "usedBy": [
         "src/scene/students.ts",
@@ -571,6 +612,32 @@
       "license": "Project-original geometry and signs, ODbL-1.0 for derived plan data",
       "usedBy": [
         "src/scene/northeast.ts"
+      ]
+    },
+    {
+      "id": "xa-lake-stage",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/XA_LakeStage.blend",
+      "export": "art/exports/XA_LakeStage.glb",
+      "output": "public/XA_LakeStage.glb",
+      "sources": [
+        "art/source/xa_lake_stage.py",
+        "art/source/fabricate.py",
+        "src/scene/lakeStage.json"
+      ],
+      "inputs": [],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Xiang'an Student Square. OpenStreetMap ways 1466730532 and 1467233384. Stage structure estimated from 2020 XMU construction and opening photos.",
+      "license": "Project-original geometry. OpenStreetMap contributors, ODbL 1.0 for footprint anchors.",
+      "usedBy": [
+        "src/scene/lakeStage.ts",
+        "src/scene/campus.ts"
       ]
     },
     {

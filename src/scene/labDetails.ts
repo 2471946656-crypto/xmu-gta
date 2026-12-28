@@ -1,14 +1,22 @@
 import * as T from 'three'
 import plan from './southLab.json'
+import south from './jingxianSouth.json'
 
-// Only the lab's existing stone apron. Follow the entry centreline across
-// the staggered pavers, and leave the drive and lane markings untouched.
+const entry=south.landings.E04_East
+const backwalk=south.links.E04_Backwalk
+export const lab4Apron={x:entry.x,z:-entry.west,width:entry.width+1.4,roadZ:-15}
+
+// Orient the same stone paving along each entrance. Keep it within the
+// shoulder mask so road surfaces and lane markings still take priority.
 export const labApron=`
  {
-  vec2 metre=ground+vec2(307.4,93.5);
+  vec2 door=ground-vec2(${lab4Apron.x},${lab4Apron.z});
+  bool apron=abs(door.x)<${(lab4Apron.width/2+.4).toFixed(2)}
+      && ground.y>${(-backwalk.west).toFixed(1)} && ground.y<${lab4Apron.roadZ.toFixed(1)};
+  vec2 metre=apron?vec2(-door.y,door.x):ground+vec2(307.4,93.5);
   vec2 p=metre/vec2(.59,1.17);
   float aa=max(.001,length(fwidth(p))*.41);
-  if(metre.x> -19.&&metre.x<.4&&abs(metre.y)<55. && path.b>.01){
+  if((apron||(metre.x> -19.&&metre.x<.4&&abs(metre.y)<55.)) && path.b>.01){
    p.y+=.5*mod(floor(p.x),2.);
    vec2 cell=floor(p);
    float tone=fract(52.982*fract(dot(cell,vec2(.06711,.005837))));

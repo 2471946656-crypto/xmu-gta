@@ -175,6 +175,55 @@ test('a hand-off passes around the shelter from either side and reaches the grip
   }
 })
 
+test('the first volunteer can take the case while stepping sideways at the east gate',()=>{
+  // Player (10.84,16.20) facing the gate, E, then no input. Replay the
+  // approach of the first volunteer at 60 Hz through the former overlap.
+  const path = [
+    [9.37130,17.73485,9.03487,18.13562], [9.36405,17.70384,9.02905,18.10580],
+    [9.35681,17.67283,9.02290,18.07570], [9.34956,17.64182,9.01649,18.04538],
+    [9.34231,17.61081,9.00988,18.01490], [9.33507,17.57981,9.00313,17.98430],
+    [9.32782,17.54880,8.99626,17.95360], [9.32057,17.51779,8.98930,17.92283],
+  ]
+  for (const shelter of [true,false]) {
+    let x=9.70159,z=17.43394
+    for (const [px,pz,tx,tz] of path) {
+      const step=(5/60)/Math.hypot(tx-x,tz-z)
+      const [a,b]=slideCase(x,z,tx,tz,step,{x:px,z:pz},shelter)
+      assert.ok(Math.hypot(a-px,b-pz)>=.445-1e-8)
+      assert.ok(Math.hypot(a-x,b-z)<=5/60+1e-8)
+      x=a
+      z=b
+    }
+  }
+})
+
+test('the case rounds either ankle, recovers from old saves and reaches the new hand',()=>{
+  const owner={x:0,z:0}
+  for (const fps of [20,60,144]) for(const side of [-1,1]) {
+    let x=.52,z=0
+    const tx=-.52,tz=.01*side
+    for(let i=0;i<fps;i++){
+      const gap=Math.hypot(tx-x,tz-z)
+      if (gap<1e-6) break
+      const [a,b]=slideCase(x,z,tx,tz,Math.min(1,5/fps/gap),owner,false)
+      assert.ok(Math.hypot(a,b)>=.445-1e-8)
+      assert.ok(side*b>=0,'keeps the chosen side of the walker')
+      assert.ok(Math.hypot(a-x,b-z)<=5/fps+1e-8)
+      x=a
+      z=b
+    }
+    assert.ok(Math.hypot(tx-x,tz-z)<1e-6)
+  }
+  // With no cat loaded, a save under the shelter must not hit a phantom wall.
+  const x=13.28,z=-33.2
+  const [a,b]=slideCase(x,z,x+.52,z,.1,{x,z},false)
+  assert.ok(Math.abs(a-x-.445)<1e-8 && b===z)
+  // A deployed shelter still takes precedence if we recover next to a post.
+  const [u,v]=slideCase(x+.92,z,x+.92,z+.52,.1,{x:x+.92,z},true)
+  assert.ok(Math.hypot(u-x-.92,v-z)>=.445-1e-8)
+  assert.equal(caseClearance(u,v),undefined)
+})
+
 test('the packed case leaves foot room even when a turn aims it straight into a post',async()=>{
   const cast = await readFile(new URL('../public/Cast.glb', import.meta.url))
   const scene = (await loader.parseAsync(cast.buffer.slice(cast.byteOffset,cast.byteOffset+cast.byteLength),'')).scene
@@ -254,8 +303,8 @@ test('the public rig reaches the actual rail on either side and frees the waving
   })
   try {
     const engine=await server.ssrLoadModule('/src/scene/engine.ts')
-    engine.loader.loadAsync=async()=>{
-      const b=await readFile(new URL('../public/Cast.glb',import.meta.url))
+    engine.loader.loadAsync=async url=>{
+      const b=await readFile(new URL('../public'+url,import.meta.url))
       return loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')
     }
     const {loadPlayer}=await server.ssrLoadModule('/src/scene/player.ts')

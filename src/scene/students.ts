@@ -1,6 +1,6 @@
 import * as T from 'three'
 import { texture, loader, world } from './engine'
-import { human, runner, loadCast, type StudentPose } from './cast'
+import { classmate, loadCast, type StudentPose } from './cast'
 import { loadTransport, cycle, scooter } from './transport'
 import { level, obstacle, clearLine } from './site'
 import { sportsMounted } from './sportsSite'
@@ -18,7 +18,7 @@ import {
   type TrafficCar,
 } from './studentRoutes'
 
-type Actor = ReturnType<typeof human>
+type Actor = ReturnType<typeof classmate>
 type Item = 'Headphones' | 'Textbooks' | 'Phone' | 'Basketball' | 'Helmet' | 'Cap'
 const fabric = new T.MeshStandardMaterial({ vertexColors: true, roughness: 0.63 })
 function accessory(source: T.Group, name: Item) {
@@ -46,6 +46,8 @@ function kit(actor: Actor, source: T.Group, kind: number) {
   root.add(umbrella)
   function dress(rain: boolean, pose: StudentPose) {
     umbrella.visible = rain
+    // Lean paired umbrellas back so the front edges clear each other.
+    umbrella.rotation.x = pose.paired ? -0.32 : 0
     if (hand) hand.visible = !rain
     pose.carry = rain ? 'umbrella' : phone ? 'phone' : book ? 'book' : undefined
   }
@@ -58,6 +60,11 @@ function kit(actor: Actor, source: T.Group, kind: number) {
     if (!rain) {
       held.rotation.x = phone ? 0.58 : -0.09
       if (book) held.position.x -= 0.062
+      if (phone) {
+        held.position.x -= 0.014
+        held.position.z -= 0.016
+        held.position.y += 0.016
+      }
     }
   }
   return { dress, attach, umbrella }
@@ -81,14 +88,14 @@ function pedestrian(
 ) {
   const athlete = practice || pace > 2,
     kind = (i + Math.floor(i / 6) * 5) % 6
-  const actor = athlete ? runner(i, source) : human(i)
+  const actor = classmate(i, source, athlete)
   const { root } = actor
   const dress = athlete ? null : kit(actor, source, kind)
   const [x, z, yaw] = spot ?? [0, 0, 0]
   const ball = practice ? accessory(source, 'Basketball') : null
   if (ball) root.add(ball)
   if (athlete && !practice && i % 3 === 2) actor.head.add(accessory(source, 'Cap'))
-  const pose: StudentPose = {}
+  const pose: StudentPose = { turn: 0, air: 0, vertical: 0, gaze: 0 }
   const person = {
     path,
     root,
@@ -103,6 +110,10 @@ function pedestrian(
     speed: pace,
     nextPose: 0,
     aside: 0,
+    replyUntil: -1,
+    phase: Math.floor((i - 91) / 2) * 2.27 + (i % 2 ? 0 : Math.PI),
+    partner: 0,
+    facing: 0,
     position: path ? path.at(start) : { x, z, yaw, curve: 0 },
     message: practice
       ? '先热热身，要一起打半场吗？'
@@ -150,12 +161,18 @@ function movingGroup(source: T.Group, path: Path, count: number, base: number, s
 function rider(source: T.Group, i: number, count: number) {
   const state = commuter(i, count)
   const vehicle = state.bike ? cycle() : scooter(i)
-  const actor = human(i + 7)
+  const actor = classmate(i + 7, source)
   const root = new T.Group()
   root.name = state.bike ? 'Campus cyclist' : 'Electric scooter'
   root.add(vehicle.g, actor.root)
   actor.head.add(accessory(source, 'Helmet'))
   const pose = {
+    turn: 0,
+    air: 0,
+    vertical: 0,
+    gaze: 0,
+    corner: 0,
+    pedal: 0,
     seat: vehicle.seat.position,
     grips: [new T.Vector3(), new T.Vector3()],
     rests: [new T.Vector3(), new T.Vector3()],
@@ -191,7 +208,12 @@ function ride(r: Rider, t: number, mode: number, px: number, pz: number) {
   const f = height(hubs.front),
     b = height(hubs.rear)
   root.position.y = (f + b) * 0.5 + hubs.drop
-  root.rotation.set(-Math.asin(T.MathUtils.clamp((f - b) / vehicle.wheelbase, -1, 1)), yaw, 0, 'YXZ')
+  root.rotation.set(
+    -Math.asin(T.MathUtils.clamp((f - b) / vehicle.wheelbase, -1, 1)),
+    yaw,
+    0,
+    'YXZ',
+  )
   vehicle.update({
     distance: state.rolled,
     crank: state.rolled * 1.14,
@@ -210,6 +232,8 @@ function ride(r: Rider, t: number, mode: number, px: number, pz: number) {
     vehicle.pedals[i].getWorldPosition(pose.rests[i]).applyMatrix4(inverse)
     if (state.bike) pose.rests[i].y += 0.015
   }
+  pose.corner = Math.min(1, curve * state.speed * state.speed * 0.22)
+  pose.pedal = state.bike ? Math.cos(state.rolled * 1.14) : 0
   actor.pose(t, state.speed, false, false, undefined, undefined, pose)
 }
 function walk(
@@ -227,6 +251,7 @@ function walk(
     root.removeFromParent()
     return
   }
+  const oldAside = p.aside
   if (path) {
     let limit = p.pace * (mode === 1 ? 0.91 : 1)
     const gap = gapAhead(path, p.progress, leader.progress)
@@ -258,11 +283,39 @@ function walk(
   const distance = show(root, px, pz, athlete ? 160 : 130)
   if (!isFinite(distance)) return
   root.position.y = level(root.position.x, root.position.z)
-  root.rotation.y = yaw
+  // Turn into a side-step rather than sliding sideways with the chest fixed.
+  const crossing = Math.atan2((p.aside - oldAside) / dt, Math.max(0.9, p.speed))
+  p.facing += (crossing * 0.62 - p.facing) * (1 - Math.exp(-8 * dt))
+  root.rotation.y = yaw + p.facing
   // Never wait for a distant pose tick to swap a prop at the hand.
   if (t < p.nextPose && (!p.dress || p.dress.umbrella.visible === (mode === 1))) return
   p.nextPose = t + delay(distance)
-  pose.look = p.spot ? 0.12 * Math.sin(t * 1.45 + x) : 0
+  // Face the other student. They take turns talking, with a quiet pause
+  // between the emphatic gesture and the listener's answering nod.
+  const beat = t * 0.93 + p.phase
+  const chatting = p.spot && !p.ball
+  const dx = px - root.position.x,
+    dz = pz - root.position.z
+  const azimuth = Math.atan2(dx, dz) - root.rotation.y
+  const reply =
+    T.MathUtils.smoothstep(p.replyUntil - t, 0, 0.38) *
+    (1 - T.MathUtils.smoothstep(p.replyUntil - t, 1.52, 1.86))
+  const notice = Math.max(
+    reply,
+    (1 - T.MathUtils.smoothstep(distance, 3, 20)) *
+      T.MathUtils.smoothstep(Math.cos(azimuth), 0.1, 0.82) *
+      (athlete ? 0 : 0.45),
+  )
+  pose.paired = !!chatting
+  pose.reply = reply
+  pose.speaking = chatting ? T.MathUtils.smoothstep(Math.sin(beat), 0.19, 0.89) * (1 - reply) : 0
+  pose.listening = chatting
+    ? T.MathUtils.smoothstep(-Math.sin(beat - 0.4), 0.54, 0.98) * (1 - reply)
+    : 0
+  const gaze = chatting ? p.partner + 0.072 * Math.sin(beat * 0.6) : 0.095 * Math.sin(beat * 0.44)
+  pose.gaze = T.MathUtils.lerp(gaze, Math.sin(azimuth) * 0.85, notice)
+  pose.turn = p.position.curve * p.speed
+
   if (p.ball) {
     const height = dribbleHeight(t + Math.abs(z) * 0.83, 0.77 + 0.018 * (Math.abs(x) % 4))
     p.ball.position.set(0.34, height, 0.26)
@@ -270,15 +323,7 @@ function walk(
     pose.ball = height
   }
   p.dress?.dress(mode === 1, pose)
-  actor.pose(
-    t,
-    p.speed,
-    !!p.spot && !p.ball && Math.sin(t * 0.54 + z) > 0.96,
-    false,
-    undefined,
-    undefined,
-    pose,
-  )
+  actor.pose(t, p.speed, false, false, undefined, undefined, pose)
   p.dress?.attach(mode === 1)
 }
 
@@ -388,6 +433,16 @@ export async function students() {
     practice(scene),
     meetups.map((spot, i) => pedestrian(scene, i + 91, null, 0, 0, spot)),
   ]
+  const pairs = groups[groups.length - 1]
+  pairs.forEach((p, i) => {
+    const a = p.position,
+      b = pairs[i ^ 1].position
+    const angle = Math.atan2(b.x - a.x, b.z - a.z) - a.yaw
+    p.partner = Math.atan2(Math.sin(angle), Math.cos(angle))
+    // Keep both torsos slightly open to passers-by.
+    a.yaw += p.partner * 0.76 + (i % 2 ? 0.22 : -0.22)
+    p.partner = p.partner * 0.24 - (i % 2 ? 0.22 : -0.22)
+  })
   const people = groups.flat()
   const riders = Array.from({ length: 12 }, (_, i) => rider(scene, i, 12))
   const traffic = riders.map((r) => r.state)
@@ -410,18 +465,22 @@ export async function students() {
     rain(mode === 1)
     shadows(roots, x, z)
   }
-  function talk(x: number, z: number) {
+  function talk(x: number, z: number, now?: number) {
+    let speaker: Pedestrian | undefined
     let nearest = 2.3,
       reply = ''
-    for (const { root, message } of people) {
+    for (const person of people) {
+      const { root, message } = person
       if (!root.parent) continue
       const q = root.position,
         d = Math.hypot(q.x - x, q.z - z)
       if (d < nearest && clearLine(x, z, q.x, q.z, 0.1)) {
         nearest = d
         reply = message
+        speaker = person
       }
     }
+    if (speaker && now !== undefined) speaker.replyUntil = now + 1.86
     return reply
   }
   function blocks(x: number, z: number, fromX: number, fromZ: number) {
@@ -437,13 +496,18 @@ export async function students() {
       )
     )
   }
+  // Fixed groups cannot step away to clear the handover path.
+  function standingAt(x: number, z: number, radius: number) {
+    return pairs.some(({ position: p }) => (p.x - x) ** 2 + (p.z - z) ** 2 < (radius + 0.33) ** 2)
+  }
   function occupied(x: number, z: number) {
     return (
       traffic.some((v) => footprint({ x, z }, v) < 0.79) ||
       people.some(
-        ({ root }) => root.parent && (x - root.position.x) ** 2 + (z - root.position.z) ** 2 < 0.61 ** 2,
+        ({ root }) =>
+          root.parent && (x - root.position.x) ** 2 + (z - root.position.z) ** 2 < 0.61 ** 2,
       )
     )
   }
-  return { update, talk, blocks, occupied, traffic }
+  return { update, talk, blocks, occupied, standingAt, traffic }
 }

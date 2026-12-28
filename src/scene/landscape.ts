@@ -2,7 +2,7 @@ import {drawNorthwestPaths,northwestPaving} from './northwestSite'
 import {sportsMounted,sportsCut} from './sportsSite'
 import {drawNanguangPaths,nanguangPaving,nanguangActive} from './nanguangSite'
 import {drawFurongPaths,stopMarkings} from './furongSite'
-import {labApron} from './labDetails'
+import {lab4Apron,labApron} from './labDetails'
 import {southLabPaving} from './southLabSite'
 import {drawOceanPaths,registerOceanRails} from './oceanSite'
 import {drawNortheastPaths} from './northeastSite'
@@ -42,7 +42,15 @@ function roadMask(){
    walk([x,-west-depth/2],[x+length,-west-depth/2])
   walk([-60,-29],[-60,-100],[-82,-100],[-82,-126])
   walk([-82,-46],[-82,-100])
-  walk([-108.5,-31],[-108.5,-126])
+  const {north,south:longWing,foyerWest}=south.lab4
+  const court=(north.minX+longWing.maxX)/2
+  const backwalk=south.links.E04_Backwalk
+  walk([court,-foyerWest],[court,-backwalk.west-backwalk.depth/2])
+  c.save()
+  c.lineWidth=lab4Apron.width
+  c.lineCap='butt'
+  walk([lab4Apron.x,lab4Apron.z],[lab4Apron.x,lab4Apron.roadZ])
+  c.restore()
   walk([-55,-58.945],[-60,-58.945])
   walk([-55,-116.055],[-59,-116.055])
   walk([-55,-87.5],[-82,-87.5])

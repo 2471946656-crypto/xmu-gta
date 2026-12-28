@@ -7,7 +7,7 @@
     "test": "tests"
   },
   "scripts": {
-    "test:terrain": "node --experimental-strip-types --test tests/terrain-mesh.mjs && node tests/terrain.mjs && node tests/terrain/bridges.mjs && node tests/terrain/shore.mjs && node tests/terrain/paving.mjs && node tests/terrain/entrances.mjs && node tests/terrain/sports.mjs && node tests/terrain/nanguang.mjs && node tests/terrain/furong.mjs && node tests/terrain/southLab.mjs && node tests/terrain/ocean.mjs && node tests/terrain/northeast.mjs && node tests/terrain/northwest.mjs && node tests/terrain/northwestPaths.mjs && node tests/terrain/centralAxis.mjs && node tests/terrain/bamin.mjs && node tests/terrain/med.mjs && node tests/terrain/sorting.mjs && node tests/terrain/north.mjs && node --experimental-strip-types tests/terrain/furongRoute.mjs && node tests/terrain/furongGrip.mjs && node tests/terrain/sites.mjs && node tests/terrain/sepang.mjs",
+    "test:terrain": "node --experimental-strip-types --test tests/terrain-mesh.mjs && node tests/terrain.mjs && node tests/terrain/bridges.mjs && node tests/terrain/shore.mjs && node tests/terrain/paving.mjs && node tests/terrain/entrances.mjs && node tests/terrain/sports.mjs && node tests/terrain/nanguang.mjs && node tests/terrain/furong.mjs && node tests/terrain/southLab.mjs && node tests/terrain/ocean.mjs && node tests/terrain/northeast.mjs && node tests/terrain/northwest.mjs && node tests/terrain/northwestPaths.mjs && node tests/terrain/centralAxis.mjs && node tests/terrain/bamin.mjs && node tests/terrain/med.mjs && node tests/terrain/sorting.mjs && node tests/terrain/north.mjs && node --experimental-strip-types tests/terrain/furongRoute.mjs && node tests/terrain/furongGrip.mjs && node --experimental-strip-types tests/terrain/controller.mjs && node tests/terrain/castMotion.mjs && node tests/terrain/handoff.mjs && node tests/terrain/gripSurface.mjs && node tests/terrain/arrivalRoute.mjs && node tests/terrain/turning.mjs && node tests/terrain/rack.mjs && node tests/terrain/sites.mjs && node tests/terrain/sepang.mjs",
     "pretest": "npm run test:terrain",
     "budget": "python3 tools/budget.py",
     "pilot": "python3 tools/slot --budget 1940,940,220 blender --factory-startup -b -t 3 --disable-autoexec --python-exit-code 1 -P tools/pilot.py -- 1 2",
@@ -16,6 +16,7 @@
     "check": "python3 tools/check.py --ci",
     "test:types": "tsc --noEmit",
     "test": "tsc --noEmit && node --experimental-strip-types --test tests/stream.test.mjs tests/npc.test.mjs tests/students.test.mjs tests/tabby.test.mjs tests/shuttleAsset.test.mjs tests/shuttle.test.mjs tests/surface_physics.test.mjs && node --experimental-strip-types tests/studentRig.mjs && python3 -m unittest discover -s tests/framework -v && python3 tools/check.py --ci",
+    "test:arrival-browser": "node tests/interaction-prompts.mjs && node tests/branches.mjs && node tests/return.mjs",
     "dev": "vite",
     "build": "tsc --noEmit && vite build && python3 tools/check.py --dist",
     "preview": "vite preview",

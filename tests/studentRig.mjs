@@ -33,13 +33,21 @@ try {
     return parser.parseAsync(b.buffer.slice(b.byteOffset, b.byteOffset + b.byteLength), '')
   }
   const { loadTransport, cycle, scooter } = await load('transport')
-  const { loadCast, human, runner } = await load('cast')
+  const { loadCast, classmate } = await load('cast')
   const [{ scene }] = await Promise.all([
     loader.loadAsync('/npc/Students.glb'),
     loadTransport(),
     loadCast(),
   ])
-  for (const name of ['Basketball', 'Cap', 'Headphones', 'Helmet', 'Phone', 'Textbooks', 'Umbrella']) {
+  for (const name of [
+    'Basketball',
+    'Cap',
+    'Headphones',
+    'Helmet',
+    'Phone',
+    'Textbooks',
+    'Umbrella',
+  ]) {
     const mesh = scene.getObjectByName(name)
     assert.ok(mesh.isMesh && mesh.geometry.attributes.color, name)
   }
@@ -47,6 +55,46 @@ try {
     assert.equal(dribbleHeight(period, period), 0.12)
     assert.ok(dribbleHeight(period / 2, period) > 0.84)
   }
+  // Each character must be able to respond independently. Exercise the
+  // shipped skin, including the six facial joints and articulated lower jaw.
+  for (const tag of ['DayA', 'DayB', 'QuadA', 'QuadB', 'TrackA', 'TrackB']) {
+    const rig = scene.getObjectByName(tag + '_Rig')
+    const skin = rig.getObjectByName(tag + '_Near')
+    for (const name of ['Jaw', 'EyeL', 'EyeR', 'BrowL', 'BrowR', 'SmileL', 'SmileR']) {
+      const joint = rig.getObjectByName(tag + '_' + name)
+      assert.ok(joint?.isBone)
+      const index = skin.skeleton.bones.indexOf(joint)
+      const { skinIndex, skinWeight } = skin.geometry.attributes
+      assert.ok(
+        skinIndex.array.some((value, i) => value === index && skinWeight.array[i] > 0),
+        tag + name,
+      )
+    }
+  }
+  const conversation = classmate(91, scene)
+  const joint = (name) =>
+    conversation.rig.getObjectByName(conversation.rig.name.replace('_Rig', '_' + name))
+  const lips = joint('SmileL').position.clone(),
+    hand = joint('HandR').getWorldPosition(new Vector3())
+  let opened = 0
+  for (let i = 0; i <= 60; i++) {
+    const reply = i < 40 ? 1 : 0
+    conversation.pose(i / 60, 0, false, false, undefined, undefined, {
+      turn: 0,
+      air: 0,
+      vertical: 0,
+      gaze: 0.6 * reply,
+      reply,
+    })
+    opened = Math.max(opened, joint('Jaw').rotation.x)
+    if (i === 30) {
+      assert.ok(joint('SmileL').position.distanceTo(lips) > 0.003)
+      assert.ok(joint('HandR').getWorldPosition(new Vector3()).distanceTo(hand) > 0.22)
+      assert.ok(Math.abs(conversation.head.rotation.y) > 0.19)
+    }
+  }
+  assert.ok(opened > 0.06 && joint('Jaw').rotation.x === 0)
+  assert.ok(joint('SmileL').position.distanceTo(lips) < 0.001)
   const pos = new Vector3()
   let minY = 1,
     maxY = -1,
@@ -57,7 +105,7 @@ try {
     [72, 3.12],
     [79, 2.9],
   ]) {
-    const actor = runner(id, scene)
+    const actor = classmate(id, scene, true)
     const meshes = []
     actor.root.traverse((o) => {
       if (o.isSkinnedMesh) meshes.push(o)
@@ -79,7 +127,19 @@ try {
     for (let j = 0; j < attr.count; j++) if (attr.getY(j) < 0.06) feet.push(j)
     assert.ok(feet.length > 10)
     for (let f = 0; f < 120; f++) {
-      actor.pose(f / 60, speed, false, false)
+      actor.root.position.z = (speed * f) / 60
+      cam.position.z = actor.root.position.z + 1
+      actor.pose(f / 60, speed, false, false, undefined, undefined, {
+        turn: 0,
+        vertical: 0,
+        air: 0,
+        gaze: 0,
+        ground: () => 0,
+      })
+      if (f === 40) {
+        const fingers = actor.rig.getObjectByName(actor.rig.name.replace('_Rig', '_FoldL'))
+        assert.ok(Math.abs(fingers.rotation.z) > 0.8)
+      }
       actor.root.updateMatrixWorld(true)
       let bottom = Infinity
       for (const i of feet) {
@@ -94,13 +154,17 @@ try {
   for (let i = 0; i < 12; i++) {
     const bike = i % 3 === 2,
       vehicle = bike ? cycle() : scooter(i),
-      actor = human(i + 7)
+      actor = classmate(i + 7, scene)
     const grip = actor.grip
     const right = actor.rig.getObjectByName(actor.rig.name.replace('_Rig', '_HandR'))
     const feet = ['R', 'L'].map((side) =>
       actor.rig.getObjectByName(actor.rig.name.replace('_Rig', '_Foot' + side)),
     )
     const pose = {
+      turn: 0,
+      gaze: 0,
+      vertical: 0,
+      air: 0,
       seat: vehicle.seat.position,
       grips: [new Vector3(), new Vector3()],
       rests: [new Vector3(), new Vector3()],
@@ -120,7 +184,11 @@ try {
         vehicle.pedals[j].getWorldPosition(pose.rests[j])
         if (bike) pose.rests[j].y += 0.015
       }
-      actor.pose(f / 60, 3.5, false, false, undefined, undefined, pose)
+      actor.pose(f / 60, 3.5, false, false, undefined, undefined, {
+        ...pose,
+        pedal: bike ? Math.cos((f * Math.PI) / 18) : 0,
+        corner: f >= 36 ? 0.45 : 0,
+      })
       maxHand = Math.max(maxHand, grip.getWorldPosition(pos).distanceTo(pose.grips[1]))
       pos.copy(grip.position)
       pos.x *= -1

@@ -10,7 +10,10 @@ try {
     channel: process.env.BROWSER_CHANNEL || 'chrome',
     args: ['--enable-gpu'],
   })
-  const page = await browser.newPage({ viewport: { width: 1920, height: 1080 }, deviceScaleFactor: 1 })
+  const page = await browser.newPage({
+    viewport: { width: 1920, height: 1080 },
+    deviceScaleFactor: 1,
+  })
   const errors = []
   page.on('pageerror', (e) => errors.push(e.message))
   page.on('console', (m) => {
@@ -42,8 +45,8 @@ try {
         ...base,
         x,
         z,
-        bx: x,
-        bz: z,
+        bx: ride ? x : base.bx,
+        bz: ride ? z : base.bz,
         ride,
         status: 3,
         lx: x - 0.4,
@@ -54,6 +57,9 @@ try {
     }
     // A student at (12.64,21.15) stands on the first proposed dismount side.
     await spawn(11.72, 21.15, true)
+    press('B')
+    for (let i = 0; i < 6; i++) await frame()
+    const pivotBlocked = Math.abs(save().heading - base.heading) < 0.001
     press('F')
     const landed = save()
     await spawn(11.68, 21.15)
@@ -96,6 +102,7 @@ try {
     for (let i = 0; !sportsMounted.value && i < 500; i++) await frame()
     await frame()
     return {
+      pivotBlocked,
       ride: landed.ride,
       x: landed.x,
       reply,
@@ -110,11 +117,14 @@ try {
   })
   console.log(report)
   assert.deepEqual(errors, [])
+  assert.ok(report.pivotBlocked)
   assert.equal(report.ride, false)
   assert.ok(Math.abs(report.x - 10.8) < 0.001)
   assert.match(report.reply, /。|！|？/)
   assert.ok(report.umbrellas > 10 && report.lowest > 0.7 && report.packedAway)
-  assert.ok(report.count >= 24 && report.unloaded && report.returned > 0 && report.returned < report.count)
+  assert.ok(
+    report.count >= 24 && report.unloaded && report.returned > 0 && report.returned < report.count,
+  )
   assert.deepEqual(report.clashes, [])
 } finally {
   await browser?.close()

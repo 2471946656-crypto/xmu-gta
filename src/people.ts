@@ -1,4 +1,5 @@
 import * as T from "three";
+import { rackWidth } from "./scene/rack";
 import { mergeGeometries } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { box, ball, rod, make, world, pi, level, texture } from "./world";
 const black = 0x242732,
@@ -104,7 +105,13 @@ export function cycle() {
   }
   rod(g, m, 0.023, [-0.24, 1.07, 0.33], [0.24, 1.07, 0.33]);
   ball(g, black, 0, 0.929, -0.18, 0.14, 0.053, 0.172);
-  box(g, black, 0, 0.723, -0.584, 0.33, 0.031, 0.46);
+  box(g, black, 0, 0.723, -0.584, rackWidth, 0.032, 0.46);
+  for (const s of [-1, 1]) {
+    // Anchor each side of the loaded rack to the rear axle and seat tube.
+    rod(g, black, .009, [s*.044, .338, -.55], [s*.143, .718, -.773]);
+    rod(g, black, .009, [s*.044, .338, -.55], [s*.143, .718, -.396]);
+    rod(g, black, .008, [s*.036, .784, -.169], [s*.143, .718, -.396]);
+  }
   const crank = group(g, 0, 0.34, 0);
   for (let s of [-1, 1]) {
     rod(crank, m, 0.02, [0.101 * s, 0, 0], [0.101 * s, 0.16 * s, 0]);

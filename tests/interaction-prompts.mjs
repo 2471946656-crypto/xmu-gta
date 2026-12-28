@@ -1,21 +1,21 @@
 // python3 tools/slot --budget 2800,1500,480 node tests/interaction-prompts.mjs
 import assert from "node:assert/strict";
-import { chromium } from "playwright-core";
+import { fixedClock, launchBrowser, sampleFrames } from "./arrivalBrowser.mjs";
 import { createServer } from "vite";
 
 const server = await createServer({ server: { host: "127.0.0.1", open: false } });
 let browser;
 try {
   await server.listen();
-  browser = await chromium.launch({
-    channel: process.env.BROWSER_CHANNEL || (process.platform === "win32" ? "msedge" : "chrome"),
-    args: ["--enable-gpu"],
-  });
+  browser = await launchBrowser();
   const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } });
   const errors = [];
   page.on("pageerror", e => errors.push(e.message));
+  await page.addInitScript(fixedClock, 60);
+  if (process.env.ARRIVAL_FAST === "1") await page.addInitScript(sampleFrames);
   await page.goto(server.resolvedUrls.local[0]);
-  await page.waitForFunction(() => document.querySelector("footer")?.innerText.includes("WASD"));
+  await page.waitForFunction(() => window.readyForFrame?.(), null, { polling: 50, timeout: 90000 });
+  await page.evaluate(() => window.advance(3));
   const results = await page.evaluate(async () => {
     const { world, obstacle } = await import("/src/world.ts");
     const key = (type, code) => window.dispatchEvent(new KeyboardEvent(type, { code }));
@@ -30,9 +30,9 @@ try {
     const base = { ...save(), status: 3 };
     // Seed only this temporary browser context. Use the game's actual L/F/K handlers.
     async function attempt(x, z, bx, bz, ride = false) {
-      localStorage.setItem("jingxian1", JSON.stringify({ ...base, x, z, bx, bz, ride }));
+      localStorage.setItem("jingxian1", JSON.stringify({ ...base, x, z, bx, bz, ride, lx:x-.414, lz:z+.32 }));
       press("KeyL");
-      await new Promise(requestAnimationFrame);
+      window.advance(1);
       const offered = document.querySelector("footer").textContent.includes("借用凤凰");
       press("KeyF");
       const state = save();
@@ -48,26 +48,41 @@ try {
     const exit = await attempt(1, car.position.z, 1, car.position.z, true);
     const trapped = await attempt(car.position.x, car.position.z, car.position.x, car.position.z, true);
     const clear = await attempt(10.82, -71.6, 10.82, -71.6, true);
-    async function handoff(distance) {
+    function handoff(distance, remote = false, self = false) {
       const people = [[11.35, -37 + distance], ...base.people.slice(1)];
-      localStorage.setItem("jingxian1", JSON.stringify({
-        ...base, x: 11.35, z: -37, helper: 0, status: 1, people,
-      }));
+      const status = self ? 2 : 1;
+      const state = {
+        ...base, x: 11.35, z: -37, helper: self ? -1 : 0, status, people,
+        path: self ? [] : [[11.35,-37]], lx: 10.3, lz: remote ? 26 : -37 + distance + .25,
+      };
+      localStorage.setItem("jingxian1", JSON.stringify(state));
       press("KeyL");
-      await new Promise(requestAnimationFrame);
-      const offered = document.querySelector("footer").textContent.startsWith("E");
+      window.advance(1);
+      const prompt = () => document.querySelector("footer").textContent;
+      const offered = prompt().startsWith("E");
       press("KeyE");
-      return { offered, status: save().status };
+      const immediate = save().status;
+      let frames = 0;
+      if (offered) {
+        while (frames < 400 && !prompt().includes("办理新生报到")) {
+          window.advance(1);
+          frames++;
+        }
+      }
+      if (remote) window.advance(90);
+      return { offered, immediate, status: save().status, usable: prompt().includes("办理新生报到") };
     }
-    const waiting = await handoff(4);
-    const arrived = await handoff(2);
+    const waiting = handoff(4);
+    const arrived = handoff(1.15);
+    const farBox = handoff(1.15,true);
+    const lostOwn = handoff(1.15,true,true);
     // At x=9.77 there is only 5 mm of spare clearance beside the plinth.
     // A rejected turn must not leave the front or rear wheel inside it.
     async function steer(x, drive, turn, escape) {
       const mounted = await attempt(10.7, 0, x, 0);
       key("keydown", drive);
       key("keydown", turn);
-      await new Promise(resolve => setTimeout(resolve, 400));
+      window.advance(24);
       key("keyup", turn);
       key("keyup", drive);
       const pose = save();
@@ -75,7 +90,7 @@ try {
         pose.x + Math.sin(pose.heading) * q, pose.z - Math.cos(pose.heading) * q, 0.39,
       ));
       key("keydown", escape);
-      await new Promise(resolve => setTimeout(resolve, 650));
+      window.advance(39);
       key("keyup", escape);
       return { riding: mounted.riding, hits, heading: pose.heading, travel: save().z - pose.z };
     }
@@ -88,18 +103,18 @@ try {
     async function reentry(ride, heading) {
       const x = car.position.x, z = -5;
       const bike = ride ? { bx: x, bz: z, ba: heading } : {};
-      localStorage.setItem("jingxian1", JSON.stringify({ ...base, x, z, ride, heading, ...bike }));
+      localStorage.setItem("jingxian1", JSON.stringify({ ...base, x, z, ride, heading, lx:x-.414, lz:z+.32, ...bike }));
       press("KeyL");
       car.position.z = -307;
       car.userData.speed = 6.5;
-      await new Promise(requestAnimationFrame);
+      window.advance(1);
       const state = save();
       return [state.ride, state.z, car.position.z];
     }
     const frontWheel = await reentry(true, 0);
     const rearWheel = await reentry(true, Math.PI);
     const onFoot = await reentry(false, 0);
-    return { far, near, corner, parked, occupied, exit, trapped, clear, waiting, arrived,
+    return { far, near, corner, parked, occupied, exit, trapped, clear, waiting, arrived, farBox, lostOwn,
       forward, reverse, backOut, open, frontWheel, rearWheel, onFoot };
   });
   console.log(results);
@@ -114,8 +129,10 @@ try {
   assert.ok(!exit.riding && exit.x < 1, "Dismount on the side away from traffic");
   assert.ok(trapped.riding, "Stay mounted when both exits are obstructed");
   assert.ok(!clear.riding && clear.x > 10.82, "Use the usual side when clear");
-  assert.deepEqual(results.waiting, { offered: false, status: 1 });
-  assert.deepEqual(results.arrived, { offered: true, status: 2 });
+  assert.deepEqual(results.waiting, { offered: false, immediate: 1, status: 1, usable: false });
+  assert.deepEqual(results.farBox, results.waiting);
+  assert.deepEqual(results.lostOwn, { offered: false, immediate: 2, status: 2, usable: false });
+  assert.deepEqual(results.arrived, { offered: true, immediate: 1, status: 2, usable: true });
   assert.deepEqual(results.frontWheel, [true, -5, -307]);
   assert.deepEqual(results.rearWheel, [true, -5, -307]);
   assert.deepEqual(results.onFoot, [false, -5, -8]);

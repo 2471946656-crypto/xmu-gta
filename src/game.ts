@@ -1,3 +1,4 @@
+import { walkController } from "./character/controller";
 import { sportsFloor, sportsMounted } from "./scene/sportsSite";
 import { restoreSouthLab } from "./scene/southLab";
 import { restoreAxis } from "./scene/axis";
@@ -25,34 +26,37 @@ import {
 } from "./world";
 import { group, cycle, car, shadow } from "./people";
 import { students } from "./scene/students";
-import { bag, human } from "./scene/cast";
+import { loadWelcome, arrivalCast, placeHelper, groundProbe, gazeAt, rollCase, gripYaw } from "./scene/arrival";
+import { atHandoffStation, beginHandoff } from "./scene/handoff";
+import { caseReady, readArrival, separated, transfer } from "./interaction/luggage";
+import { rackStraps } from "./scene/rack";
+import { bag, castWeather } from "./scene/cast";
 import { loadPlayer } from "./scene/player";
-import { shuttleBarrier, updateShuttle } from "./scene/shuttle";
 import { shelterBarrier, welcomeCat } from "./scene/npc";
+import { shuttleBarrier, updateShuttle } from "./scene/shuttle";
 import * as environment from "./world";
 const hud = document.querySelector("main")!,
   tip = document.querySelector("footer")!,
   info = document.querySelector("aside")!,
   toast = document.querySelector("#toast")!;
 const transit = installTransit("xiangan",renderer,world,level);
-const [player, updateCampus, campusLife] = await Promise.all([loadPlayer(), architecture(), students()]);
+const [player, updateCampus, welcome, campusLife] = await Promise.all([loadPlayer(), architecture(), loadWelcome(), students()]);
 const updateCat = welcomeCat(environment);
 const root = group(), person = player.root;
 root.add(person);
 shadow(root);
 let waveUntil = 0;
-const attendant = human(2, "staff");
-world.add(attendant.root);
+const arrivals = arrivalCast(world, shadow, level, welcome);
+const { helpers, attendant, pedestrian } = arrivals;
+let resetActors = true;
+const footGround = groundProbe(root, level);
 attendant.root.position.set(13.36, level(13.36, -37), -37);
 attendant.root.rotation.y = -pi / 2;
 const bike = cycle(),
   luggage = bag(),
   caseObj = luggage.root,
-  helpers = [0, 1, 2].map(i => human(i, "volunteer")),
-  pedestrian = human(13),
   cars = [car(0xe6e6db), car(0x355775)];
-world.add(pedestrian.root, ...helpers.map(h => h.root));
-for (const h of [attendant, pedestrian, ...helpers]) shadow(h.root);
+const strapCase = rackStraps(caseObj);
 const walker = createCrossing(), roadUsers = [root, ...helpers.map(h => h.root)];
 const street = { junction, roadEdge, sidewalk: plan.sidewalk };
 const axles = (r = 0.338) => ({ front: wheel(r, street), rear: wheel(r, street) });
@@ -113,7 +117,8 @@ function blocked(x: number, z: number, r: number, camera = false) {
 }
 const bikeReach = 2.6, bikeRadius = 0.39;
 const wheelOffsets = [0.55, -0.55];
-const bikeOffsets = [0, ...wheelOffsets], footOffsets = [0];
+const bikeOffsets = [0, ...wheelOffsets];
+const locomotion = walkController();
 const wheelUsers = wheelOffsets.map(() => ({ position: new V() }));
 const ridingUsers = [...roadUsers, ...wheelUsers];
 const onFootTraffic = [...roadUsers, ...campusLife.traffic];
@@ -140,7 +145,33 @@ function canSteer(heading: number) {
     blockedMove(p.x + dx * q, p.z + dz * q, p.x + oldX * q, p.z + oldZ * q),
   );
 }
+let caseOnGround = false;
+function canUseCase() {
+  return !caseOnGround && caseReady(p, clearLine);
+}
+function recoverCase() {
+  if (!caseOnGround || resetActors) return;
+  if (p.ride) return say("请先下车再找回行李");
+  const owner = p.helper < 0 ? root : helpers[p.helper].root;
+  if (dist(owner.position.x, owner.position.z) > 3.5) return say("请等同伴走近再找回行李");
+  const at = owner.localToWorld(p.helper < 0 ? new V(.414, 0, -.32) : new V(.456, 0, -.134));
+  if (blocked(at.x, at.z, .29) || !clearLine(owner.position.x, owner.position.z, at.x, at.z, .245) ||
+      cars.some(c => overlap(c, at.x, at.z) > 0) ||
+      roadUsers.some(u => u !== owner && dist(at.x, at.z, u.position.x, u.position.z) < .445)) {
+    return say("身边空间不足，请移到空旷处再试");
+  }
+  caseOnGround = false;
+  p.lx = at.x;
+  p.lz = at.z;
+  // A second key can arrive before the next pose update. Keep the actual
+  // shell at the recovered position if E immediately starts a handoff.
+  caseObj.position.set(at.x, level(at.x, at.z), at.z);
+  caseObj.quaternion.copy(owner.quaternion);
+  if (p.helper >= 0) caseObj.rotateY(pi);
+  say("已找回行李");
+}
 function bikeBlocker() {
+  if (p.helper < 0 && !canUseCase()) return "请先带上行李再上车";
   // Keep the riding clearance so a bike parked beside a wall stays usable.
   const dx = Math.sin(p.ba), dz = -Math.cos(p.ba);
   for (const q of bikeOffsets) {
@@ -187,21 +218,45 @@ function atDesk() {
   return dist(plan.desk.x, plan.desk.z) < 4;
 }
 function waitingForLuggage() {
-  return p.helper >= 0 && dist(...pair(p.people[p.helper])) > 2.8;
+  return !canUseCase() || (p.helper >= 0 && dist(...pair(p.people[p.helper])) > 2.8);
+}
+// Transient presentation state stays out of saved games. Until both palms
+// have settled the previous owner remains authoritative.
+let exchange: ReturnType<typeof beginHandoff>;
+let request = -1, requestedAt = 0, transferId = 0;
+let pauseAt: T.Vector3 | undefined;
+function askForHelp(i: number) {
+  request = i;
+  requestedAt = t;
+  auto = false;
+  waveUntil = 0;
+}
+function cancelExchange(note = "") {
+  exchange = undefined;
+  request = -1;
+  if (note) say(note);
+}
+function commitExchange(index: number, returning: boolean) {
+  if (!transfer(p, index, returning)) {
+    cancelExchange("交接状态已改变，请重试");
+    return;
+  }
+  transferId++;
+  pauseAt = returning ? undefined : root.position.clone();
+  say(returning ? "拿好箱子，欢迎来厦大！" : "好呀！我拉箱子，咱们红棚见。");
+}
+function canChat() {
+  return !exchange && request < 0 && !caseOnGround && !p.ride && dist(p.bx,p.bz) > bikeReach &&
+    !atDesk() && (p.status !== 0 || nearby() < 0);
 }
 function interact() {
+  if (exchange || request >= 0) return;
   if (p.ride) return say("下车后办理");
   if (atDesk()) {
     if (waitingForLuggage())
-      return say("行李还在路上，等一下同学");
+      return say(p.helper >= 0 ? "行李还在路上，等一下同学" : "请先带上行李再登记");
     if (p.helper >= 0) {
-      p.people[p.helper][0] = helpers[p.helper].root.position.x;
-      helpers[p.helper].root.userData.side = 0;
-      p.helper = -1;
-      p.status = 2;
-      p.path = [];
-      say("拿好箱子，欢迎来厦大！");
-      waveUntil = t + 1.2;
+      askForHelp(p.helper);
       return;
     }
     if (p.status !== 3) {
@@ -214,14 +269,11 @@ function interact() {
   }
   let i = nearby();
   if (p.status === 0 && i >= 0) {
-    p.status = 1;
-    waveUntil = t + 1.2;
-    p.helper = i;
-    p.path = [[p.x, p.z]];
-    say("好呀！我拉箱子，咱们红棚见。");
-    return;
+    if (!canUseCase()) return say("请先带上行李再交接");
+    return askForHelp(i);
   }
-  const reply = campusLife.talk(p.x,p.z);
+  if (!canChat()) return;
+  const reply = campusLife.talk(p.x,p.z,t);
   if (reply) say(reply);
 }
 function pair(a: number[]): [number, number] {
@@ -229,7 +281,8 @@ function pair(a: number[]): [number, number] {
 }
 function save() {
   try {
-    localStorage.setItem("jingxian1", JSON.stringify(p));
+    const arrival = { version: 1, transferId, parked: !!pauseAt && p.helper >= 0 && !p.ride, grounded: caseOnGround };
+    localStorage.setItem("jingxian1", JSON.stringify({ ...p, arrival }));
     say(p.status === 3 ? "报到完成 · 已保存" : "已保存");
   } catch {
     say("存储不可用");
@@ -284,10 +337,25 @@ function load() {
     restoreSouthLab(a);
     restoreAxis(a);
     updateTerrain(a.x, a.z);
+    const arrival = readArrival(a.arrival);
+    delete a.arrival;
+    cancelExchange();
+    transferId = arrival.transferId;
+    pauseAt = undefined;
     p = a;
     for (const helper of helpers) helper.root.userData.side = 0;
+    if (p.helper >= 0 && !p.ride && p.path.length === 1 &&
+        atHandoffStation(p, p.heading, p.people[p.helper], arrival.parked)) {
+      pauseAt = new V(p.x, level(p.x, p.z), p.z);
+      const partner = helpers[p.helper].root;
+      const [x, z] = p.people[p.helper];
+      partner.position.set(x, level(x, z), z);
+      partner.rotation.y = 2 * pi - p.heading;
+    }
+    resetActors = true;
     clearKitOverlap();
     clearSouthOverlap(p);
+    caseOnGround = arrival.grounded || separated(p);
     cycleAxles = axles();
     speed = vY = pivot = waveUntil = 0;
     y = level(p.x, p.z);
@@ -306,6 +374,13 @@ window.addEventListener("keydown", (e) => {
     (e.target.isContentEditable || e.target.matches("input, textarea, select"))
   ) return;
   keys.add(e.code);
+  if ((request >= 0 || exchange) && ["KeyW", "KeyA", "KeyS", "KeyD", "KeyF", "Space", "KeyR", "KeyQ"].includes(e.code)) {
+    if (exchange?.committed) {
+      if (e.code === "KeyQ") return;
+      cancelExchange(); // release the pose only, the new owner is authoritative
+    } else cancelExchange("已中止交接");
+    if (e.code === "KeyQ") return;
+  }
   switch (e.code) {
     case "KeyE":
       interact();
@@ -320,6 +395,9 @@ window.addEventListener("keydown", (e) => {
     case "Escape":
       // Releasing the camera should leave the volunteer's offer open.
       auto = false;
+      break;
+    case "KeyG":
+      recoverCase();
       break;
     case "KeyF":
       board();
@@ -348,7 +426,7 @@ window.addEventListener("keydown", (e) => {
       break;
     case "KeyB":
       if (!p.ride) p.yaw += pi;
-      else if (Math.abs(speed) < 0.1 && !blocked(p.x, p.z, 0.97) && !pivot)
+      else if (Math.abs(speed) < 0.1 && !blocked(p.x, p.z, 0.97) && !campusLife.standingAt(p.x,p.z,.84) && !pivot)
         pivot = pi;
       else say("在空旷处刹停后掉头");
       break;
@@ -361,7 +439,9 @@ window.addEventListener("keydown", (e) => {
 window.onkeyup = (e) => keys.delete(e.code);
 window.onblur = () => {
   keys.clear();
+  locomotion.reset();
   auto = false;
+  if (request >= 0 || (exchange && !exchange.committed)) cancelExchange("已中止交接");
 };
 renderer.domElement.onclick = () =>
   renderer.domElement.requestPointerLock()?.catch(() => {});
@@ -377,8 +457,7 @@ const approach = (a: number, b: number, d: number) =>
 let pivot = 0;
 let seenSouth = 0;
 let camLen = 4.9,
-  phase = 0,
-  turn = 0;
+  phase = 0;
 let hadSports = false;
 function frame(dt: number) {
   t += dt;
@@ -398,17 +477,23 @@ function frame(dt: number) {
     if (clearSouthOverlap(p)) {
       y = level(p.x, p.z);
       speed = vY = pivot = 0;
+      locomotion.reset();
       cycleAxles = axles();
     }
   }
   let forward = auto ? 1 : key("KeyW") - key("KeyS"),
     side = key("KeyD") - key("KeyA");
-  p.yaw += (key("ArrowRight") - key("ArrowLeft")) * dt * 1.85;
+  const yawRate = (key("ArrowRight") - key("ArrowLeft")) * 1.85;
+  p.yaw += yawRate * dt;
   pitch = T.MathUtils.clamp(
     pitch + dt * (key("ArrowDown") - key("ArrowUp")),
     -0.68,
     0.88,
   );
+  const oldHeading = p.heading;
+  const grounded = vY <= 0 && y <= level(p.x, p.z) + 0.01;
+  if (p.ride || resetActors) locomotion.reset();
+  let footSpeed = 0;
   let dx = 0,
     dz = 0;
   if (p.ride) {
@@ -419,9 +504,14 @@ function frame(dt: number) {
     );
     if (pivot > 0) {
       let delta = Math.min(pivot, dt * 2.42);
-      pivot -= delta;
-      p.heading += delta;
-      p.yaw += delta;
+      if (canSteer(p.heading + delta)) {
+        pivot -= delta;
+        p.heading += delta;
+        p.yaw += delta;
+      } else {
+        pivot = 0;
+        say("请等路面空出来再掉头");
+      }
       speed = 0;
     }
     const da =
@@ -433,38 +523,31 @@ function frame(dt: number) {
     }
     dx = Math.sin(p.heading);
     dz = -Math.cos(p.heading);
+    const test = (x: number, z: number) =>
+      bikeOffsets.some(
+        q => blockedMove(x + dx * q, z + dz * q, p.x + dx * q, p.z + dz * q),
+      );
+    const X = p.x + dx * speed * dt, Z = p.z + dz * speed * dt;
+    if (!test(X, p.z)) p.x = X;
+    else speed = 0;
+    if (!test(p.x, Z)) p.z = Z;
+    else speed = 0;
   } else {
-    turn = Math.atan2(side, forward);
-    speed = approach(
-      speed,
-      forward || side ? (key("ShiftLeft") ? 4.55 : 1.72) : 0,
-      dt * 10,
-    );
-    if (forward || side) {
-      let a = p.yaw + turn - p.heading;
-      p.heading += Math.atan2(Math.sin(a), Math.cos(a)) * Math.min(1, dt * 16);
-    }
-    dx = Math.sin(p.heading);
-    dz = -Math.cos(p.heading);
+    const step = locomotion.step(p, {
+      forward, side, yawRate, running: !!key("ShiftLeft"), loaded: !caseOnGround && p.helper < 0,
+    }, dt, blockedMove);
+    p.x = step.x;
+    p.z = step.z;
+    p.heading = step.heading;
+    footSpeed = step.speed;
   }
-  const test = (x: number, z: number) =>
-    (p.ride ? bikeOffsets : footOffsets).some(
-      q => blockedMove(x + dx * q, z + dz * q, p.x + dx * q, p.z + dz * q),
-    );
-  const grounded = vY <= 0 && y <= level(p.x, p.z) + 0.01;
-  let X = p.x + dx * speed * dt,
-    Z = p.z + dz * speed * dt;
-  if (!test(X, p.z)) p.x = X;
-  else if (p.ride) speed = 0;
-  if (!test(p.x, Z)) p.z = Z;
-  else if (p.ride) speed = 0;
   const floor = level(p.x, p.z);
   if (grounded)
-    travel(dt, Math.abs(speed), p.ride, p.mode === 1, key("Space") !== 0);
+    travel(dt, p.ride ? Math.abs(speed) : footSpeed, p.ride, p.mode === 1, key("Space") !== 0);
   vY -= dt * 11;
   y = grounded ? floor : Math.max(floor, y + vY * dt);
   if (y <= floor) vY = 0;
-  if (!p.status && (p.z < -8 || (nearby() < 0 && p.z > 27.95))) p.status = 2;
+  if (!p.status && !exchange && request < 0 && (p.z < -8 || p.z > 27.95) && nearby() < 0) p.status = 2;
   if (p.ride) {
     p.bx = p.x;
     p.bz = p.z;
@@ -495,10 +578,41 @@ function frame(dt: number) {
   // Include the ends of a parked bicycle in the pedestrian clearance.
   wheelOffsets.forEach((q, i) => wheelUsers[i].position.set(
     p.bx + Math.sin(p.ba) * q, y, p.bz - Math.cos(p.ba) * q));
-  let near = nearby();
+  const near = nearby();
+  if (pauseAt && (pauseAt.distanceTo(root.position) > .22 || p.ride)) pauseAt = undefined;
+  if (request >= 0 && !resetActors) {
+    const i = request;
+    const volunteer = helpers[i].root;
+    const ready = root.getObjectByName("PalmGrip") && volunteer.getObjectByName("PalmGrip") &&
+      caseObj.getObjectByName("RailGrip") === luggage.grip;
+    if (p.ride || (p.helper < 0 ? p.status !== 0 || near !== i : !atDesk() || p.helper !== i)) {
+      cancelExchange("请在同伴身边停稳再交接");
+    } else if (t - requestedAt > .9) {
+      cancelExchange(ready ? "请在同伴身边停稳再交接" : "握点未就绪，请稍后重试");
+    } else if (ready && !forward && !side && footSpeed < .02 && y === floor && canUseCase()) {
+      exchange = beginHandoff(i, p.helper >= 0, root, volunteer, caseObj, luggage.grip, level,
+        (x,z,r) => blocked(x,z,r) || campusLife.standingAt(x,z,r), shelter);
+      request = -1;
+      if (exchange) {
+        pauseAt = undefined;
+        volunteer.userData.side = 0;
+        p.people[i] = [volunteer.position.x, volunteer.position.z];
+      } else say("这里放不下箱子，移到旁边再按 E");
+    }
+  }
+  if (exchange) {
+    exchange.update(dt, shelter);
+    const i = exchange.index, at = helpers[i].root.position;
+    p.people[i][0] = at.x;
+    p.people[i][1] = at.z;
+    if (exchange.failed) cancelExchange(exchange.committed ? "" : "请在开阔平地重新交接");
+  }
   helpers.forEach((a, i) => {
-    let u = p.people[i],
-      walking = false;
+    if (exchange?.index === i || (pauseAt && i === p.helper)) {
+      arrivals.stride[i] = exchange?.speed ?? 0;
+      return;
+    }
+    const u = p.people[i];
     if (i === p.helper) {
       // At a retraced street or loop, trim the unvisited detour only.
       // The walker keeps their position and follows the remaining breadcrumbs.
@@ -525,11 +639,8 @@ function frame(dt: number) {
         // Detach in the same frame, before drawing the helper or the suitcase.
         if (shelter && shelterBarrier.helperInside(u)) shelter = updateCat(t, p);
         if (shuttle && shuttleBarrier.helperInside(u)) shuttle = updateShuttle(p);
-        walking = true;
-        a.root.rotation.y = Math.atan2(x - u[0], z - u[1]);
       }
     }
-    if (!walking) a.root.rotation.y = Math.atan2(p.x - u[0], p.z - u[1]);
     let desired =
       p.helper === i &&
       dist(...pair(u)) < 3 &&
@@ -544,49 +655,28 @@ function frame(dt: number) {
     if (shelter && offset < 0) offset = shelterBarrier.helperOffset(u[0], u[1], offset);
     if (shuttle && offset < 0) offset = shuttleBarrier.helperOffset(u[0], u[1], offset);
     a.root.userData.side = offset;
-    const pace = Math.hypot(u[0] + offset - a.root.position.x, u[1] - a.root.position.z) / dt;
-    a.root.position.set(u[0] + offset, level(u[0] + offset, u[1]), u[1]);
-    if (p.helper !== i) a.pose(t, walking ? pace : 0, !p.status && near === i, false);
-    else a.root.userData.pace = pace;
+    const x = u[0] + offset;
+    arrivals.stride[i] = placeHelper(a.root, x, level(x, u[1]), u[1], p.x, p.z, dt, resetActors);
   });
   const owner = p.helper >= 0 ? helpers[p.helper].root : root;
-  const onRack = p.ride && p.helper < 0;
+  if (caseOnGround && !p.ride && dist(p.lx, p.lz, owner.position.x, owner.position.z) < .85 &&
+      clearLine(owner.position.x, owner.position.z, p.lx, p.lz, .245)) caseOnGround = false;
+  const onRack = !caseOnGround && p.ride && p.helper < 0;
   luggage.retract(onRack ? 1 : 0.039 / 0.298);
-  const target = owner.localToWorld(
-    onRack ? new V(0, 0.739, -0.584) :
-      p.helper >= 0 ? new V(0.47, 0, -0.05) : new V(0.414, 0, -0.32),
-  );
-  // Turning can swing the suitcase into the shuttle or shelter while the owner is clear.
-  // Correct only the ground case. Keep the player's position and steering intact.
-  const atBay = shuttle && (shuttleBarrier.near(owner.position.x, owner.position.z) ||
-    shuttleBarrier.near(p.lx, p.lz));
-  const barrier = atBay ? shuttleBarrier : shelter ? shelterBarrier : undefined;
-  const shift = !onRack && barrier?.caseTargetShift(target.x, target.z, owner.position);
-  if (shift) {
-    target.x += shift[0];
-    target.z += shift[1];
+  strapCase(onRack);
+  if (caseOnGround) {
+    caseObj.position.set(p.lx, level(p.lx, p.lz), p.lz);
+    if (resetActors) caseObj.quaternion.identity();
+  } else if (!exchange) {
+    const atBay = shuttle && (shuttleBarrier.near(owner.position.x, owner.position.z) || shuttleBarrier.near(p.lx, p.lz));
+    rollCase(caseObj, owner, p.lx, p.lz, dt, level, onRack, shelter, resetActors, p.helper >= 0,
+      atBay ? shuttleBarrier : undefined);
   }
-  // Ease the hand-off, then follow the grip or rack without trailing behind.
-  const gap = dist(target.x, target.z, p.lx, p.lz);
-  const step = onRack || gap < 0.25 ? 1 : Math.min(1, 5 * dt / gap);
-  if (barrier && !onRack && step < 1) {
-    [p.lx, p.lz] = barrier.slideCase(p.lx, p.lz, target.x, target.z, step, owner.position);
-  } else {
-    p.lx += (target.x - p.lx) * step;
-    p.lz += (target.z - p.lz) * step;
-  }
-  caseObj.position.set(p.lx, onRack ? target.y : level(p.lx, p.lz), p.lz);
-  caseObj.quaternion.copy(owner.quaternion);
-  if(p.helper >= 0){
-    const helper = helpers[p.helper];
-    helper.pose(t,helper.root.userData.pace,false,true,
-      undefined,owner.worldToLocal(luggage.grip.getWorldPosition(new V())));
-  }
-  attendant.pose(t,0,atDesk(),false);
+  p.lx = caseObj.position.x;
+  p.lz = caseObj.position.z;
   const crossing = stepTraffic(walker, cars, p.ride ? bikeTraffic : onFootTraffic, dt, level, campusLife.traffic);
   pedestrian.root.position.set(walker.x, level(walker.x,crossingZ), crossingZ);
   pedestrian.root.rotation.y = walker.direction * pi / 2;
-  pedestrian.pose(t,crossing ? 1.6 : 0,false,false);
   campusLife.update(t,dt,p.mode,p.x,p.z,p.ride ? mountedUsers : movingUsers,cars);
   cars.forEach((c, i) => {
     const dir = i ? 1 : -1, x = c.position.x, z = c.position.z;
@@ -608,37 +698,6 @@ function frame(dt: number) {
     c.position.y = (front + rear) / 2 + hubs.drop;
     c.rotation.set(-Math.asin(T.MathUtils.clamp((front - rear) / 2.78, -1, 1)), i ? 0 : pi, 0, "YXZ");
   });
-  let prompt = "WASD 行走　Shift 跑　点击转视角　H 隐藏";
-  const nearBike = dist(p.bx, p.bz) <= bikeReach;
-  if (p.status === 3 && !p.ride && !nearBike)
-    prompt = "已报到　·　自由探索翔安校区";
-  else if (!p.status && near >= 0)
-    prompt =
-      ["阿芷", "小林", "嘉宁"][near] +
-      "　同学，要帮你拉箱子吗？\nE 好呀　　 Q 不用了";
-  else if (p.ride) prompt = "W 加速　A D 转向　空格 刹车　B 停车掉头　F 下车";
-  else if (p.status !== 3 && atDesk()) {
-    if (waitingForLuggage()) prompt = "等同伴走近后接回行李";
-    else prompt = p.helper >= 0 ? "E　接回行李" : "E　办理新生报到";
-  } else if (nearBike) prompt = bikeBlocker() ?? "F　借用凤凰自行车";
-  else if (p.status)
-    prompt =
-      p.z > -55
-        ? "红棚报到　·　前方 " +
-          Math.round(dist(p.bx, p.bz)) +
-          " m 可借车　 K 保存　 L 读取"
-        : "沿敬贤路返回红棚　 K 保存　 L 读取";
-  if (!p.ride && !nearBike && !atDesk() && (p.status || near < 0) && campusLife.talk(p.x,p.z))
-    prompt += "　E　打招呼";
-  if (tip.textContent !== prompt) tip.textContent = prompt;
-  const readout =
-    (p.status === 3
-      ? (Math.abs(p.x) <= 32 && p.z >= -360 ? "敬贤路" : "翔安校区")
-      : (p.z < plan.desk.z ? "↩ " : "") + "报到点 " + Math.round(dist(plan.desk.x,plan.desk.z)) + " m") +
-    (p.helper >= 0
-      ? "　同伴 " + Math.round(dist(...pair(p.people[p.helper]))) + " m"
-      : "");
-  if (info.textContent !== readout) info.textContent = readout;
   const eye = new V(p.x, y + (p.ride ? 2.14 : 1.68), p.z),
     dir = new V(
       Math.sin(p.yaw) * Math.cos(pitch),
@@ -666,17 +725,75 @@ function frame(dt: number) {
   cam.position.y = Math.max(cam.position.y, cameraFloor(cam.position.x, cam.position.z) + 0.19);
   cam.lookAt(cam.position.clone().add(dir));
   if (!first) cam.rotateX(0.109);
-  const pulling = p.helper < 0 && !p.ride;
-  const rail = pulling && barrier && (shift || (step < 1 && barrier.near(p.x, p.z)))
-    ? root.worldToLocal(luggage.grip.getWorldPosition(new V()))
-    : undefined;
-  player.pose(t, dt, speed, t < waveUntil, pulling,
-    p.ride ? bike.crank.rotation.x : undefined, rail);
+  const shared = exchange?.hands;
+  const pulling = shared ? !!shared.player : !caseOnGround && p.helper < 0 && !p.ride;
+  const greeting = p.status || shared ? -1 : near;
+  const rail = arrivals.animate(t, greeting, caseOnGround ? -1 : p.helper, owner, luggage.grip, crossing, resetActors, shared);
+  const focus = greeting >= 0 ? helpers[greeting].root : atDesk() ? attendant.root : undefined;
+  player.pose(t, dt, p.ride ? speed : footSpeed, t < waveUntil, pulling,
+    p.ride ? bike.crank.rotation.x : undefined, shared ? shared.player : pulling ? rail : undefined, {
+      turn: (oldHeading - p.heading) / dt,
+      air: Math.max(0, y - floor),
+      vertical: vY,
+      gaze: shared ? .64 * shared.attention : focus && !p.ride ? gazeAt(root, focus) : 0,
+      railYaw: pulling ? gripYaw(root, luggage.grip) : 0,
+      handoff: shared,
+      ground: footGround,
+      reset: resetActors,
+    });
+  if (exchange) {
+    if (exchange.afterPose(dt)) commitExchange(exchange.index, exchange.returning);
+    if (exchange?.done) {
+      waveUntil = t + 1.2;
+      exchange = undefined;
+    }
+  }
+  let prompt = "WASD 行走　Shift 跑　点击转视角　H 隐藏";
+  const nearBike = dist(p.bx, p.bz) <= bikeReach;
+  if (caseOnGround)
+    prompt = p.ride ? "F　下车后找回行李" : "行李在 " + Math.round(dist(p.lx, p.lz)) + " m 外　G 找回行李";
+  else if (exchange?.committed)
+    prompt = "行李已交接　·　正在收手";
+  else if (exchange || request >= 0)
+    prompt = "正在交接行李　·　Q 取消";
+  else if (p.status === 3 && !p.ride && !nearBike)
+    prompt = "已报到　·　自由探索翔安校区";
+  else if (!p.status && near >= 0)
+    prompt =
+      ["阿芷", "小林", "嘉宁"][near] +
+      "　同学，要帮你拉箱子吗？\nE 好呀　　 Q 不用了";
+  else if (p.ride) prompt = "W 加速　A D 转向　空格 刹车　B 停车掉头　F 下车";
+  else if (p.status !== 3 && atDesk()) {
+    if (waitingForLuggage()) prompt = p.helper >= 0 ? "等同伴走近后接回行李" : "请先带上行李再登记";
+    else prompt = p.helper >= 0 ? "E　接回行李" : "E　办理新生报到";
+  } else if (nearBike) prompt = bikeBlocker() ?? "F　借用凤凰自行车";
+  else if (p.status)
+    prompt =
+      p.z > -55
+        ? "红棚报到　·　前方 " +
+          Math.round(dist(p.bx, p.bz)) +
+          " m 可借车　 K 保存　 L 读取"
+        : "沿敬贤路返回红棚　 K 保存　 L 读取";
+  if (canChat() && campusLife.talk(p.x,p.z)) prompt += "　E　打招呼";
+  if (tip.textContent !== prompt) tip.textContent = prompt;
+  const readout =
+    (p.status === 3
+      ? (Math.abs(p.x) <= 32 && p.z >= -360 ? "敬贤路" : "翔安校区")
+      : (p.z < plan.desk.z ? "↩ " : "") + "报到点 " + Math.round(dist(plan.desk.x,plan.desk.z)) + " m") +
+    (p.helper >= 0
+      ? "　同伴 " + Math.round(dist(...pair(p.people[p.helper]))) + " m"
+      : "");
+  if (info.textContent !== readout) info.textContent = readout;
+  resetActors = false;
+  castWeather.value = p.mode;
   light(p.mode, t);
   renderer.render(world, cam);
 }
 let last = performance.now();
 function run(now: number) {
+  // Check the raw frame gap before the physics clock clamps it to 50 ms.
+  if (now - last > 250) exchange?.interruptSample();
+  if (now - last > 500) locomotion.reset();
   frame(Math.max(0.001, Math.min(0.05, (now - last) / 1000)));
   last = now;
   requestAnimationFrame(run);
