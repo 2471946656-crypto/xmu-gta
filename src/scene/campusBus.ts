@@ -693,12 +693,14 @@ export async function installCampusBuses(
         const sampleW = (lx: number, lz: number) => ground(b.x + lx * c + lz * s, b.z - lx * s + lz * c)
         const fl = sampleW(2.15, -1.01), fr = sampleW(2.15, 1.01)
         const rl = sampleW(-2.15, -1.01), rr = sampleW(-2.15, 1.01)
-        const targetPitch = Math.atan((fl + fr - rl - rr) / 8.6) - Math.max(-0.02, Math.min(0.02, b.accel * 0.003))
-        const targetRoll = Math.atan((fl + rl - fr - rr) / 4.04)
-        rig.pitch += (targetPitch - rig.pitch) * Math.min(1, dt * 10)
-        rig.roll += (targetRoll - rig.roll) * Math.min(1, dt * 10)
+        const targetPitch = Math.atan((fl + fr - rl - rr) / 8.6) - Math.max(-0.042, Math.min(0.042, b.accel * 0.0085))
+        // Outward centrifugal body roll on turns (left turn +latAccel tilts right side down -> negative X rot).
+        const targetRoll = Math.atan((fl + rl - fr - rr) / 4.04) - Math.max(-0.055, Math.min(0.055, b.latAccel * 0.016))
+        rig.pitch += (targetPitch - rig.pitch) * Math.min(1, dt * 7.5)
+        rig.roll += (targetRoll - rig.roll) * Math.min(1, dt * 7.5)
 
-        rig.root.position.set(b.x, (fl + fr + rl + rr) * 0.25, b.z)
+        const roadHeave = Math.sin(b.odometer * 0.85) * Math.min(1, b.speed / 6.5) * 0.008
+        rig.root.position.set(b.x, (fl + fr + rl + rr) * 0.25 + roadHeave, b.z)
         rig.root.rotation.set(rig.roll, b.yaw, rig.pitch, 'YXZ')
 
         const spin = -b.odometer / BUS_WHEEL_RADIUS
@@ -742,7 +744,7 @@ export async function installCampusBuses(
         const camDistSq = (px - b.x) ** 2 + (pz - b.z) ** 2
         if (camDistSq < 55 * 55 && t - rig.lastPaxPose > (camDistSq < 22 * 22 ? 0.05 : 0.25)) {
           rig.lastPaxPose = t
-          rig.driver.pose.gaze = b.steer * 0.45
+          rig.driver.pose.gaze = Math.max(-0.55, Math.min(0.55, b.steer * 0.9))
           rig.driver.actor.pose(t, 0, false, false, undefined, undefined, rig.driver.pose)
           for (const sr of rig.paxActors) {
             if (sr.actor.root.visible) sr.actor.pose(t, 0, false, false, undefined, undefined, sr.pose)

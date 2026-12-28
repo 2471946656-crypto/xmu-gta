@@ -87,10 +87,12 @@ export type BusState = {
   hazards: boolean
   /** Cumulative wheel travel distance in metres. */
   odometer: number
-  /** Smoothly filtered steering angle in radians. */
+  /** Smoothly filtered steering angle in radians (+ = left, - = right). */
   steer: number
-  /** Longitudinal acceleration (m/s^2) for subtle squat/dive pitch. */
+  /** Longitudinal acceleration (m/s^2) for squat/dive pitch. */
   accel: number
+  /** Lateral centripetal acceleration (m/s^2) for outward body roll on curves. */
+  latAccel: number
   /** Dwell extension flag when a player/NPC is still walking through door. */
   dwellTimer: number
   /** World coordinates resolved from route + lateralOffset. */
@@ -191,25 +193,30 @@ function buildRoute(): { points: RoutePoint[]; length: number; stops: BusStopDef
     raw.pop()
   }
 
-  // Subtle corner rounding (Chaikin-style 1-pass only at sharp bends > 12 deg)
-  // while keeping straight avenues locked to the exact road centerlines.
-  const smoothVerts: RawVertex[] = []
-  const n = raw.length
-  for (let i = 0; i < n; i++) {
-    const prev = raw[(i - 1 + n) % n]
-    const curr = raw[i]
-    const next = raw[(i + 1) % n]
-    const v1x = curr.x - prev.x, v1z = curr.z - prev.z
-    const v2x = next.x - curr.x, v2z = next.z - curr.z
-    const l1 = Math.hypot(v1x, v1z), l2 = Math.hypot(v2x, v2z)
-    const dot = l1 > 0.1 && l2 > 0.1 ? (v1x * v2x + v1z * v2z) / (l1 * l2) : 1
-    if (dot < 0.97 && l1 > 4 && l2 > 4) {
-      const cut = Math.min(3.8, l1 * 0.28, l2 * 0.28)
-      smoothVerts.push({ x: curr.x - (v1x / l1) * cut, z: curr.z - (v1z / l1) * cut, width: curr.width })
-      smoothVerts.push({ x: curr.x + (v2x / l2) * cut, z: curr.z + (v2z / l2) * cut, width: curr.width })
-    } else {
-      smoothVerts.push(curr)
+  // 3-pass selective corner rounding (only at bends > ~5 deg, dot < 0.996)
+  // while keeping straight avenues locked to exact road centerlines with silky arcs at roundabouts.
+  let smoothVerts: RawVertex[] = raw
+  for (let pass = 0; pass < 3; pass++) {
+    const nextVerts: RawVertex[] = []
+    const n = smoothVerts.length
+    const cutCap = pass === 0 ? 5.2 : pass === 1 ? 3.4 : 2.1
+    for (let i = 0; i < n; i++) {
+      const prev = smoothVerts[(i - 1 + n) % n]
+      const curr = smoothVerts[i]
+      const next = smoothVerts[(i + 1) % n]
+      const v1x = curr.x - prev.x, v1z = curr.z - prev.z
+      const v2x = next.x - curr.x, v2z = next.z - curr.z
+      const l1 = Math.hypot(v1x, v1z), l2 = Math.hypot(v2x, v2z)
+      const dot = l1 > 0.1 && l2 > 0.1 ? (v1x * v2x + v1z * v2z) / (l1 * l2) : 1
+      if (dot < 0.996 && l1 > 1.8 && l2 > 1.8) {
+        const cut = Math.min(cutCap, l1 * 0.32, l2 * 0.32)
+        nextVerts.push({ x: curr.x - (v1x / l1) * cut, z: curr.z - (v1z / l1) * cut, width: curr.width })
+        nextVerts.push({ x: curr.x + (v2x / l2) * cut, z: curr.z + (v2z / l2) * cut, width: curr.width })
+      } else {
+        nextVerts.push(curr)
+      }
     }
+    smoothVerts = nextVerts
   }
 
   // Build closed polyline arc lengths and tangents.
@@ -446,6 +453,7 @@ export function createBusFleet(): { buses: BusState[]; stops: StopRuntime[] } {
       odometer: 0,
       steer: 0,
       accel: 0,
+      latAccel: 0,
       dwellTimer: 0,
       x: sample.x + sample.rx * sample.laneOffset,
       z: sample.z + sample.rz * sample.laneOffset,
@@ -526,10 +534,20 @@ function easeOutCubic(t: number) {
   return 1 - (1 - u) ** 3
 }
 
+function wrapAngle(a: number) {
+  let d = a
+  while (d > Math.PI) d -= Math.PI * 2
+  while (d < -Math.PI) d += Math.PI * 2
+  return d
+}
+
 function smoothLateral(current: number, target: number, dt: number, speed: number) {
-  const rate = Math.max(0.6, Math.min(2.6, 0.4 + speed * 0.25))
-  const step = Math.min(Math.abs(target - current), rate * dt)
-  return current + Math.sign(target - current) * step
+  const diff = target - current
+  if (Math.abs(diff) < 1e-4) return target
+  const maxRate = Math.max(0.35, Math.min(1.6, 0.2 + speed * 0.22))
+  const easeRate = Math.min(maxRate, Math.abs(diff) * 1.9 + 0.1)
+  const step = Math.min(Math.abs(diff), easeRate * dt)
+  return current + Math.sign(diff) * step
 }
 
 export function stepBusSystem(
@@ -724,6 +742,8 @@ export function stepBusSystem(
     }
 
     // Apply obstacle yielding strictly during moving phases.
+    const prevLat = bus.lateralOffset
+    const prevYaw = bus.yaw
     if (bus.phase === 'cruising' || bus.phase === 'approaching' || bus.phase === 'departing') {
       if (yieldDist < 8.5) {
         bus.yielding = true
@@ -731,7 +751,7 @@ export function stepBusSystem(
         if (yieldDist <= 0.6) targetSpeed = 0
         else targetSpeed = Math.min(targetSpeed, Math.sqrt(2 * 3.8 * yieldDist))
       }
-      const rate = targetSpeed < bus.speed ? (yieldDist <= 1.5 ? 8.2 : 4.2) : 2.1
+      const rate = targetSpeed < bus.speed ? (yieldDist <= 1.5 ? 8.2 : 3.6) : 1.75
       bus.speed += Math.sign(targetSpeed - bus.speed) * Math.min(Math.abs(targetSpeed - bus.speed), rate * dt)
       if (Math.abs(bus.speed) < 0.01 && targetSpeed === 0) bus.speed = 0
       const stepDist = bus.speed * dt
@@ -743,16 +763,36 @@ export function stepBusSystem(
     bus.accel = dt > 1e-4 ? (bus.speed - prevSpeed) / dt : 0
     bus.braking = bus.accel < -0.55 || (bus.speed < 0.1 && (bus.yielding || bus.phase === 'opening' || bus.phase === 'boarding' || bus.phase === 'closing'))
 
-    // Resolve final world position, forward direction, and Ackermann steer angle.
+    // Resolve smooth world pose with damped yaw and true signed Ackermann front-wheel steering.
     const pos = sampleRoute(bus.s)
     bus.laneOffset = pos.laneOffset
     bus.x = pos.x + pos.rx * bus.lateralOffset
     bus.z = pos.z + pos.rz * bus.lateralOffset
-    bus.fx = pos.fx
-    bus.fz = pos.fz
-    // glTF Shuttle nose points along +X, so yaw = atan2(-fz, fx).
-    bus.yaw = Math.atan2(-pos.fz, pos.fx)
-    const steerTarget = Math.max(-0.52, Math.min(0.52, Math.atan(BUS_WHEELBASE * pos.curvature) * Math.sign(bus.speed || 1)))
-    bus.steer += (steerTarget - bus.steer) * Math.min(1, dt * 6)
+    const dLatRate = dt > 1e-4 ? (bus.lateralOffset - prevLat) / dt : 0
+    const laneYaw = bus.speed > 0.25 ? Math.max(-0.16, Math.min(0.16, Math.atan2(-dLatRate, Math.max(1.5, bus.speed)))) : 0
+    const roadYaw = Math.atan2(-pos.fz, pos.fx)
+    const desiredYaw = roadYaw + laneYaw
+    const yawErr = wrapAngle(desiredYaw - bus.yaw)
+    if (dt > 0) {
+      const followGain = Math.min(1, dt * (bus.speed < 0.25 ? 2.6 : 2.8 + bus.speed * 0.4))
+      const maxYawStep = dt * (bus.speed < 0.25 ? 0.9 : 1.35)
+      bus.yaw = wrapAngle(bus.yaw + Math.sign(yawErr) * Math.min(Math.abs(yawErr) * followGain, maxYawStep))
+    } else {
+      bus.yaw = desiredYaw
+    }
+    bus.fx = Math.cos(bus.yaw)
+    bus.fz = -Math.sin(bus.yaw)
+
+    const lookDist = Math.max(5.5, 3.2 + bus.speed * 0.72)
+    const ahead = sampleRoute(bus.s + lookDist)
+    const tx = ahead.x + ahead.rx * targetLat - bus.x
+    const tz = ahead.z + ahead.rz * targetLat - bus.z
+    const alpha = wrapAngle(Math.atan2(-tz, tx) - bus.yaw)
+    const yawRate = dt > 1e-4 ? wrapAngle(bus.yaw - prevYaw) / dt : 0
+    const lookSteer = bus.speed > 0.15 ? Math.atan2(2 * BUS_WHEELBASE * Math.sin(alpha), Math.max(5.5, Math.hypot(tx, tz))) : 0
+    const rateSteer = bus.speed > 0.15 ? Math.atan((BUS_WHEELBASE * yawRate) / Math.max(1.0, bus.speed)) : 0
+    const steerTarget = Math.max(-0.58, Math.min(0.58, lookSteer * 0.55 + rateSteer * 0.55))
+    bus.steer += (steerTarget - bus.steer) * Math.min(1, dt * 8.5)
+    bus.latAccel = Math.max(-4.5, Math.min(4.5, bus.speed * yawRate))
   }
 }

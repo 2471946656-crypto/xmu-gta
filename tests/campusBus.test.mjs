@@ -193,3 +193,30 @@ test('bus heading stays aligned with straight road segments and continuous acros
     }
   }
 })
+
+test('bus steers front wheels into turns smoothly without jerky heading snaps', () => {
+  const { buses, stops } = createBusFleet()
+  const bus = buses[0]
+  // Drive straight through the Jingxian Rd roundabout turn around s=310..370.
+  bus.s = 295
+  const init = sampleRoute(bus.s)
+  bus.yaw = Math.atan2(-init.fz, init.fx)
+  bus.fx = init.fx
+  bus.fz = init.fz
+  bus.speed = 5.5
+  const player = { waitingStopId: null, ridingBusId: null, requestedStopId: null, doorwayOccupied: false, seatIndex: 0 }
+  let maxSteerAbs = 0
+  let maxYawStep = 0
+  let prevYaw = bus.yaw
+  for (let i = 0; i < 240; i++) {
+    stepBusSystem(buses, stops, 0.05, player)
+    maxSteerAbs = Math.max(maxSteerAbs, Math.abs(bus.steer))
+    let dYaw = bus.yaw - prevYaw
+    while (dYaw > Math.PI) dYaw -= Math.PI * 2
+    while (dYaw < -Math.PI) dYaw += Math.PI * 2
+    maxYawStep = Math.max(maxYawStep, Math.abs(dYaw))
+    prevYaw = bus.yaw
+  }
+  assert.ok(maxSteerAbs > 0.14, `expected visible front-wheel steering on roundabout, got maxSteer=${maxSteerAbs.toFixed(3)}`)
+  assert.ok(maxYawStep < 0.12, `heading snapped too sharply in 50ms: maxYawStep=${maxYawStep.toFixed(3)}`)
+})
