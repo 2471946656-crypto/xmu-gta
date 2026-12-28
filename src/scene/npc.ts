@@ -72,19 +72,34 @@ export function caseBarrier(X:number,Z:number,half:number,depth=half,yaw=0) {
     return [a+sx,b+sz]
   }
 
-  // When the grip changes sides, the line between two clear targets can cross
-  // the owner's feet. Sweep around the player on the side facing away from the obstacle.
-  function slideCase(x:number,z:number,tx:number,tz:number,step:number,owner?:{x:number,z:number}) {
-    const next=slideAlongEdge(x,z,tx,tz,step)
-    if (!owner || !near(owner.x,owner.z) ||
-        Math.hypot(next[0]-owner.x,next[1]-owner.z)>=ownerGap) return next
+  // A hand-off or an about-face can put the next straight-line step inside the
+  // owner's feet. Preserve a clear path even while the shelter is unloaded.
+  function slideCase(x:number,z:number,tx:number,tz:number,step:number,
+                            owner?:{x:number,z:number},active=true) {
+    const next=active ? slideAlongEdge(x,z,tx,tz,step) : [x+(tx-x)*step,z+(tz-z)*step]
+    if (!owner || Math.hypot(next[0]-owner.x,next[1]-owner.z)>=ownerGap) return next
     const {x:px,z:pz}=owner
-    const [nx,nz]=clearance(px,pz,0).map(v=>-v)
-    const angle=(u:number,v:number)=>Math.atan2(nx*(v-pz)-nz*(u-px),nx*(u-px)+nz*(v-pz))
-    const from=angle(x,z), to=angle(tx,tz)
-    const turn=Math.min(Math.abs(to-from),step*Math.hypot(tx-x,tz-z)/ownerGap)
-    const a=Math.atan2(nz,nx)+from+Math.sign(to-from)*turn
+    const dx=x-px,dz=z-pz, ux=tx-px,uz=tz-pz, r=Math.hypot(dx,dz)
+    // A legacy save may start inside the footprint. Recover radially, using
+    // the handle's bearing if there is no previous direction to preserve.
+    const from=r>1e-6 ? Math.atan2(dz,dx) : Math.atan2(uz,ux)
+    let delta=r>1e-6 ? Math.atan2(dx*uz-dz*ux,dx*ux+dz*uz) : 0
+    const byPost=active && near(px,pz)
+    if (byPost && r>1e-6) {
+      // Relative to the outwards normal, the unwrapped angle difference
+      // follows the exposed side of the walker, even when that arc is longer.
+      const [nx,nz]=clearance(px,pz,0).map(v=>-v)
+      const angle=(u:number,v:number)=>Math.atan2(nx*v-nz*u,nx*u+nz*v)
+      delta=angle(ux,uz)-angle(dx,dz)
+    }
+    // Bound the full step by the law of cosines:
+    // d² = (r-R)² + 4rR sin²(turn/2), where R is the foot clearance.
+    const distance=step*Math.hypot(tx-x,tz-z), start=Math.max(r,ownerGap)
+    const chord2=Math.max(0,distance*distance-(start-ownerGap)**2)
+    const limit=2*Math.asin(Math.min(1,Math.sqrt(chord2/(4*start*ownerGap))))
+    const a=from+Math.sign(delta)*Math.min(Math.abs(delta),limit)
     const u=px+ownerGap*Math.cos(a), v=pz+ownerGap*Math.sin(a)
+    if (!byPost) return [u,v]
     const [sx,sz]=caseTargetShift(u,v,owner) ?? [0,0]
     return [u+sx,v+sz]
   }

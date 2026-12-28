@@ -1,74 +1,69 @@
-import { chromium } from "playwright-core";
-import assert from "node:assert/strict";
-const b = await chromium.launch({
-  channel: "chrome",
-  args: ["--enable-gpu", "--use-angle=metal"],
-});
-const page = await b.newPage({ viewport: { width: 1920, height: 1080 } }),
-  k = page.keyboard;
-page.on("pageerror", console.error);
-const save = async () => {
-    await k.press("k");
-    return page.evaluate(() => JSON.parse(localStorage.jingxian1));
-  },
-  wait = (n) => page.waitForTimeout(n);
-const run = async (key, n) => {
-  await k.down(key);
-  await wait(n);
-  await k.up(key);
-  await wait(500);
-};
-const shot = async (n) => page.screenshot({ path: "tests/" + n + ".png" });
-const start = async () => {
-  await page.goto("http://localhost:5187/");
-  await page.waitForFunction(() =>
-    document.querySelector("footer").innerText.includes("WASD"),
-  );
-  await k.down("Shift");
-  await run("w", 1850);
-  await k.up("Shift");
-};
-try {
-  for (let key of ["q", "walk", "e"]) {
-    await start();
-    if (key !== "walk") await k.press(key);
-    await k.down("Shift");
-    await run("w", 5300);
-    await k.up("Shift");
-    let a = await save();
-    console.log(key, a.z, a.status, a.helper, a.people);
-    assert.equal(a.status, key === "e" ? 1 : 2);
-    if (key === "e") {
-      await run("s", 1250);
-      await k.press("l");
-      let r = await save();
-      assert.equal(a.helper, r.helper);
-      assert.equal(a.z, r.z);
-      console.log("resume", r.z, r.lz);
+// After npm run build. Each browser context starts with its own empty storage.
+import assert from 'node:assert/strict'
+import { withArrival } from './arrivalBrowser.mjs'
+
+await withArrival(async ({k,tick,save,stored,restore,prompt,until}) => {
+  const base = await save()
+  const gate = {...base,x:10.25,z:19.95,lx:9.836,lz:20.27}
+  for (const branch of ['decline','walk','cancel','accept']) {
+    await restore(gate)
+    await tick(45)
+    assert.match(await prompt(),/阿芷/)
+    if (branch==='decline') await k.press('q')
+    if (branch==='cancel' || branch==='accept') {
+      await k.press('e')
+      assert.equal((await save()).status,0)
     }
+    if (branch==='accept') {
+      await k.press('v')
+      await tick(10)
+      await k.press('v')
+      await until(async()=> (await save()).status===1,'offer')
+      const committed = await save()
+      assert.equal(committed.arrival.transferId,1)
+      await k.press('q')
+      await k.press('e')
+      await until(async()=> !(await prompt()).includes('收手'),'release')
+      assert.equal((await save()).arrival.transferId,1)
+    }
+    await k.down('Shift')
+    await k.down('w')
+    await tick(6)
+    if (branch==='cancel') assert.equal((await save()).status,0,'W cancels before commit')
+    await until(async()=> (await save()).z < -12,'pass gate',550,15)
+    await k.up('w')
+    await k.up('Shift')
+    await tick(35)
+    const a = await save()
+    const accepted = branch==='accept'
+    assert.deepEqual([a.status,a.helper,a.arrival.transferId],accepted?[1,0,1]:[2,-1,0])
+    if (accepted) {
+      assert.ok(a.people[0][1]<gate.people[0][1]-2,'helper followed')
+      await k.down('s')
+      await tick(68)
+      await k.up('s')
+      await k.press('l')
+      assert.deepEqual(await stored(),a)
+      await tick(3)
+      const resumed = await save()
+      assert.deepEqual([resumed.z,resumed.helper],[a.z,a.helper])
+    }
+    console.log(branch,a.status,a.helper,a.z)
   }
-  await k.press("h");
-  await k.press("b");
-  await shot("rear");
-  await k.press("b");
-  await k.down("Shift");
-  await run("w", 11200);
-  await k.up("Shift");
-  await k.down("Shift");
-  await run("a", 8800);
-  await k.up("Shift");
-  let a = await save();
-  console.log("lateral", a.x, a.z);
-  await k.press("v");
-  await run("ArrowLeft", 820);
-  await shot("close");
-  await run("w", 2200);
-  a = await save();
-  console.log("pushing wall", a.x);
-  assert.ok(a.x >= -27);
-  await k.press("v");
-  await run("ArrowRight", 1540);
-  await shot("wall");
-} finally {
-  await b.close();
-}
+  // Stone plinth at the east gate, plus the 43 cm character radius.
+  await restore({...gate,x:10.84,z:0,lx:10.426,lz:.32,status:2,helper:-1})
+  await k.press('b')
+  await k.press('b')
+  await k.press('v')
+  await k.down('a')
+  await tick(120)
+  await k.up('a')
+  const wall=await save()
+  assert.ok(wall.x >= 9.805 - 1e-6 && wall.x < 9.86, 'walk through wall '+wall.x)
+  assert.ok(Math.abs(wall.z)<.001)
+  await k.down('d')
+  await until(async()=> (await save()).x > 10.6,'step away from plinth',75,5)
+  await k.up('d')
+  assert.ok((await save()).x > 10.6)
+  await k.press('v')
+})

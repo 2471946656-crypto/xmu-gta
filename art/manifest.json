@@ -366,6 +366,43 @@
       }
     },
     {
+      "id": "char-arrival",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/Char_Arrival.blend",
+      "export": "art/exports/Arrival.glb",
+      "output": "public/char/Arrival.glb",
+      "sources": [
+        "art/source/char_arrival.py",
+        "art/source/cast_base.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": ["art/Cast.blend"],
+      "packOptions": ["--quantize-position", "16"],
+      "origin": "Original arrival outfit, hair and pack over CampusB from Cast.blend. Face and hand topology from MPFB2 CC0 (refs/cast/README.md).",
+      "license": "Project-original + CC0-1.0 (MPFB2 data)",
+      "usedBy": ["src/scene/player.ts", "src/scene/cast.ts"]
+    },
+    {
+      "id": "char-welcome",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/Char_Welcome.blend",
+      "export": "art/exports/Welcome.glb",
+      "output": "public/char/Welcome.glb",
+      "sources": [
+        "art/source/char_welcome.py",
+        "art/source/char_arrival.py",
+        "art/source/cast_base.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": ["art/Cast.blend"],
+      "packOptions": ["--quantize-position", "16"],
+      "origin": "Original volunteer portrait, camellia hair clip and badge rig over WelcomeA from Cast.blend. Face and hand topology from MPFB2 CC0 (refs/cast/README.md).",
+      "license": "Project-original + CC0-1.0 (MPFB2 data)",
+      "usedBy": ["src/scene/arrival.ts", "src/scene/cast.ts"]
+    },
+    {
       "id": "transport-cycle",
       "visibility": "public",
       "kind": "runtime-glb",
