@@ -450,7 +450,7 @@ export type CampusBusSystem = {
     toast?: string
   }
   applyCamera: (cam: T.PerspectiveCamera, yaw: number, pitch: number, ground: (x: number, z: number) => number) => boolean
-  blocked: (x: number, z: number, r: number) => boolean
+  blocked: (x: number, z: number, r: number, fromX?: number, fromZ?: number) => boolean
 }
 
 export async function installCampusBuses(
@@ -824,15 +824,54 @@ export async function installCampusBuses(
       }
       return true
     },
-    blocked(x, z, r) {
+    blocked(x, z, r, fromX, fromZ) {
       if (playerState.ridingBusId) return false
-      for (const b of buses) {
-        const dx = x - b.x, dz = z - b.z
-        const localX = dx * b.fx + dz * b.fz
-        const localZ = -dx * b.fz + dz * b.fx
-        if (Math.abs(localX) < 2.4 + r && Math.abs(localZ) < 0.92 + r) return true
+      // Compute maximum penetration into buses, shelter posts/back/bench/pole, and waiting NPCs.
+      // Allow moving OUT of an existing overlap, never deeper IN.
+      const pen = (qx: number, qz: number) => {
+        let best = 0
+        for (const b of buses) {
+          const dx = qx - b.x, dz = qz - b.z
+          const localX = dx * b.fx + dz * b.fz
+          const localZ = -dx * b.fz + dz * b.fx
+          const p = Math.min(2.4 + r - Math.abs(localX), 0.92 + r - Math.abs(localZ))
+          if (p > best) best = p
+        }
+        for (const sv of stopVisuals) {
+          const def = sv.stop.def
+          const sx = def.roadX + def.rx * def.shelterOffset
+          const sz = def.roadZ + def.rz * def.shelterOffset
+          const dx = qx - sx, dz = qz - sz
+          if (Math.abs(dx) > 5.5 || Math.abs(dz) > 5.5) continue
+          const lx = dx * def.fx + dz * def.fz
+          const lz = dx * def.rx + dz * def.rz
+          if (!def.hasBuiltShelter) {
+            // Back windscreen & posts (lz in [0.36, 0.66], lx in [-2.35, 2.35]).
+            const backP = Math.min(2.35 + r - Math.abs(lx), 0.16 + r - Math.abs(lz - 0.51))
+            if (backP > best) best = backP
+            // Bench (lz in [0.09, 0.51], lx in [-1.42, 1.42]).
+            const benchP = Math.min(1.42 + r - Math.abs(lx), 0.21 + r - Math.abs(lz - 0.30))
+            if (benchP > best) best = benchP
+          }
+          // Electronic ETA sign pole.
+          const poleX = def.hasBuiltShelter ? 0 : 2.95
+          const poleZ = def.hasBuiltShelter ? 0 : -0.15
+          const poleD = Math.hypot(lx - poleX, lz - poleZ)
+          const poleP = 0.13 + r - poleD
+          if (poleP > best) best = poleP
+          // Visible waiting students standing on the platform.
+          for (const w of sv.waiters) {
+            if (!w.actor.root.visible) continue
+            const wd = Math.hypot(lx - w.actor.root.position.x, lz - w.actor.root.position.z)
+            const wp = 0.34 + r - wd
+            if (wp > best) best = wp
+          }
+        }
+        return best
       }
-      return false
+      const nextP = pen(x, z)
+      if (fromX === undefined || fromZ === undefined) return nextP > 0
+      return nextP > Math.max(0, pen(fromX, fromZ))
     },
   }
 }

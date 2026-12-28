@@ -5,7 +5,7 @@ import { restoreSouthLab } from "./scene/southLab";
 import { restoreAxis } from "./scene/axis";
 import { installSorting } from "./scene/sorting";
 import { installTransit } from "./scene/transit";
-import { cameraFloor, restoreBikeHeading } from "./scene/site";
+import { bounds, cameraFloor, restoreBikeHeading } from "./scene/site";
 import { clearSouthOverlap, southRevision } from "./scene/campus";
 import { ViewBudget, detectViewHints } from "./scene/viewBudget";
 import { updateTerrain } from "./scene/landscape";
@@ -83,6 +83,8 @@ for (let i = 0; i < 7; i++) {
   parked.g.position.set(13.95, level(13.95, z), z);
   parked.g.rotation.y = 1.13;
   parked.g.rotation.z = 0.1;
+  // Solid footprint for each parked row bicycle at East Gate (yaw = 1.13 rad).
+  bounds(13.95 - 0.62, 13.95 + 0.62, z - 0.28, z + 0.28, 1.15, "东门自行车", { recoverOnLoad: true });
 }
 
 const fresh = () => ({
@@ -145,11 +147,42 @@ function overlap(c: T.Object3D, x: number, z: number) {
     2.6 - Math.abs(c.position.z - z),
   );
 }
-// A braking car can roll onto the player. Allow movement out of its footprint.
+// Oriented penetration into the parked Phoenix bicycle so walking players cannot stand through it.
+function bikePenetration(x: number, z: number, r: number) {
+  if (p.ride) return 0;
+  const dx = Math.sin(p.ba), dz = -Math.cos(p.ba);
+  let best = 0;
+  for (const q of bikeOffsets) {
+    const pVal = 0.26 + r - Math.hypot(x - (p.bx + dx * q), z - (p.bz + dz * q));
+    if (pVal > best) best = pVal;
+  }
+  return best;
+}
+// Gentle separation from non-following volunteers, check-in attendant, and crossing pedestrian.
+function castPenetration(x: number, z: number, r: number) {
+  let best = 0;
+  const check = (ax: number, az: number, ar: number) => {
+    const pVal = ar + r - Math.hypot(x - ax, z - az);
+    if (pVal > best) best = pVal;
+  };
+  check(attendant.root.position.x, attendant.root.position.z, 0.34);
+  if (!exchange && request < 0) {
+    helpers.forEach((h, i) => {
+      if (p.helper === i) return;
+      check(h.root.position.x, h.root.position.z, 0.30);
+    });
+  }
+  check(pedestrian.root.position.x, pedestrian.root.position.z, 0.30);
+  return best;
+}
+// A braking car, parked bike, shelter or bystander may touch the player; always allow moving out.
 function blockedMove(x: number, z: number, fromX: number, fromZ: number) {
-  return blocked(x, z, p.ride ? bikeRadius : 0.43) ||
+  const r = p.ride ? bikeRadius : 0.43;
+  return blocked(x, z, r) ||
     campusLife.blocks(x, z, fromX, fromZ) ||
-    campusBuses.blocked(x, z, p.ride ? bikeRadius : 0.43) && !campusBuses.blocked(fromX, fromZ, p.ride ? bikeRadius : 0.43) ||
+    campusBuses.blocked(x, z, r, fromX, fromZ) ||
+    bikePenetration(x, z, r) > Math.max(0, bikePenetration(fromX, fromZ, r)) ||
+    castPenetration(x, z, r) > Math.max(0, castPenetration(fromX, fromZ, r)) ||
     cars.some(c => overlap(c, x, z) > Math.max(0, overlap(c, fromX, fromZ)));
 }
 function canSteer(heading: number) {
