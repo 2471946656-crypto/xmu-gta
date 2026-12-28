@@ -274,8 +274,8 @@ function buildShelter(stop: StopRuntime, studentsTemplate: T.Group, ground: (x: 
     }
   }
 
-  // Electronic real-time arrival sign pole placed at the front approach end of the stop.
-  const poleX = def.hasBuiltShelter ? 0 : 2.95
+  // Electronic real-time arrival sign pole placed cleanly outside the 5.2 m shelter roof edge.
+  const poleX = def.hasBuiltShelter ? 0 : 3.5
   const poleZ = def.hasBuiltShelter ? 0 : -0.15
   const pole = new T.Mesh(new T.CylinderGeometry(0.045, 0.055, 2.8, 10), frameMat)
   pole.position.set(poleX, 1.4, poleZ)
@@ -899,7 +899,7 @@ export async function installCampusBuses(
             if (benchP > best) best = benchP
           }
           // Electronic ETA sign pole.
-          const poleX = def.hasBuiltShelter ? 0 : 2.95
+          const poleX = def.hasBuiltShelter ? 0 : 3.5
           const poleZ = def.hasBuiltShelter ? 0 : -0.15
           const poleD = Math.hypot(lx - poleX, lz - poleZ)
           const poleP = 0.13 + r - poleD

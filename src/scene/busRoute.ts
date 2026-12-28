@@ -309,14 +309,14 @@ function buildRoute(): { points: RoutePoint[]; length: number; stops: BusStopDef
     projectStop('east-gate', '东门站', '东门', 0, -28, false, true),
     projectStop('sports-phase1', '一期运动场站', '一期操场', 0, -130, false, true),
     projectStop('furong-dorm', '一期学生公寓站', '一期公寓', 267.08, -363.52, true, true),
-    projectStop('aiqiu', '爱秋体育馆站', '爱秋馆', 336, -600, false, false),
-    projectStop('fengting', '丰庭芙蓉站', '丰庭', 330, -900, false, false),
-    projectStop('dorm-phase4', '四期学生公寓站', '四期公寓', 320, -1220, false, false),
-    projectStop('med-school', '医学院站', '医学院', 80, -1447, false, false),
-    projectStop('west-gate', '西侧门站', '西侧门', -250, -1400, false, false),
-    projectStop('dewang-lib', '德旺图书馆站', '图书馆', -390, -860, false, true),
-    projectStop('south-gate-1', '学武楼·南一门站', '学武楼', -342.2, -340.5, true, false),
-    projectStop('tan-kah-kee', '嘉庚楼·南存钿站', '嘉庚楼', -339.35, -76.8, true, false),
+    projectStop('swim-center', '游泳馆站', '游泳馆', 306, -788, false, false),
+    projectStop('aiqiu', '爱秋体育馆站', '爱秋馆', 302, -935, false, true),
+    projectStop('yingxue-boxue', '映雪·博学公寓站', '映雪博学', 364, -1227, false, false),
+    projectStop('duxing-fengting', '笃行·丰庭公寓站', '笃行丰庭', 100, -1445, false, false),
+    projectStop('med-school', '医学院站', '医学院', -250, -1414, false, false),
+    projectStop('dewang-lib', '德旺图书馆站', '图书馆', -338, -872, false, true),
+    projectStop('south-gate-1', '南一门站', '南一门', -342.2, -340.5, true, false),
+    projectStop('tan-kah-kee', '南存钿楼站', '南存钿楼', -339.35, -76.8, true, false),
   ].sort((a, b) => a.s - b.s)
 
   return { points, length, stops }
