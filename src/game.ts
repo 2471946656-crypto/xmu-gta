@@ -40,19 +40,32 @@ import { shelterBarrier, welcomeCat } from "./scene/npc";
 import { shuttleBarrier, updateShuttle } from "./scene/shuttle";
 import { installCampusBuses } from "./scene/campusBus";
 import { installRoadVehicles } from "./scene/roadVehicles";
+import { createMultiplayer, type GameSession } from "./scene/multiplayer";
 import * as environment from "./world";
+const reportLoad = (pct: number, label: string) => (globalThis as { __XMU_PROGRESS__?: (p: number, l: string) => void }).__XMU_PROGRESS__?.(pct, label);
+const activeSession = (globalThis as { __XMU_SESSION__?: GameSession }).__XMU_SESSION__;
 const hud = document.querySelector("main")!,
   tip = document.querySelector("footer")!,
   info = document.querySelector("aside")!,
   toast = document.querySelector("#toast")!;
 const transit = installTransit("xiangan",renderer,world,level);
+let loadedSteps = 0;
+const trackLoad = <T>(p: Promise<T>, label: string) => p.then((v) => {
+  loadedSteps++;
+  reportLoad(20 + loadedSteps * 13, label);
+  return v;
+});
+reportLoad(22, "正在加载东门建筑与校园地形…");
 const [player, updateCampus, welcome, campusLife] = await Promise.all([
-  loadPlayer(),
-  architecture(),
-  loadWelcome(),
-  students(),
+  trackLoad(loadPlayer(), "主角模型已就绪"),
+  trackLoad(architecture(), "校园地形与建筑已加载"),
+  trackLoad(loadWelcome(), "迎新角色已就绪"),
+  trackLoad(students(), "校内师生与车辆已就绪"),
 ]);
+reportLoad(78, "正在部署南强 1 线金龙纯电公交…");
 const campusBuses = await installCampusBuses(level, campusLife.template);
+const multiplayer = createMultiplayer(activeSession, campusLife.template);
+reportLoad(92, activeSession?.mode === "online" ? "正在连接联机大厅并同步玩家…" : "正在预热光影与第一帧…");
 const viewBudget = new ViewBudget(detectViewHints(renderer.getContext?.()));
 const updateCat = welcomeCat(environment);
 const root = group(), person = player.root;
@@ -860,6 +873,22 @@ function frame(dt: number) {
     Boolean(hud.hidden),
   );
   if (busTick.toast) say(busTick.toast);
+  const mpToast = multiplayer.update(
+    t,
+    dt,
+    {
+      x: p.x,
+      y,
+      z: p.z,
+      yaw: p.yaw,
+      speed: p.ride ? speed : bumpSpeed,
+      ride: p.ride,
+      busId: busTick.riding ? (campusBuses.ridingBus()?.id ?? null) : null,
+      mode: p.mode,
+    },
+    Boolean(hud.hidden),
+  );
+  if (mpToast) say(mpToast);
   // Prevent a parked Phoenix bike from remaining clipped inside an arriving/stopped campus bus.
   if (!p.ride) {
     for (const b of campusBuses.buses) {
@@ -992,7 +1021,12 @@ function frame(dt: number) {
   castWeather.value = p.mode;
   light(p.mode, t);
   renderer.render(world, cam);
+  if (!sentFirstFrame) {
+    sentFirstFrame = true;
+    (globalThis as { __XMU_READY__?: () => void }).__XMU_READY__?.();
+  }
 }
+let sentFirstFrame = false;
 let last = performance.now();
 function run(now: number) {
   const rawDt = now - last;

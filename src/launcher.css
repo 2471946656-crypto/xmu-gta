@@ -1,0 +1,477 @@
+/* GTA VI-inspired Vice/Sunset-over-Lu-Island original landing & loading UI.
+   Zero copyrighted assets; pure CSS gradients, silhouettes, and crisp motion. */
+#xmu-launcher,
+#xmu-loading {
+  position: fixed;
+  inset: 0;
+  z-index: 40;
+  overflow: hidden;
+  font-family: "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+  color: #fff;
+  user-select: none;
+  transition: opacity 0.55s ease, visibility 0.55s ease;
+}
+
+#xmu-launcher.is-hidden,
+#xmu-loading.is-hidden {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+
+/* --- Sunset coastal sky backdrop --- */
+.xl-bg {
+  position: absolute;
+  inset: -4%;
+  background:
+    radial-gradient(circle at 72% 46%, rgba(255, 224, 152, 0.96) 0%, rgba(255, 146, 114, 0.72) 16%, rgba(255, 92, 138, 0.34) 36%, transparent 62%),
+    linear-gradient(180deg, #1b1742 0%, #4b235c 26%, #9e386d 50%, #e86b68 68%, #ffae72 80%, #24193f 80.5%, #0d1629 100%);
+  animation: xl-drift 26s ease-in-out infinite alternate;
+}
+
+@keyframes xl-drift {
+  0% { transform: scale(1) translate3d(0, 0, 0); }
+  100% { transform: scale(1.06) translate3d(-1.5%, -1%, 0); }
+}
+
+.xl-sun {
+  position: absolute;
+  right: 21%;
+  top: 30%;
+  width: min(30vw, 310px);
+  aspect-ratio: 1;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #fff6b8 0%, #ffbe5e 45%, #ff5c8a 100%);
+  box-shadow: 0 0 110px rgba(255, 140, 120, 0.65), 0 0 220px rgba(255, 90, 145, 0.35);
+  mask-image: linear-gradient(180deg, #000 0%, #000 62%, transparent 64%, #000 67%, #000 76%, transparent 79%, #000 83%, transparent 94%);
+  opacity: 0.92;
+}
+
+.xl-water-glow {
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 76%;
+  bottom: 0;
+  background:
+    repeating-linear-gradient(180deg, rgba(255, 198, 122, 0.22) 0px, rgba(255, 198, 122, 0.22) 2px, transparent 2px, transparent 9px),
+    radial-gradient(ellipse 38% 80% at 72% 0%, rgba(255, 180, 118, 0.55), transparent 72%),
+    linear-gradient(180deg, rgba(36, 20, 62, 0.72), rgba(10, 14, 30, 0.96));
+}
+
+.xl-skyline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 20%;
+  width: 100%;
+  height: 36vh;
+  pointer-events: none;
+  filter: drop-shadow(0 -6px 24px rgba(255, 108, 138, 0.28));
+}
+
+.xl-vignette {
+  position: absolute;
+  inset: 0;
+  background:
+    radial-gradient(circle at 60% 45%, transparent 32%, rgba(8, 10, 26, 0.58) 100%),
+    linear-gradient(90deg, rgba(10, 10, 28, 0.78) 0%, rgba(10, 10, 28, 0.28) 48%, rgba(10, 10, 28, 0.14) 100%);
+  pointer-events: none;
+}
+
+/* --- GTA VI-style left hero lockup & menu --- */
+.xl-shell {
+  position: relative;
+  z-index: 2;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  padding: clamp(28px, 5vh, 64px) clamp(24px, 5.5vw, 84px);
+}
+
+.xl-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+}
+
+.xl-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  padding: 7px 14px;
+  border-radius: 999px;
+  background: rgba(12, 16, 36, 0.58);
+  border: 1px solid rgba(255, 224, 178, 0.26);
+  backdrop-filter: blur(12px);
+  font-size: 12.5px;
+  letter-spacing: 0.08em;
+  color: rgba(255, 245, 232, 0.92);
+}
+
+.xl-dot {
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: #4be2a8;
+  box-shadow: 0 0 10px #4be2a8;
+}
+
+.xl-dot.offline {
+  background: #ff7e74;
+  box-shadow: 0 0 10px #ff7e74;
+}
+
+.xl-hero {
+  max-width: 560px;
+  margin-top: auto;
+  margin-bottom: clamp(18px, 4vh, 42px);
+}
+
+.xl-kicker {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.34em;
+  text-transform: uppercase;
+  color: #ffd38c;
+  margin-bottom: 10px;
+  text-shadow: 0 2px 14px rgba(255, 114, 128, 0.45);
+}
+
+.xl-logo {
+  display: flex;
+  align-items: baseline;
+  gap: 14px;
+  line-height: 0.88;
+  margin: 0;
+}
+
+.xl-logo-main {
+  font-size: clamp(54px, 8.6vw, 112px);
+  font-weight: 900;
+  letter-spacing: -0.03em;
+  text-transform: uppercase;
+  color: #fff;
+  text-shadow: 0 8px 34px rgba(10, 8, 28, 0.72), 0 0 28px rgba(255, 142, 160, 0.25);
+}
+
+.xl-logo-accent {
+  font-size: clamp(54px, 8.6vw, 112px);
+  font-weight: 900;
+  letter-spacing: -0.02em;
+  background: linear-gradient(180deg, #fff5b3 0%, #ffa966 42%, #ff5490 88%, #b342ff 100%);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  filter: drop-shadow(0 8px 24px rgba(255, 76, 138, 0.38));
+}
+
+.xl-subtitle {
+  margin: 14px 0 28px;
+  font-size: clamp(15px, 1.8vw, 19px);
+  font-weight: 500;
+  letter-spacing: 0.14em;
+  color: rgba(255, 240, 232, 0.9);
+  text-shadow: 0 2px 12px rgba(8, 8, 24, 0.7);
+}
+
+/* --- Primary CTA Buttons --- */
+.xl-actions {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+  max-width: 470px;
+}
+
+.xl-btn {
+  appearance: none;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  border-radius: 14px;
+  padding: 16px 20px;
+  text-align: left;
+  cursor: pointer;
+  color: #fff;
+  background: rgba(14, 18, 40, 0.62);
+  backdrop-filter: blur(16px);
+  transition: transform 0.18s ease, box-shadow 0.2s ease, border-color 0.2s ease, background 0.2s ease;
+}
+
+.xl-btn:hover {
+  transform: translateY(-2px);
+  border-color: rgba(255, 214, 128, 0.85);
+  box-shadow: 0 12px 30px rgba(255, 92, 138, 0.28);
+}
+
+.xl-btn:active {
+  transform: translateY(0);
+}
+
+.xl-btn-primary {
+  background: linear-gradient(135deg, rgba(255, 118, 122, 0.92), rgba(242, 74, 146, 0.88));
+  border-color: rgba(255, 232, 190, 0.55);
+  box-shadow: 0 10px 28px rgba(255, 86, 138, 0.32);
+}
+
+.xl-btn-title {
+  display: block;
+  font-size: 18px;
+  font-weight: 800;
+  letter-spacing: 0.08em;
+}
+
+.xl-btn-sub {
+  display: block;
+  margin-top: 4px;
+  font-size: 12px;
+  letter-spacing: 0.06em;
+  color: rgba(255, 244, 238, 0.86);
+}
+
+/* --- Inline Online Nickname Modal --- */
+.xl-join-panel {
+  margin-top: 16px;
+  max-width: 470px;
+  padding: 18px;
+  border-radius: 16px;
+  background: rgba(10, 14, 34, 0.82);
+  border: 1px solid rgba(255, 206, 118, 0.36);
+  backdrop-filter: blur(18px);
+  box-shadow: 0 18px 44px rgba(0, 0, 0, 0.45);
+  display: none;
+}
+
+.xl-join-panel.is-open {
+  display: block;
+  animation: xl-pop 0.2s ease-out;
+}
+
+@keyframes xl-pop {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.xl-join-label {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 12.5px;
+  color: rgba(255, 234, 210, 0.9);
+  margin-bottom: 9px;
+}
+
+.xl-random-btn {
+  background: rgba(255, 255, 255, 0.12);
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  color: #ffd992;
+  border-radius: 999px;
+  padding: 3px 10px;
+  font-size: 11.5px;
+  cursor: pointer;
+}
+
+.xl-input-row {
+  display: flex;
+  gap: 10px;
+}
+
+.xl-input {
+  flex: 1;
+  min-width: 0;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.24);
+  background: rgba(255, 255, 255, 0.08);
+  color: #fff;
+  font-size: 15px;
+  padding: 11px 14px;
+  outline: none;
+}
+
+.xl-input:focus {
+  border-color: #ffca6a;
+  box-shadow: 0 0 0 3px rgba(255, 198, 92, 0.2);
+}
+
+.xl-go-btn {
+  border: none;
+  border-radius: 10px;
+  padding: 0 20px;
+  font-weight: 800;
+  font-size: 14px;
+  letter-spacing: 0.06em;
+  color: #16142c;
+  background: linear-gradient(135deg, #ffe08a, #ff9966);
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.xl-go-btn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+}
+
+.xl-hint {
+  margin-top: 8px;
+  font-size: 12px;
+  min-height: 18px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.xl-hint.ok { color: #5ef0b4; }
+.xl-hint.err { color: #ff857a; }
+
+.xl-bottom {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  font-size: 12px;
+  color: rgba(255, 236, 224, 0.78);
+}
+
+.xl-campuses {
+  display: flex;
+  gap: 12px;
+}
+
+.xl-campuses a {
+  color: rgba(255, 236, 224, 0.85);
+  text-decoration: none;
+  padding: 4px 10px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(12, 16, 36, 0.45);
+}
+
+.xl-campuses a:hover {
+  border-color: #ffd38c;
+  color: #fff;
+}
+
+/* --- GTA-style cinematic map loading screen --- */
+#xmu-loading {
+  background: #0d1226;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  padding: clamp(28px, 5vh, 56px) clamp(24px, 5vw, 72px);
+}
+
+.xload-art {
+  position: absolute;
+  inset: -5%;
+  background:
+    radial-gradient(circle at 30% 35%, rgba(255, 198, 114, 0.48), transparent 52%),
+    radial-gradient(circle at 78% 60%, rgba(255, 86, 146, 0.42), transparent 55%),
+    linear-gradient(135deg, #1b1742 0%, #5c2763 45%, #c94e6f 76%, #f49b66 100%);
+  animation: xl-drift 18s ease-in-out infinite alternate;
+}
+
+.xload-art::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(180deg, rgba(8, 10, 26, 0.16) 0%, rgba(8, 10, 26, 0.82) 100%);
+}
+
+.xload-badge {
+  position: absolute;
+  top: clamp(28px, 5vh, 52px);
+  left: clamp(24px, 5vw, 72px);
+  z-index: 2;
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.24em;
+  color: #ffd38c;
+  text-transform: uppercase;
+}
+
+.xload-row {
+  position: relative;
+  z-index: 2;
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 28px;
+}
+
+.xload-tip-box {
+  max-width: 560px;
+}
+
+.xload-place {
+  font-size: clamp(26px, 3.6vw, 42px);
+  font-weight: 900;
+  letter-spacing: 0.06em;
+  margin-bottom: 6px;
+}
+
+.xload-tip {
+  font-size: 14.5px;
+  line-height: 1.65;
+  color: rgba(255, 244, 236, 0.86);
+}
+
+.xload-status-box {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: min(320px, 45vw);
+}
+
+.xload-ring {
+  width: 34px;
+  height: 34px;
+  flex-shrink: 0;
+  border-radius: 50%;
+  border: 3px solid rgba(255, 255, 255, 0.18);
+  border-top-color: #ffcf68;
+  animation: xload-spin 0.85s linear infinite;
+}
+
+@keyframes xload-spin {
+  to { transform: rotate(360deg); }
+}
+
+.xload-meta {
+  flex: 1;
+}
+
+.xload-label {
+  display: flex;
+  justify-content: space-between;
+  font-size: 13px;
+  font-weight: 600;
+  color: #fff2dc;
+  margin-bottom: 7px;
+}
+
+.xload-bar {
+  height: 5px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.16);
+  overflow: hidden;
+}
+
+.xload-fill {
+  height: 100%;
+  width: 6%;
+  border-radius: 999px;
+  background: linear-gradient(90deg, #ffcf68, #ff6994);
+  transition: width 0.28s ease;
+}
+
+@media (max-width: 640px) {
+  .xl-actions {
+    grid-template-columns: 1fr;
+  }
+  .xload-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .xl-bottom {
+    flex-direction: column;
+    align-items: flex-start;
+  }
+}

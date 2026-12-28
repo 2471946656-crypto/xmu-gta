@@ -40,8 +40,12 @@ jobs:
       - name: Verify strict CI dist hygiene
         run: python3 tools/check.py --ci --dist
 
-      - name: Package static web archive
-        run: tar -czf xmu-gta-web.tar.gz -C dist .
+      - name: Package static web and multiplayer relay archive
+        run: |
+          mkdir -p release/web release/server
+          cp -a dist/. release/web/
+          cp server/index.mjs release/server/index.mjs
+          tar -czf xmu-gta-web.tar.gz -C release .
 
       - name: Upload web artifact
         uses: actions/upload-artifact@v4
@@ -112,15 +116,28 @@ jobs:
             sudo mkdir -p "$DEPLOY_DIR"
 
             # Copy new hashed assets first so active visitors never see 404s, then swap and prune.
-            if [ -d "$STAGE_DIR/assets" ]; then
+            if [ -d "$STAGE_DIR/web/assets" ]; then
               sudo mkdir -p "$DEPLOY_DIR/assets"
-              sudo cp -a "$STAGE_DIR/assets/." "$DEPLOY_DIR/assets/"
+              sudo cp -a "$STAGE_DIR/web/assets/." "$DEPLOY_DIR/assets/"
             fi
-            sudo cp -a "$STAGE_DIR/." "$DEPLOY_DIR/"
+            sudo cp -a "$STAGE_DIR/web/." "$DEPLOY_DIR/"
             if command -v rsync >/dev/null 2>&1; then
-              sudo rsync -a --delete "$STAGE_DIR/" "$DEPLOY_DIR/"
+              sudo rsync -a --delete "$STAGE_DIR/web/" "$DEPLOY_DIR/"
             fi
             sudo chown -R "${OWNER}:${OWNER}" "$DEPLOY_DIR"
+
+            # Sync multiplayer relay server and restart only when changed.
+            if [ -f "$STAGE_DIR/server/index.mjs" ]; then
+              SERVER_DIR="$(dirname "$DEPLOY_DIR")/server"
+              sudo mkdir -p "$SERVER_DIR"
+              OLD_MP="$(sha256sum "$SERVER_DIR/index.mjs" 2>/dev/null | awk '{print $1}' || true)"
+              NEW_MP="$(sha256sum "$STAGE_DIR/server/index.mjs" | awk '{print $1}')"
+              if [ "$OLD_MP" != "$NEW_MP" ]; then
+                sudo cp -a "$STAGE_DIR/server/index.mjs" "$SERVER_DIR/index.mjs"
+                sudo chown -R "${OWNER}:${OWNER}" "$SERVER_DIR"
+                sudo systemctl restart xmu-gta-mp.service || true
+              fi
+            fi
 
             if [ -n "$HEALTH_URL" ]; then
               curl -sf --max-time 15 "$HEALTH_URL" >/dev/null
