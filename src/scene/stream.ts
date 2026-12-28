@@ -16,6 +16,10 @@ function distanceSquared([left,right,back,front]:Footprint,x:number,z:number){
  return dx*dx+dz*dz
 }
 
+export type StreamUpdater = ((x:number,z:number,scale?:number,maxExtraInFlight?:number)=>void) & {
+ readonly pending:number
+}
+
 // Keep a single in-flight request even if a saved game moves the player twice.
 // Recheck demand after decoding and shader warmup. Until mounted, the
 // pending request owns the asset and must release it if either step fails.
@@ -23,7 +27,7 @@ export function streamDistricts<T extends District,Asset>(
  registry:T[],load:(district:T)=>Promise<Asset>,mount:(district:T,asset:Asset)=>void,
  release:(asset:Asset)=>void,
  warmup?:(district:T,asset:Asset)=>Promise<void>,
-){
+):StreamUpdater{
  const states=registry.map(d=>({
   d,wanted:false,retryAt:0,pending:false,
   detach:undefined as (()=>void)|undefined
@@ -53,20 +57,31 @@ export function streamDistricts<T extends District,Asset>(
    state.pending=false
   }
  }
- return function update(x:number,z:number){
+ const update=function(x:number,z:number,scale=1,maxExtraInFlight=Infinity){
+  const effectiveScale=Number.isFinite(scale)&&scale>1?scale:1
+  let inFlight=states.reduce((n,s)=>n+(s.pending?1:0),0)
   for(const state of states){
    const {d}=state
-   const radius=state.wanted?d.unloadRadius:d.loadRadius
-   state.wanted=d.bounds.some(box=>distanceSquared(box,x,z)<=radius*radius)
+   const baseRadius=state.wanted?d.unloadRadius:d.loadRadius
+   const inBase=d.bounds.some(box=>distanceSquared(box,x,z)<=baseRadius*baseRadius)
+   const scaledRadius=baseRadius*effectiveScale
+   const inScaled=effectiveScale>1&&d.bounds.some(box=>distanceSquared(box,x,z)<=scaledRadius*scaledRadius)
+   state.wanted=inBase||inScaled
    if(!state.wanted){
     state.detach?.()
     state.detach=undefined
    }else if(!state.detach&&!state.pending&&performance.now()>=state.retryAt){
+    if(!inBase&&inFlight>=maxExtraInFlight)continue
     // Walls were absent during backoff. Never reintroduce a reservation
     // around a player who walked into the empty footprint in that time.
     if(state.retryAt&&d.canRetry&&!d.canRetry(x,z))continue
+    inFlight++
     void enter(state)
    }
   }
- }
+ } as StreamUpdater
+ Object.defineProperty(update,'pending',{
+  get:()=>states.reduce((n,s)=>n+(s.pending?1:0),0),
+ })
+ return update
 }

@@ -6,6 +6,7 @@ import { installSorting } from "./scene/sorting";
 import { installTransit } from "./scene/transit";
 import { cameraFloor, restoreBikeHeading } from "./scene/site";
 import { clearSouthOverlap, southRevision } from "./scene/campus";
+import { ViewBudget, detectViewHints } from "./scene/viewBudget";
 import { updateTerrain } from "./scene/landscape";
 import { createCrossing, crossingZ, stepTraffic } from "./scene/npcCrossing";
 import { wheel, bumpHeight, axleOffsets } from "./scene/surface_physics";
@@ -41,6 +42,7 @@ const hud = document.querySelector("main")!,
   toast = document.querySelector("#toast")!;
 const transit = installTransit("xiangan",renderer,world,level);
 const [player, updateCampus, welcome, campusLife] = await Promise.all([loadPlayer(), architecture(), loadWelcome(), students()]);
+const viewBudget = new ViewBudget(detectViewHints(renderer.getContext?.()));
 const updateCat = welcomeCat(environment);
 const root = group(), person = player.root;
 root.add(person);
@@ -461,7 +463,7 @@ let camLen = 4.9,
 let hadSports = false;
 function frame(dt: number) {
   t += dt;
-  updateCampus(p.x, p.z);
+  updateCampus(p.x, p.z, viewBudget.scale, 1);
   // A cold save on the track initially sees the upper terrace. Attach
   // grounded players to the newly loaded floor before drawing the bowl.
   const hasSports = sportsMounted.value > 0;
@@ -791,10 +793,12 @@ function frame(dt: number) {
 }
 let last = performance.now();
 function run(now: number) {
+  const rawDt = now - last;
   // Check the raw frame gap before the physics clock clamps it to 50 ms.
-  if (now - last > 250) exchange?.interruptSample();
-  if (now - last > 500) locomotion.reset();
-  frame(Math.max(0.001, Math.min(0.05, (now - last) / 1000)));
+  if (rawDt > 250) exchange?.interruptSample();
+  if (rawDt > 500) locomotion.reset();
+  viewBudget.sample(rawDt, updateCampus.pending ?? 0);
+  frame(Math.max(0.001, Math.min(0.05, rawDt / 1000)));
   last = now;
   requestAnimationFrame(run);
 }
