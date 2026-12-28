@@ -37,6 +37,7 @@ import { bag, castWeather } from "./scene/cast";
 import { loadPlayer } from "./scene/player";
 import { shelterBarrier, welcomeCat } from "./scene/npc";
 import { shuttleBarrier, updateShuttle } from "./scene/shuttle";
+import { installRoadVehicles } from "./scene/roadVehicles";
 import * as environment from "./world";
 const hud = document.querySelector("main")!,
   tip = document.querySelector("footer")!,
@@ -60,6 +61,7 @@ const bike = cycle(),
   luggage = bag(),
   caseObj = luggage.root,
   cars = [car(0xe6e6db), car(0x355775)];
+const roadFleet = await installRoadVehicles(cars);
 const strapCase = rackStraps(caseObj);
 const walker = createCrossing(), roadUsers = [root, ...helpers.map(h => h.root)];
 const street = { junction, roadEdge, sidewalk: plan.sidewalk };
@@ -733,15 +735,17 @@ function frame(dt: number) {
       }
       return level(x, at) + lift;
     };
-    const hubs = axleOffsets(1.39, 0.34, (q) => {
+    const wb = roadFleet.halfWheelbase(i);
+    const hubs = axleOffsets(wb, 0.34, (q) => {
       const at = z + dir * q;
       return level(x, at) + bumpHeight(x, at, 0.335, 0);
     });
     const front = carAxle(carAxles[i].front, hubs.front);
     const rear = carAxle(carAxles[i].rear, hubs.rear);
     c.position.y = (front + rear) / 2 + hubs.drop;
-    c.rotation.set(-Math.asin(T.MathUtils.clamp((front - rear) / 2.78, -1, 1)), i ? 0 : pi, 0, "YXZ");
+    c.rotation.set(-Math.asin(T.MathUtils.clamp((front - rear) / (wb * 2), -1, 1)), i ? 0 : pi, 0, "YXZ");
   });
+  roadFleet.update(cars, dt, p.mode);
   const eye = new V(p.x, y + (p.ride ? 2.14 : 1.68), p.z),
     dir = new V(
       Math.sin(p.yaw) * Math.cos(pitch),

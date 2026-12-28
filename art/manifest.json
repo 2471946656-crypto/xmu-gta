@@ -368,6 +368,58 @@
       }
     },
     {
+      "id": "veh-su7",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "output": "public/veh/su7.glb",
+      "sources": [],
+      "inputs": [],
+      "origin": "Xiaomi SU7 Max 3D model by Sketchfab user s1657270997, optimized glTF adapted via alphardex/su7-replica (see public/THIRD_PARTY_NOTICES.md).",
+      "license": "CC-BY-4.0",
+      "usedBy": [
+        "src/scene/roadVehicles.ts"
+      ]
+    },
+    {
+      "id": "veh-taxi",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "output": "public/veh/taxi.glb",
+      "sources": [],
+      "inputs": [],
+      "origin": "Xiamen Haixia Taxi (BYD Qin PLUS EV) adapted from electric-taxi-car via mint.gg (see public/THIRD_PARTY_NOTICES.md).",
+      "license": "CC0-1.0",
+      "usedBy": [
+        "src/scene/roadVehicles.ts"
+      ]
+    },
+    {
+      "id": "veh-tank300",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "output": "public/veh/tank300.glb",
+      "sources": [],
+      "inputs": [],
+      "origin": "Tank 300 SUV adapted from red-suv via mint.gg (see public/THIRD_PARTY_NOTICES.md).",
+      "license": "CC0-1.0",
+      "usedBy": [
+        "src/scene/roadVehicles.ts"
+      ]
+    },
+    {
+      "id": "veh-wuling",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "output": "public/veh/wuling.glb",
+      "sources": [],
+      "inputs": [],
+      "origin": "Wuling Hongguang MINIEV Macaron sculpted in Blender 5.2.2 LTS (imported from local xmu-island vehicle builder).",
+      "license": "Project-original",
+      "usedBy": [
+        "src/scene/roadVehicles.ts"
+      ]
+    },
+    {
       "id": "char-arrival",
       "visibility": "public",
       "kind": "runtime-glb",
