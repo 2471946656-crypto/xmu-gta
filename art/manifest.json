@@ -79,7 +79,9 @@
       ],
       "origin": "East Gate entry booth, service tent, and props built in Blender",
       "license": "Project-original",
-      "usedBy": []
+      "usedBy": [
+        "src/world.ts"
+      ]
     },
     {
       "id": "campus",

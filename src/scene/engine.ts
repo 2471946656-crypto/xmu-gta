@@ -101,6 +101,8 @@ function prepareMaterial(m:T.MeshStandardMaterial){
 const skies=['day','rain','night'].map(name=>{
  const t=sheet('sky-'+name)
  t.mapping=T.EquirectangularReflectionMapping;t.wrapT=T.ClampToEdgeWrapping
+ // Avoid mipmap derivative jump across the ±pi atan seam in rawSky.
+ t.minFilter=T.LinearFilter;t.generateMipmaps=false
  return t
 })
 const rawSky=new T.Mesh(new T.SphereGeometry(3400,56,32),new T.ShaderMaterial({

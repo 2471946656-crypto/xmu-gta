@@ -125,7 +125,7 @@ def detail():
  pots.finish('MedianPlanters',g,.012)
  # Two freestanding folding noticeboards
  boards=Batch()
- for x,y in [(6.114,-8.462),(7.162,-8.075),(-1.223,-8.069)]:
+ for x,y in [(6.114,-8.462),(7.162,-8.075),(-0.637,-15.18)]:
   boards.box('StationBlue' if x>0 else 'Crimson',x,y,.932,.848,.038,1.251)
   for s in [-1,1]:
    for s2 in [-1,1]:
@@ -147,7 +147,7 @@ def detail():
  rails.finish("Railings",g)
  # Radial canopies. Outer lip follows segmented vented awning and its sewn hem.
  can=Batch();pins=Batch();legs=Batch()
- for xc,yc,r,base,z in [(5.3,-5.5,2.44,0,2.568),(5.63,-2.4,2.172,0,2.62),(7.93,-4.08,1.996,.14,2.65),(10.84,.17,1.995,.14,2.876),(17.004,.38,2.311,.14,2.78),(-10.84,.17,1.995,.14,2.864),(-17.004,.38,2.311,.14,2.785)]:
+ for xc,yc,r,base,z in [(6.55,-5.5,2.44,0,2.568),(6.05,-2.4,2.172,0,2.62),(7.93,-4.08,1.996,.14,2.65),(10.84,.17,1.995,.14,2.876),(17.004,.38,2.311,.14,2.78),(-10.84,.17,1.995,.14,2.864),(-17.004,.38,2.311,.14,2.785)]:
   # Off-centre canopy support for a clear accessible lane.
   leg=xc if abs(xc)<8 else xc+(1.296 if abs(xc)<14 else 0)
   legs.tube('Post',(leg,yc,base),(leg,yc,z+.224),.041,n=12)

@@ -124,6 +124,21 @@ export function gateSolids(){
  }
  ringBuilt=true
 }
+export function entrySolids(){
+ bounds(0.90,3.77,1.30,6.28,3.13,'岗亭')
+ bounds(-1.30,0.02,0.64,14.78,0.60,'花箱')
+ bounds(12.54,13.24,-42.49,-35.29,0.90,'报到台')
+ solid(12.41,-30.63,0.84,0.62,1.94,'指引牌')
+ for(const s of [-1,1]){
+  solid(s*4.36,6.73,0.36,0.38,1.15,'道闸')
+  for(const [i,x] of [9.608,12.087,15.534,17.043,18.523].entries()){
+   solid(s*x,i<2?-0.13:0.26,0.34,1.52,1.25,'闸机')
+  }
+  for(let j=0;j<8;j++){
+   solid(s*(6.92+0.64*Math.min(1,j*0.23)),4.5+j*1.6,0.36,0.36,0.59,'石柱')
+  }
+ }
+}
 // Keep the hand-built kerbs and tactile paving at full detail. Fade their
 // cross-section into the survey at the two verges and the roundabout.
 function streetHeight(x:number,z:number){

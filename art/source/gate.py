@@ -86,10 +86,17 @@ def make_gate():
    pin.box('SpotMetal',x,1.58*side,14.78,.367,.297,.135,(-side*.456,0,0))
    pin.box('SpotGlass',x,1.527*side,14.855,.313,.21,.04,(-side*.456,0,0))
   # The gold lettering is editable type until the final mesh conversion. No photo pixels.
-  f=glob('/System/Library/AssetsV2/com_apple_MobileAsset_Font*/*/AssetData/Kai.ttf')
-  font=B.data.fonts.load(f[0],check_existing=True) if f else None
-  if not font:raise RuntimeError('Install Chinese Kaiti type for the gate.')
-  for i,ch in enumerate("厦门大学"):
+  # Use Traditional-capable Kaiti fallback chain ("廈門大學" matches refs/front.png & refs/2021.png left-to-right).
+  font_patterns=(
+   '/System/Library/AssetsV2/com_apple_MobileAsset_Font*/*/AssetData/BiauKai.ttc',
+   '/System/Library/AssetsV2/com_apple_MobileAsset_Font*/*/AssetData/Kaiti.ttc',
+   '/System/Library/AssetsV2/com_apple_MobileAsset_Font*/*/AssetData/WeibeiTC-Bold.otf',
+   '/System/Library/Fonts/STHeiti Medium.ttc',
+  )
+  font_path=next((h for pat in font_patterns for h in sorted(glob(pat))),None)
+  font=B.data.fonts.load(font_path,check_existing=True) if font_path else None
+  if not font:raise RuntimeError('Install a Traditional Chinese Kaiti font for the gate.')
+  for i,ch in enumerate("廈門大學"):
    txt=B.data.curves.new('Name • '+ch,'FONT');txt.body=ch;txt.font=font
    txt.align_x='CENTER';txt.align_y='CENTER'
    txt.size=1.43;txt.extrude=.04;txt.bevel_depth=.009;txt.bevel_resolution=1;txt.resolution_u=4
@@ -98,6 +105,7 @@ def make_gate():
    obj.rotation_euler=(pi/2,0,0 if side<0 else pi)
    txt.materials.append(B.data.materials['Brass']);coll(group).objects.link(obj)
    B.context.view_layer.objects.active=obj;obj.select_set(True);B.ops.object.convert(target='MESH');obj.select_set(False)
+   if not len(obj.data.vertices):raise RuntimeError(f'Empty glyph mesh for {ch} from {font_path}')
  shell.finish('Gate_Ashlar',group)
  facings.finish('Gate_Voussoirs',group,.009,2)
  cap.finish('Gate_Cornice',group,.021,2)
