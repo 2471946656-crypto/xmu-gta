@@ -1,0 +1,129 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-main
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: npm
+
+      - name: Setup Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install npm dependencies
+        run: npm ci
+
+      - name: Build production bundle
+        run: npm run build
+
+      - name: Verify strict CI dist hygiene
+        run: python3 tools/check.py --ci --dist
+
+      - name: Package static web archive
+        run: tar -czf xmu-gta-web.tar.gz -C dist .
+
+      - name: Upload web artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: xmu-gta-web
+          path: xmu-gta-web.tar.gz
+          retention-days: 3
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    steps:
+      - name: Download web artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: xmu-gta-web
+
+      - name: Configure SSH
+        env:
+          DEPLOY_SSH_KEY: ${{ secrets.DEPLOY_SSH_KEY }}
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_KNOWN_HOSTS: ${{ secrets.DEPLOY_KNOWN_HOSTS }}
+        run: |
+          if [ -z "$DEPLOY_HOST" ] || [ -z "$DEPLOY_SSH_KEY" ]; then
+            echo "Deployment secrets not configured; skipping deploy."
+            exit 0
+          fi
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+          printf '%s\n' "$DEPLOY_SSH_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+          if [ -n "$DEPLOY_KNOWN_HOSTS" ]; then
+            printf '%s\n' "$DEPLOY_KNOWN_HOSTS" > ~/.ssh/known_hosts
+          else
+            echo "::warning::DEPLOY_KNOWN_HOSTS secret not set; falling back to ssh-keyscan."
+            ssh-keyscan -p "${DEPLOY_PORT:-22}" -H "$DEPLOY_HOST" >> ~/.ssh/known_hosts
+          fi
+
+      - name: Upload and zero-downtime static swap
+        env:
+          DEPLOY_HOST: ${{ secrets.DEPLOY_HOST }}
+          DEPLOY_USER: ${{ secrets.DEPLOY_USER }}
+          DEPLOY_PORT: ${{ secrets.DEPLOY_PORT }}
+          DEPLOY_OWNER: ${{ secrets.DEPLOY_OWNER || '' }}
+          DEPLOY_DIR: ${{ secrets.DEPLOY_DIR || '/opt/xmu-gta/web' }}
+          HEALTH_URL: ${{ secrets.HEALTH_URL || '' }}
+        run: |
+          if [ -z "$DEPLOY_HOST" ]; then
+            exit 0
+          fi
+          PORT="${DEPLOY_PORT:-22}"
+          scp -i ~/.ssh/deploy_key -P "$PORT" xmu-gta-web.tar.gz "${DEPLOY_USER}@${DEPLOY_HOST}:/tmp/xmu-gta-web.tar.gz"
+          ssh -i ~/.ssh/deploy_key -p "$PORT" "${DEPLOY_USER}@${DEPLOY_HOST}" \
+            "DEPLOY_DIR='${DEPLOY_DIR}' DEPLOY_OWNER='${DEPLOY_OWNER:-${DEPLOY_USER}}' HEALTH_URL='${HEALTH_URL}' bash -s" <<'REMOTE_EOF'
+            set -euo pipefail
+            STAGE_DIR="/tmp/xmu-gta-staging"
+            OWNER="${DEPLOY_OWNER:-ubuntu}"
+
+            cleanup() {
+              rm -rf "$STAGE_DIR" /tmp/xmu-gta-web.tar.gz
+            }
+            trap cleanup EXIT
+
+            rm -rf "$STAGE_DIR"
+            mkdir -p "$STAGE_DIR"
+            tar -xzf /tmp/xmu-gta-web.tar.gz -C "$STAGE_DIR"
+            sudo mkdir -p "$DEPLOY_DIR"
+
+            # Copy new hashed assets first so active visitors never see 404s, then swap and prune.
+            if [ -d "$STAGE_DIR/assets" ]; then
+              sudo mkdir -p "$DEPLOY_DIR/assets"
+              sudo cp -a "$STAGE_DIR/assets/." "$DEPLOY_DIR/assets/"
+            fi
+            sudo cp -a "$STAGE_DIR/." "$DEPLOY_DIR/"
+            if command -v rsync >/dev/null 2>&1; then
+              sudo rsync -a --delete "$STAGE_DIR/" "$DEPLOY_DIR/"
+            fi
+            sudo chown -R "${OWNER}:${OWNER}" "$DEPLOY_DIR"
+
+            if [ -n "$HEALTH_URL" ]; then
+              curl -sf --max-time 15 "$HEALTH_URL" >/dev/null
+            fi
+            echo "[Deploy] xmu-gta static deploy complete -> $DEPLOY_DIR"
+          REMOTE_EOF
