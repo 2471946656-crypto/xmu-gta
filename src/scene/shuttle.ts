@@ -24,9 +24,9 @@ export function shuttleBlocked(x:number,z:number,r:number,y:number) {
 
 // An old save or a late network response may put someone in the bay.
 // Wait until clear, then show the model and enable its collider together.
-export function updateShuttle(p:Travellers) {
+export function updateShuttle(p:Travellers, suppressed = false) {
   if (!parked) return false
-  parked.visible=!shuttleBarrier.inUse(p)
+  parked.visible = !suppressed && !shuttleBarrier.inUse(p)
   return parked.visible
 }
 

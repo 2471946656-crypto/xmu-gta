@@ -557,7 +557,8 @@ function frame(dt: number) {
   hadSports = hasSports;
   sorting?.update(p.x,p.z);
   let shelter = updateCat(t, p);
-  let shuttle = updateShuttle(p);
+  // Hide the legacy static sightseeing cart at 一期学生公寓站 so live Nanqiang Line 1 King Long buses never clip into it.
+  let shuttle = updateShuttle(p, campusBuses.buses.length > 0);
   if (t > timer) toast.textContent = "";
   updateTerrain(p.x, p.z);
   if (seenSouth !== southRevision) {
@@ -767,7 +768,7 @@ function frame(dt: number) {
         // A breadcrumb recorded before the shelter existed can run through it.
         // Detach in the same frame, before drawing the helper or the suitcase.
         if (shelter && shelterBarrier.helperInside(u)) shelter = updateCat(t, p);
-        if (shuttle && shuttleBarrier.helperInside(u)) shuttle = updateShuttle(p);
+        if (shuttle && shuttleBarrier.helperInside(u)) shuttle = updateShuttle(p, campusBuses.buses.length > 0);
       }
     }
     let desired =
@@ -858,6 +859,21 @@ function frame(dt: number) {
     Boolean(hud.hidden),
   );
   if (busTick.toast) say(busTick.toast);
+  // Prevent a parked Phoenix bike from remaining clipped inside an arriving/stopped campus bus.
+  if (!p.ride) {
+    for (const b of campusBuses.buses) {
+      const dx = p.bx - b.x, dz = p.bz - b.z;
+      const localX = dx * b.fx + dz * b.fz;
+      const localZ = -dx * b.fz + dz * b.fx;
+      if (Math.abs(localX) < 4.55 && Math.abs(localZ) < 1.55) {
+        const rx = -b.fz, rz = b.fx;
+        const sideSign = localZ > 0.45 ? 1 : -1;
+        const targetZ = sideSign * 1.72;
+        p.bx = b.x + b.fx * localX + rx * targetZ;
+        p.bz = b.z + b.fz * localX + rz * targetZ;
+      }
+    }
+  }
   if (busTick.riding) {
     const rb = campusBuses.ridingBus()!;
     p.x = rb.x;
