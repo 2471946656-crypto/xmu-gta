@@ -4,9 +4,11 @@ import {cam,loader} from './engine'
 import {expression} from './expression'
 import {fitCollars} from './castFit'
 import {footPlant} from './footPlant'
-import {bodyMotion, fitFoot, type MotionInput} from './bodyMotion'
+import {bodyMotion, fitFoot, type MotionInput as BodyInput} from './bodyMotion'
+import {handoffPose} from '../character/handoffPose'
+import type {SharedGrip} from './handoff'
 
-export type { MotionInput } from './bodyMotion'
+export type MotionInput = BodyInput & { handoff?: SharedGrip }
 
 
 export type Role='volunteer'|'student'|'guard'|'staff'
@@ -24,6 +26,8 @@ const palette=(from:number,to:number)=>{
  return b.setRGB(b.r/a.r,b.g/a.g,b.b/a.b)
 }
 const materials=new Map<string,T.MeshStandardMaterial>()
+// Set by the Xiang'an weather cycle. Other scenes retain the neutral response.
+export const castWeather = { value: 0 }
 
 // Finish UV.x is a wardrobe slot. UV.y carries the perceptual roughness authored in Blender.
 // Keeping a single skinned material per actor avoids independent draw calls for each accessory.
@@ -51,22 +55,39 @@ function wardrobe(tag:string,variation:number){
  m.name=key
  m.onBeforeCompile=shader=>{
   shader.uniforms.castTint={value:tint}
+  shader.uniforms.castWeather=castWeather
   shader.vertexShader='uniform vec3 castTint[8];\nvarying vec4 vCast;\n'+
    shader.vertexShader.replace('#include <color_vertex>',`
     #include <color_vertex>
     vColor.rgb *= castTint[clamp(int(uv.x*16.0+0.5),0,7)];
     vCast = vec4(position,1.-uv.y);
    `)
-  shader.fragmentShader='varying vec4 vCast;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
+  shader.fragmentShader='uniform float castWeather; varying vec4 vCast;\n'+shader.fragmentShader.replace('#include <roughnessmap_fragment>',`
    #include <roughnessmap_fragment>
    roughnessFactor=clamp(vCast.w,.24,.94);
    // Object-space fabric flecks remain attached to the skinned surface in motion.
    vec2 q=vec2(vCast.x+vCast.z*.61,vCast.y)*790.;
    float weave=sin(q.x)*sin(q.y*.83)*.062+sin(q.x*.33+q.y*.43)*.017;
    diffuseColor.rgb*=1.+weave*smoothstep(.58,.79,vCast.w)*(1.-smoothstep(.7,4.,length(fwidth(q))));
+   // Rain darkens exposed fabric. Keep eyes, skin and polished hardware dry.
+   if(castWeather==1.){
+     float cloth=smoothstep(.63,.79,vCast.w);
+     roughnessFactor-=.18*cloth;
+     diffuseColor.rgb*=1.-.085*cloth;
+   }
+  `).replace('#include <lights_fragment_end>',`
+   #include <lights_fragment_end>
+   if(castWeather==2.){
+     // Cool hemispherical fill in close views. Evaluate the final normal
+     // after skinning and let occlusion attenuate the indirect term.
+     float up=dot(normal,viewMatrix[1].xyz);
+     float nearField=1.-smoothstep(7.,17.,length(vViewPosition));
+     reflectedLight.indirectDiffuse+=diffuseColor.rgb*vec3(.078,.089,.12)*
+       (.73+.27*up)*nearField;
+   }
   `)
  }
- m.customProgramCacheKey=()=> 'EastGateCast1'
+ m.customProgramCacheKey=()=> 'EastGateCast2'
  materials.set(key,m)
  return m
 }
@@ -157,7 +178,7 @@ function sideRig(b:Record<string,Joint>,s:number){
  return {
   s,thigh,arm,hand,armLength:fore.position.length()+hand.position.length(),curl:b['Curl'+k],fold:b['Fold'+k],thumb:b['Thumb'+k],
   ankle:new V(),footRotation:new Q(),hip:new V(),shoulder:new V(),wrist:new V(),handRotation:new Q(),
-  grasp:0,heldWrist:new V(),heldRotation:new Q(),upper:fore.position.length(),lower:hand.position.length(),
+  grasp:0,overRail:false,heldWrist:new V(),heldRotation:new Q(),upper:fore.position.length(),lower:hand.position.length(),
   leg:chain(thigh,shin,foot),reach:chain(arm,fore,hand)
  }
 }
@@ -175,14 +196,15 @@ export function human(index:number,role:Role='student',arrival?:T.Object3D){
  rig.scale.set(waist,scale,scale)
  root.add(rig)
  const wardrobeMaterial=wardrobe(tag,variation)
- const lod:T.SkinnedMesh[]=[]
+ const lod:T.SkinnedMesh[][]=[[],[],[]]
  rig.traverse(o=>{
   if(o instanceof T.Bone)b[o.name.slice(tag.length+1)]=o
   if(o instanceof T.SkinnedMesh){
    o.material=wardrobeMaterial
    o.castShadow=o.receiveShadow=true
    o.boundingSphere=new T.Sphere(new V(0,.91,0),1.28)
-   lod[o.name.endsWith('_Near')?0:o.name.endsWith('_Middle')?1:2]=o
+   const tier=o.name.endsWith('_Middle')?1:o.name.endsWith('_Far')?2:0
+   lod[tier].push(o)
   }
  })
  const sides=[sideRig(b,1),sideRig(b,-1)]
@@ -195,6 +217,7 @@ export function human(index:number,role:Role='student',arrival?:T.Object3D){
  const chestBasis=new Q(),chestPivot=new V(),headBasis=new Q(),lifted=new Q()
  const pullingQ=new Q().setFromAxisAngle(new V(1,0,0),.74).multiply(new Q().setFromAxisAngle(new V(0,1,0),Math.PI/2))
  const railQ=new Q()
+ const exchangePose=handoffPose(role==='volunteer')
  const respond=bodyMotion(),pole=new V(),emote=expression(b)
  const blinkHome=b.Lids.position.clone()
  const scratch=new V(),target=new V()
@@ -208,12 +231,12 @@ export function human(index:number,role:Role='student',arrival?:T.Object3D){
   const dt=first?0:t-previous
   previous=t
   const distance=cam.position.distanceToSquared(root.getWorldPosition(scratch))
-  const next=!lod[1]||distance<42?0:distance<289?1:2
+  const next=!lod[1].length||distance<42?0:!lod[2].length||distance<289?1:2
   const switched=next!==level
-  if(switched)lod.forEach((mesh,i)=>{mesh.visible=i===next})
+  if(switched)lod.forEach((meshes,i)=>meshes.forEach(mesh=>{mesh.visible=i===next}))
   level=next
   // The shadow cutoff lies inside Far, so it can change without a LOD switch.
-  lod[next].castShadow=distance<900
+  for(const mesh of lod[next])mesh.castShadow=distance<900
   // Ordinary acceleration is 10 m/s². Keep pace with it, but allow the
   // limbs to settle if a wall or a crossing abruptly stops the root.
   const pace=riding?0:min(Math.abs(speed)/scale,6.5)
@@ -225,7 +248,7 @@ export function human(index:number,role:Role='student',arrival?:T.Object3D){
   // Keep the gait clock advancing between distant poses. Contact and hand-off
   // remain frame-rate even when the camera has moved away from the luggage.
   const hz=min(1.93,.74+.266*v)
-  const hipYaw=feet.advance(root.matrixWorld,dt,!!first||riding||flight>0||level!==0||v<.10,pace,travel)
+  const hipYaw=feet.advance(root.matrixWorld,dt,!!first||riding||flight>0||level!==0,pace,travel)
   const cadence=feet.rate(hz*ease(v/.23)*(1-flight))
   step=((first?seed+t*hz:step+dt*cadence)%1+1)%1
   // In full tuck both feet are independent of the gait. Prepare the leading
@@ -239,7 +262,9 @@ export function human(index:number,role:Role='student',arrival?:T.Object3D){
    Math.sign(rail.x)*clamp(.917-rail.y,0,.12):0
   lowGrip=mix(lowGrip,drop,first?1:1-Math.exp(-14*dt))
   const greet=ease(didWave),pull=ease(didPull)
-  if(!first&&!switched&&!riding&&!pulling&&!wave&&!flight&&!landing&&didPull<.001&&didWave<.001&&
+  const acting=exchangePose(riding?undefined:motion?.handoff,dt,first||riding)
+  const {forward,balance,watch,weight}=acting
+  if(!motion?.handoff&&!first&&!switched&&!riding&&!pulling&&!wave&&!flight&&!landing&&didPull<.001&&didWave<.001&&
      t-lastSolve<(next===0?0:next===1?1/30:distance<1600?1/15:1/8)-1e-6)return
   lastSolve=t
   const a=step*TAU,cycle=mix(cos(a+.36*run)*travel,.79*lead,flight),sway=sin(a+.36*run)*travel*(1-flight)
@@ -250,7 +275,12 @@ export function human(index:number,role:Role='student',arrival?:T.Object3D){
   pelvis.position.set(.023*sway+.015*idle+.034*lean+.17*lowGrip,
    mix(mix(.929,height,travel),.91,flight)+.0017*inhale-.103*landing-.018*Math.abs(lean)-.56*Math.abs(lowGrip),
    .022*drive-.22*Math.abs(lowGrip))
-  rotation(pelvis.quaternion,.003+.064*landing,hipYaw-cycle*.091-.045*lean,.019*sway+.018*idle-.053*lean)
+  // Shift over the right leg to free the left, then settle into the load.
+  pelvis.position.x+=.052*balance-.033*acting.lift
+  pelvis.position.y-=.025*forward+.014*weight
+  pelvis.position.z+=.044*forward
+  rotation(pelvis.quaternion,.003+.064*landing,hipYaw-cycle*.091-.045*lean-.095*forward,
+   .019*sway+.018*idle-.053*lean+.035*balance)
   if(riding){
    pelvis.position.set(0,1.065/scale,-.155/scale)
    rotation(pelvis.quaternion,.11,0,0)
@@ -287,11 +317,16 @@ export function human(index:number,role:Role='student',arrival?:T.Object3D){
    const sole=soleOffset*c+max(.088*c-.0168*h,.0863*c-.074*h,.088*c+.143*h,
     .087*c+.1676*h,.0835*c+.1855*h,.0803*c+.1964*h,.079*c+.200*h)
    const roll=(.088+soleOffset)*h+(pitch>=0?.182:-.073)*(1-c)
-   const lift=mix((.092+run*(.145+.067*cos(Math.PI*q)))*sin(Math.PI*q)*travel,
+   const lift=mix((.092+run*(.145+.067*cos(Math.PI*q)))*sin(Math.PI*q)*max(travel,feet.pivotWeight*.6),
     (front?.222:.132)+.048*ascent,flight)
    hip.copy(thigh.position).applyQuaternion(pelvis.quaternion)
    const plant=feet.solve(s,thigh.position.x+s*(.016-.038*travel),z,lift<.0023,q,pitch)
-   ankle.set(plant.x+sin(plant.yaw)*roll,sole+lift,plant.z+cos(plant.yaw)*roll)
+   ankle.set(plant.x+sin(plant.yaw)*roll,sole+max(lift,plant.lift),plant.z+cos(plant.yaw)*roll)
+   if(s>0){
+    ankle.x+=.034*acting.plant
+    ankle.z+=.137*acting.plant
+    ankle.y+=.041*acting.lift
+   }
    const ground=motion?.ground
    const fit=ground&&flight===0&&distance<289
    rotation(footRotation,pitch,fit?0:plant.yaw,-s*.02*sin(Math.PI*q)*travel*(1-flight))
@@ -312,19 +347,20 @@ export function human(index:number,role:Role='student',arrival?:T.Object3D){
    const x=ankle.x-hip.x-pelvis.position.x
    pelvis.position.y=min(pelvis.position.y,ankle.y+sqrt(max(.1,.8408**2-x*x-(ankle.z-hip.z-pelvis.position.z)**2))-hip.y)
   }
-  rotation(chestBasis,.005+.032*travel+.09*run+.006*inhale+.122*drive+.155*landing+.082*flight,
-   .109*cycle+.03*sin(slow)-.067*pull-.091*lean+.19*gaze*(1-.7*pull),-.021*sway-.02*idle+.015*greet-.144*lean-1.6*lowGrip)
+  rotation(chestBasis,.005+.032*travel+.09*run+.006*inhale+.122*drive+.155*landing+.082*flight+.114*forward,
+   .109*cycle+.03*sin(slow)-.067*pull-.091*lean+.19*gaze*(1-.7*pull)+.101*forward,-.021*sway-.02*idle+.015*greet-.144*lean-1.6*lowGrip-.124*balance-.036*weight)
   if(riding)rotation(chestBasis,.39+.006*inhale,0,0)
   chestPivot.copy(chest.position).applyQuaternion(pelvis.quaternion).add(pelvis.position)
   local(chest.quaternion,pelvis.quaternion,chestBasis)
   const glance=(.145*sin(slow*.54)+.058*cos(slow*1.38))*(1-.9*greet)+.045*cycle+.14*bank
   const headYaw=gaze+glance*(1-ease(Math.abs(gaze)/.62))
-  rotation(headBasis,.026+.017*sin(slow*1.7)+.016*cos(a*2)*travel*(1-flight)+.029*greet*sin(t*5)+.059*landing,
-   headYaw,.022*idle-.052*greet-.047*lean)
+  rotation(headBasis,.026+.017*sin(slow*1.7)+.016*cos(a*2)*travel*(1-flight)+.029*greet*sin(t*5)+.059*landing+.37*watch,
+   headYaw+.15*watch,.022*idle-.052*greet-.047*lean)
   local(head.quaternion,chestBasis,headBasis)
-  emote?.(t,dt,headYaw,greet,max(run,flight,landing),motion,first)
+  emote?.(t,dt,headYaw,greet,max(run,flight,landing),motion,first,watch)
   const blink=clamp(1-Math.abs((t+seed*4.2)%(3.47+seed*1.6)-.12)/.103)
   b.Lids.position.copy(blinkHome).addScaledVector(scratch.set(0,-.0112,.0017),ease(blink))
+  if(b.Pass)b.Pass.rotation.set(-.035-.05*travel*(1+sin(2*a-.9))-.035*watch,.038*cycle,.068*sway+.009*idle)
   if(b.Tail)b.Tail.rotation.set(.054*inhale+.133*travel*sin(2*a-.4),.082*cycle,.054*sin(slow*.8)+.12*sway)
   for(const side of sides){
    const {s,hip,ankle,footRotation,leg,arm,shoulder,wrist,handRotation,reach}=side
@@ -335,6 +371,11 @@ export function human(index:number,role:Role='student',arrival?:T.Object3D){
    const dz=.043+.228*swing+.016*sin(slow)+.103*run+(.11-.071*run)*flight-.053*drive
    const length=.531-.019*max(0,swing)-.102*run-.112*flight*(1-run)
    wrist.set(s*dx,-sqrt(max(.025,length*length-dx*dx-dz*dz)),dz).add(shoulder)
+   if(s<0){
+    wrist.x-=.102*forward+.046*acting.lift
+    wrist.y+=.087*balance+.032*acting.lift
+    wrist.z-=.078*forward
+   }
    const up=s<0&&!riding?greet:0
    rotation(handRotation,(-.096-.38*swing-.51*run-.46*flight*(1-run))*(1-up),mix(s*.145,Math.PI/2,up),mix(-s*.075,-Math.PI,up))
    pole.set(s*.24,-.14,-1)
@@ -365,7 +406,9 @@ export function human(index:number,role:Role='student',arrival?:T.Object3D){
     if(rail){
      target.set(rail.x/waist,rail.y/scale,rail.z/scale)
      const tilt=Math.atan2(shoulder.z-target.z,shoulder.y-target.y)+.32
-     aim.setFromEuler(euler.set(clamp(tilt,-.6,1),s*Math.PI/2,0,'XYZ'))
+     // Keep the outside fingers clear of the downturned rail at a long reach.
+     const sharing=motion?.handoff && motion.handoff.phase!=='walk'
+     aim.setFromEuler(euler.set(clamp(tilt,sharing ? .44 : -.6,1),s*Math.PI/2,0,'XYZ'))
      // Follow the actual bar while it swivels. Release before twisting
      // through a transverse grip, then catch it from the closer side.
      aim.premultiply(lifted.setFromAxisAngle(scratch.set(0,1,0),angle))
@@ -379,11 +422,32 @@ export function human(index:number,role:Role='student',arrival?:T.Object3D){
    }
    // Each hand closes only once the target is in reach. When the suitcase
    // changes owner or side, release from the last reachable wrist pose.
-   side.grasp=riding?0:first?Number(reachable):clamp(side.grasp+dt*(reachable?5.5:-7))
+   // Keep an interrupted reach on its way back above the rail.
+   if(first||riding||side.grasp===0||(side.grasp===1&&reachable))side.overRail=false
+   if(s>0&&motion?.handoff)side.overRail=true
+   const reaching=side.overRail
+   const rate=reaching?(reachable?3.6:-5.4):(reachable?5.5:-7)
+   side.grasp=riding?0:first?Number(reachable):clamp(side.grasp+dt*rate)
    const hold=ease(side.grasp)
+   if(s>0){
+    grip.userData.gripStrength=hold
+    grip.userData.grasped=reachable&&side.grasp>=1
+   }
    if(hold>0){
-    wrist.lerp(side.heldWrist,hold)
-    handRotation.slerp(side.heldRotation,hold)
+    if(reaching){
+     // Clear the corner with open fingers before lowering the palm onto the bar.
+     const u=side.grasp, extend=ease((u-.27)/.34), lower=ease((u-.55)/.45)
+     scratch.set(0,.157*(1-lower),0).applyQuaternion(side.heldRotation)
+     scratch.x-=min(.05,.085*(1-lower))
+     const y=wrist.y
+     wrist.lerp(side.heldWrist,extend).addScaledVector(scratch,extend)
+     wrist.x-=.046*ease(u/.18)*(1-extend)
+     wrist.y=mix(y,side.heldWrist.y+scratch.y,ease(u/.38))
+     handRotation.slerp(side.heldRotation,ease((u-.12)/.37))
+    }else{
+     wrist.lerp(side.heldWrist,hold)
+     handRotation.slerp(side.heldRotation,hold)
+    }
    }
    reach(chestBasis,shoulder,wrist,handRotation,pole.x,pole.y,pole.z,riding?1:hold)
    // The unloaded hand relaxes into a loose fist on a run. Leave the
@@ -391,9 +455,14 @@ export function human(index:number,role:Role='student',arrival?:T.Object3D){
    const flex=(.106*travel+.48*run+.24*flight*(1-run))*(1-up)*(1-hold)
    // Keep the knuckles above the bar and curl at the second joint.
    // The thumbs oppose the fingers instead of pointing into each other.
-   side.curl.rotation.z=-s*(riding?.30:.096-.412*up+.204*hold+flex)
-   side.fold.rotation.z=-s*(riding?1:.067-.229*up+.933*hold+.89*flex)
-   side.thumb.rotation.y=s*(riding?-.72:.061-.781*hold-.21*up+.39*flex)
+   const open=reaching?ease(side.grasp/.4)*(1-ease((side.grasp-.8)/.2)):0
+   // Ease the outer fingers open to clear the curved ends when sharing the bar.
+   const relax=s>0?ease(acting.loosen):0
+   const knuckle=mix(.27+.03*run,female?.14:.165,relax)
+   const tip=mix(.83+.17*run,female?.17:.32,relax)
+   side.curl.rotation.z=-s*(riding?.30:mix(.096-.412*up+(knuckle-.096)*hold+flex,-.28,open))
+   side.fold.rotation.z=-s*(riding?1:mix(.067-.229*up+(tip-.067)*hold+.89*flex,.01,open))
+   side.thumb.rotation.y=s*(riding?-.72:mix(.061-.781*hold-.21*up+.39*flex,-.20,open))
   }
  }
  pose(0,0,false,false)

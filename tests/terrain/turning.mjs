@@ -6,6 +6,7 @@ import { Group, Vector3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { createServer } from 'vite'
+import { soleSamples } from './contactSamples.mjs'
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const server = await createServer({
@@ -20,18 +21,13 @@ const server = await createServer({
   }],
 })
 
-function contact(mesh, side) {
-  const { skinIndex, skinWeight } = mesh.geometry.attributes
-  const j = mesh.skeleton.bones.findIndex(b => b.name.endsWith('_Foot'+side))
-  const joint = mesh.skeleton.bones[j]
-  const sole = [], point = new Vector3()
-  const vertex = i => mesh.getVertexPosition(i,point).applyMatrix4(mesh.matrixWorld)
-  for (let i = 0; i < skinIndex.count; i++) {
-    if (skinIndex.getX(i) === j && skinWeight.getX(i) > .999 && vertex(i).y < .02) sole.push(i)
-  }
-  assert.ok(sole.length >= 24)
+function contact(root, side) {
+  const { sole, vertex } = soleSamples(root,side)
+  const joint = root.getObjectsByProperty('isBone',true).find(b => b.name.endsWith('_Foot'+side))
+  assert.ok(joint, 'missing ankle ' + side)
+  const point = new Vector3()
   const prev = new Vector3(), ankle = new Vector3()
-  let index = -1, drift = 0
+  let index, drift = 0
   return (level, stats, reset) => {
     let low = Infinity, k
     for (const i of sole) {
@@ -44,10 +40,10 @@ function contact(mesh, side) {
     ankle.copy(p)
     stats.min = Math.min(stats.min, low)
     if (low > .002) {
-      index = -1
+      index = undefined
       return false
     }
-    if (reset || index < 0) {
+    if (reset || !index) {
       stats.contacts++
       drift = 0
     } else {
@@ -75,10 +71,8 @@ try {
   parent.add(player.root)
   function actor(root, pose) {
     root.updateMatrixWorld(true)
-    let mesh
-    root.traverse(o => { if (o.isSkinnedMesh && o.name.endsWith('_Near')) mesh = o })
-    const pelvis = mesh.skeleton.bones.find(b => b.name.endsWith('_Pelvis'))
-    return { root, pose, pelvis, feet: ['L','R'].map(s => contact(mesh,s)) }
+    const pelvis = root.getObjectsByProperty('isBone',true).find(b => b.name.endsWith('_Pelvis'))
+    return { root, pose, pelvis, feet: ['L','R'].map(s => contact(root,s)) }
   }
   const hero = actor(parent,player.pose)
   const walker = human(4)
@@ -162,6 +156,56 @@ try {
       if (i===60) assert.ok(last[k].distanceTo(p)<.001,'stale contact after teleport')
       last[k].copy(p)
     })
+  }
+
+  // Replay real acceleration and braking as well as the constant-speed
+  // comparison above. Run the case solver before sampling the skinned feet.
+  const {walkController} = await server.ssrLoadModule('/src/character/controller.ts')
+  const {rollCase,gripYaw} = await load('arrival')
+  const {bag} = await load('cast')
+  const {root:box,grip,retract} = bag()
+  retract(.039/.298)
+  const rail = new Vector3(), palm = parent.getObjectByName('PalmGrip')
+  const ground = groundProbe(parent,flat)
+  for (const fps of [20,60,144]) for (const running of [false,true]) {
+    const dt = 1/fps
+    for (const reverse of [false,true]) {
+      const stats = {slip:0,step:0,contacts:0,min:0,gap:0,flight:0}
+      for (const sign of [-1,1]) {
+        const locomotion = walkController()
+        const p = {x:0,z:0,heading:0,yaw:0}
+        parent.position.set(0,0,0)
+        parent.rotation.y = Math.PI
+        rollCase(box,parent,0,0,1,flat,false,false,true)
+        for (let i=0; i<=2*fps; i++) {
+          const t=i/fps, prev=p.heading, reset=i===0
+          const forward=t<.8 ? 1 : reverse ? -1 : 0
+          p.yaw=t>=.8 && reverse ? sign*.01 : 0
+          const m=locomotion.step(p,{forward,side:0,loaded:true,running},dt,()=>false)
+          Object.assign(p,m)
+          parent.position.set(p.x,0,p.z)
+          parent.rotation.y=Math.PI-p.heading
+          cam.position.copy(parent.position).z-=4
+          rollCase(box,parent,box.position.x,box.position.z,dt,flat,false,false,reset)
+          parent.worldToLocal(grip.getWorldPosition(rail))
+          player.pose(t+(sign>0?.37:0),dt,m.speed,false,true,undefined,rail,{
+            turn:(prev-p.heading)/dt,air:0,vertical:0,gaze:0,ground,railYaw:gripYaw(parent,grip),reset,
+          })
+          parent.updateMatrixWorld(true)
+          stats.gap=Math.max(stats.gap,grip.getWorldPosition(rail).distanceTo(palm.getWorldPosition(point)))
+          const [left,right]=hero.feet.map(sample=>sample(flat,stats,reset))
+          if (!left&&!right) stats.flight++
+        }
+      }
+      const label = ['towing',fps,running?'run':'walk',reverse?'reverse':'stop'].join(' ')
+      const message = label + ' ' + JSON.stringify(stats)
+      console.log(label,(stats.slip*1000).toFixed(2)+' mm',stats.contacts+' contacts')
+      assert.ok(stats.slip < (reverse ? .03 : .01),message)
+      assert.ok(stats.step*fps < 13.5 && stats.min > -.001,message)
+      assert.ok(stats.contacts >= 8 && stats.contacts <= 26,message)
+      assert.ok(stats.gap < .001,message)
+      if (!running) assert.equal(stats.flight,0,message)
+    }
   }
 } finally {
   await server.close()

@@ -1,19 +1,25 @@
 """Reopen the editable arrival model and light it from both sides for inspection."""
 from pathlib import Path
+import sys
 import bpy as B
 from mathutils import Vector
 
 ROOT = Path(__file__).resolve().parents[2]
-out = ROOT/'.work/arrival-views'
+welcome = '--welcome' in sys.argv
+out = ROOT/'.work'/('welcome-views' if welcome else 'arrival-views')
 out.mkdir(parents=True,exist_ok=True)
-B.ops.wm.open_mainfile(filepath=str(ROOT/'art/Char_Arrival.blend'), load_ui=False, use_scripts=False)
+B.ops.wm.open_mainfile(filepath=str(ROOT/'art'/('Char_Welcome.blend' if welcome else 'Char_Arrival.blend')), load_ui=False, use_scripts=False)
 scene = B.context.scene
-obj = B.data.objects['Arrival_Near']
-assert obj.parent.name=='Arrival_Rig' and len(obj.parent.data.bones)==30
+tag = 'Zhi' if welcome else 'Arrival'
+obj = B.data.objects[tag+'_Near']
+if welcome:
+    for tier in ('Middle','Far'):
+        B.data.objects['Zhi_'+tier].hide_render = True
+assert obj.parent.name==tag+'_Rig' and len(obj.parent.data.bones)==30
 assert obj.data.uv_layers.active.name=='Finish' and obj.data.color_attributes.active_color.name=='Tone'
 assert abs(min(v.co.z for v in obj.data.vertices)) < 1.e-6
 assert scene.unit_settings.system=='METRIC' and scene.unit_settings.scale_length == 1
-assert all(any(obj.vertex_groups[w.group].name.startswith('CampusB_') for w in v.groups)
+assert all(any(obj.vertex_groups[w.group].name.startswith('WelcomeA_' if welcome else 'CampusB_') for w in v.groups)
            for v in obj.data.vertices)
 scene.render.engine='CYCLES'
 scene.cycles.samples=6
@@ -48,12 +54,14 @@ B.ops.object.camera_add()
 cam=scene.camera=B.context.object
 cam.data.type='ORTHO'
 for name,loc,h,span,w,tall in [
-    ('pack',(-1.05,3,2),1.26,1.14,760,860),
+    (('pin',(2.5,1.1,1.82),1.61,.45,620,640) if welcome else ('pack',(-1.05,3,2),1.26,1.14,760,860)),
     ('portrait',(.88,-3,1.75),1.51,.69,720,740),
     ('front',(0,-4,1.35),.885,2.02,560,920),
     ('oblique',(3,-3,1.88),.89,2.02,560,920),
     ('back',(0,4,1.42),.89,2.02,560,920),
     ('side',(-4,0,1.09),.89,2.02,560,920)]:
+    if '--badge' in sys.argv and name not in ('front','oblique','side','portrait'):
+        continue
     cam.location=loc
     cam.rotation_euler=(Vector((0,0,h))-cam.location).to_track_quat('-Z','Y').to_euler()
     cam.data.ortho_scale=span

@@ -14,12 +14,12 @@ export function expression(bones: Record<string, Bone>) {
   })
   let yaw = 0, pitch = 0, smile = 0, lift = 0
   return (t: number, dt: number, head: number, greet: number, effort: number,
-          motion: MotionInput | undefined, reset: boolean) => {
+          motion: MotionInput | undefined, reset: boolean, watch = 0) => {
     const focus = motion?.gaze ?? 0
     const seeking = Math.min(1, Math.abs(focus)*4 + greet)
     const glance = .062*Math.sin(Math.floor(t*1.33)*7.9) + .013*Math.cos(t*4.1)
-    const look = limit(focus - head + glance*(1-seeking), .21)
-    const down = .028 + .051*effort - .024*greet + .018*Math.sin(Math.floor(t*.91)*5.2)
+    const look = limit(focus + .21*watch - head + glance*(1-seeking), .21)
+    const down = .028 + .18*watch + .051*effort - .024*greet + .018*Math.sin(Math.floor(t*.91)*5.2)
     // The eyes lead the head. A brow raise anticipates the full smile.
     const quick = reset ? 1 : 1-Math.exp(-32*dt)
     yaw += (look-yaw)*quick

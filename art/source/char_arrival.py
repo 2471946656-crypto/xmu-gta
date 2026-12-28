@@ -87,13 +87,13 @@ FACIAL = [(part+suffix, 'Head', (s*x, y, z))
                              ('Smile',.022,-.104,1.562),('Brow',.032,-.104,1.646)]]
 
 
-def portrait(ob):
+def portrait(ob, prefix='CampusB_'):
     """Shape the nose and cheek planes. Keep lids and lashes on their existing rig."""
     from mathutils.bvhtree import BVHTree
     mesh = ob.data
     palette = mesh.color_attributes['Tone'].data
-    groups = {name:ob.vertex_groups.new(name='CampusB_'+name) for name,_,_ in FACIAL}
-    head = ob.vertex_groups['CampusB_Head']
+    groups = {name:ob.vertex_groups.new(name=prefix+name) for name,_,_ in FACIAL}
+    head = ob.vertex_groups[prefix+'Head']
     face = []
     for v in mesh.vertices:
         x,y,z = v.co
@@ -356,6 +356,10 @@ def build():
     body.name = body.data.name = 'Arrival_Near'
     assert len(body.data.materials)==1 and body.data.uv_layers.active.name=='Finish'
     assert body.data.color_attributes.active_color.name=='Tone'
+    save_outfit(body, 'Arrival')
+
+
+def save_outfit(body, name):
     # Material preview uses the same vertex colour attribute as the game.
     mat = body.data.materials[0]
     tree = mat.node_tree
@@ -373,14 +377,14 @@ def build():
                     # Wipe the previous directory before storing the relative path.
                     space.params.directory = b' ' * max(128,len(space.params.directory))
                     space.params.directory = b'//'
-    target = ROOT/'art/Char_Arrival.blend'
+    target = ROOT/f'art/Char_{name}.blend'
     if target.exists():
         from shutil import copy2
         from time import time_ns
         (ROOT/'.work').mkdir(exist_ok=True)
-        copy2(target, ROOT/'.work'/f'Char_Arrival-{time_ns()}.blend')
+        copy2(target, ROOT/'.work'/f'Char_{name}-{time_ns()}.blend')
     B.ops.wm.save_as_mainfile(filepath=str(target),compress=True)
-    out = ROOT/'art/exports/Arrival.glb'
+    out = ROOT/f'art/exports/{name}.glb'
     out.parent.mkdir(parents=True, exist_ok=True)
     B.ops.export_scene.gltf(filepath=str(out),export_format='GLB',export_apply=True,
         export_animations=False,export_yup=True,export_vertex_color='ACTIVE',export_all_vertex_colors=False)

@@ -66,7 +66,7 @@ flowchart LR
 
 - `art/Cast.blend` 是共用母版。由 `art/source/char_arrival.py` 读取 CampusB，单独生成 `art/Char_Arrival.blend` 和中间导出。先备份已有手调文件，生成器会写入上述专用路径。只验证运行时改动时使用已提交的 GLB。
 - 面部、服装、背包共用 `Arrival_Near`。保留 `CampusB_` 关节前缀、`Tone` 顶点色、`Finish` 槽位与粗糙度。修改眼球壳体须同步更新眼球枢轴。拉片转轴设在拉链头，包带固定到胸部。骨骼修改后复开母版，跑六个机位，并用打包后的网格复核权重和接触。
-- `public/char/Arrival.glb` 专供玩家跟拍。加载异常时沿用原版 CampusB。行李、迎新同伴、接待和行人沿用 `Cast.glb`。原有人物头、手的 CC0 出处见 [refs/cast](../refs/cast/README.md)。
+- `public/char/Arrival.glb` 专供玩家跟拍。加载异常时沿用原版 CampusB。翔安第一位志愿者使用 `public/char/Welcome.glb`。行李、其他迎新同伴、接待和行人沿用 `Cast.glb`。原有人物头、手的 CC0 出处见 [refs/cast](../refs/cast/README.md)。
 
 在仓库根目录使用已校准的 Blender。以下 RAM、GPU、磁盘预算是本次样本，按本机实测修订。
 
@@ -87,7 +87,7 @@ python3 tools/slot --budget 1050,0,48 node tests/terrain/castMotion.mjs
 
 [东门同机位图与数据](previews/arrival-contact/README.md)以 b241931 为基线。每轮先保存旧版同一动作的失败帧，写明谁承重、谁控制位移、发生中断时退回哪里。按模型结构、动作、材质光影和空间关系分别复核后实施。开发者和复审者从普通跟拍、反向和手部特写重新看一遍。
 
-1. **双人交接**。`game.ts` 响应 E 请求，等玩家停稳，再让 `handoff.ts` 校验同伴路径、站位、行李净空与高差。每帧先更新站位与箱子，再算两人各自的局部握点。骨架求解后读回掌心。两点各距目标小于 9 mm 且共同持续至少 0.20 秒，原持有人才开始松手。收回箱子后提交归属。读档和中断要覆盖交出、接回两个方向。保留现有存档格式。
+1. **双人交接**。`game.ts` 响应 E 请求，等玩家停稳，再让 `handoff.ts` 校验同伴路径、站位、行李净空与高差。每帧先更新站位与箱子，再算两人各自的局部握点。骨架求解后读回掌心。两点各距目标小于 9 mm 且共同持续至少 0.20 秒，原持有人才开始松手。二期在收回箱子后提交归属。三期已将提交提前到共握完成的同一帧。读档和中断要覆盖交出、接回两个方向。保留现有存档格式。
 2. **手部**。检查横杆直段与指节蒙皮，沿杆区分左右握点。调整 `cast.ts` 的握点、肘部方向、前臂旋转或拇指时，连测箱子、车把、芙蓉推车和挥手。取相同手指姿势的曲率无法证明碰到了杆，须看指尖是否绕到下方、掌指是否互穿。
 3. **变向**。`footPlant.ts` 从实际父节点读取运动量。脚跟或前掌承重时保持接触，过度扭转时围绕支撑处转脚并提早迈步。记录每段支撑的累计水平滑移、触地次数、骨盆下限和腾空帧。急转要包含两个方向、跨越 ±π、刹停和传送。远景、骑乘、跳跃与重置后清除旧支点。
 4. **骑行**。`people.ts` 与 `rack.ts` 共用托架宽度。箱子上架才挂载织带，下车时从层级脱离。检查四轮支撑、后轮、箱顶提手、背包净空及斜坡上的整体变换。
@@ -102,6 +102,39 @@ python3 tools/slot --budget 1600,0,120 bash -ec '
   done
 '
 ```
+
+### 翔安人物三期 · 东门到红棚
+
+[同机位图、测量与限制](previews/arrival-motion/README.md) · [脚底滑移对照](previews/arrival-motion/movement.md)
+
+- `src/character/controller.ts` 对按键和相机方位做子步积分，负重和空手分别设置加速、制动及转向速度。相机与输入仍在 `game.ts`，供其他校区使用的步行入口保持原有接口。
+- `src/scene/arrival.ts` 并行加载阿芷。检查骨架、眼眉、工牌和三档网格，失败或 3.5 秒内未就绪时使用原 WelcomeA。两套角色共享同一对话编号和握持流程。表情跟随动作用骨骼驱动，发尾和工牌使用独立关节。
+- 六个候选站位都检验地面高度、走近路线和两侧箱体弧线。两只手握住拉杆、掌心匹配各自的目标且轴向一致时，首次有效采样记为零。连续满 200 ms 才由 `src/interaction/luggage.ts` 更新状态，游戏同一步递增交接编号。松手只负责收势。缺帧、失焦、取消、读档与再次交接都不得重复提交。
+- 存档保留 `jingxian1`。可选 `arrival` v1 记录 `transferId`、原地停留 `parked` 与落地标记 `grounded`。旧档没有扩展时，按角色、原站位和真实箱距恢复。仅自提且未落地时上车挂箱。登记与交接前检查箱位和通路。
+
+重做阿芷时保留 `art/Cast.blend` 原件。构建脚本会将上次的独立人物源文件备份至 `.work`，只跑测试时不需要重建。以下命令从仓库根目录执行，图像写入 `.work/welcome-views`。
+
+```sh
+python3 tools/slot --budget 2200,0,450 blender -b --factory-startup -t 3 --disable-autoexec --python-exit-code 1 -P art/source/char_welcome.py
+npm run pack -- char-welcome
+python3 tools/slot --budget 2200,0,260 blender -b --factory-startup -t 3 --disable-autoexec --python-exit-code 1 -P art/source/char_arrival_views.py -- --welcome
+```
+
+浏览器专项使用本机 Chrome，Windows 默认使用 Edge。可通过 `CHROMIUM_PATH` 指向 Chromium 或通过 `BROWSER_CHANNEL` 选择已有通道。先完成生产构建。各脚本启用独立窗口上下文，避免读写玩家的原有存档。
+
+```sh
+python3 tools/slot --budget 3050,0,440 npm run build
+python3 tools/slot --budget 3350,1500,450 npm run test:arrival-browser
+python3 tools/slot --budget 3350,1500,450 node tests/arrivalTrace.mjs
+python3 tools/slot --budget 3350,1500,450 node tests/arrivalTrace.mjs --replay auto
+python3 tools/slot --budget 3350,1500,450 node tests/arrivalFrames.mjs
+python3 tools/slot --budget 3350,1500,450 node tests/arrivalLooks.mjs
+python3 tools/slot --budget 3350,1500,450 node tests/arrivalBench.mjs
+```
+
+- 回归脚本按游戏提示、实际存档与交接编号判断阶段。软件渲染环境可对功能测试设 `ARRIVAL_FAST=1`，跳过中间帧的 GPU 绘制。该模式只用于行为验证。
+- 采集脚本仅在本机 Vite 开发进程插入观察代码。用 `--record 30` 操作 30 秒，再用 `--replay manual` 逐帧比较。每种模式重录会替换本地同名 JSON，存放于 `.work`，回放使用记录中的帧间隔。
+- 同姿势美术试样使用单独的检视镜头。生产帧时测试禁用抽帧和软件渲染，三组各跑浏览器新上下文及其热重载，按实际帧间隔测 60 秒，记录就绪时间、P50、P95、P99 和最慢 1% 平均帧时对应的帧率。首次可操作提示的时间包含加载与轮询误差。
 
 ## 角色与地块
 

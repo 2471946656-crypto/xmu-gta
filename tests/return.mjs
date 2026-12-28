@@ -1,84 +1,78 @@
-import { chromium } from "playwright-core";
-import assert from "node:assert/strict";
-const browser = await chromium.launch({
-  channel: "chrome",
-  args: ["--enable-gpu", "--use-angle=metal"],
-});
-const page = await browser.newPage({ viewport: { width: 1920, height: 1080 } }),
-  k = page.keyboard;
-page.on("pageerror", console.error);
-const wait = (n) => page.waitForTimeout(n),
-  press = (s) => k.press(s),
-  hold = async (s, n) => {
-    await k.down(s);
-    await wait(n);
-    await k.up(s);
-  };
-const state = async () => {
-  await press("k");
-  let a = await page.evaluate(() => JSON.parse(localStorage.jingxian1));
-  console.log(a.z, a.ride, a.status, a.path.length, a.people[0]);
-  return a;
-};
-try {
-  await page.goto("http://localhost:4187");
-  await page.waitForFunction(() =>
-    document.querySelector("footer").innerText.includes("WASD"),
-  );
-  await k.down("Shift");
-  await k.down("w");
-  await page.waitForFunction(() =>
-    document.querySelector("footer").innerText.includes("箱子"),
-  );
-  await press("e");
-  await page.waitForFunction(() =>
-    document.querySelector("aside").innerText.startsWith("↩ 报到点 24 m"),
-  );
-  await k.up("w");
-  await k.up("Shift");
-  await wait(600);
-  await state();
-  await press("f");
-  await hold("s", 1600);
-  await hold("Space", 320);
-  let a = await state();
-  assert.ok(a.ride && a.z > -58);
-  await k.down("w");
-  await page.waitForFunction(() =>
-    document.querySelector("aside").innerText.startsWith("↩ 报到点 103 m"),
-  );
-  await k.up("w");
-  await hold("Space", 1220);
-  a = await state();
-  await press("b");
-  await wait(1660);
-  await k.down("w");
-  await page.waitForFunction(() =>
-    /^↩ 报到点 [45] m/.test(document.querySelector("aside").innerText),
-  );
-  await k.up("w");
-  await hold("Space", 1300);
-  await press("f");
-  const arrived = Date.now();
-  a = await state();
-  assert.ok(!a.ride);
-  await page.waitForFunction(() =>
-    /同伴 [012] m/.test(document.querySelector("aside").innerText),
-  );
-  console.log("wait after dismount", Date.now() - arrived);
-  await wait(550);
-  await press("e");
-  await wait(860);
-  await press("e");
-  await wait(500);
-  assert.equal((await state()).status, 3);
-  await page.reload();
-  await page.waitForFunction(() =>
-    document.querySelector("footer").innerText.includes("WASD"),
-  );
-  await press("l");
-  await wait(400);
-  assert.equal((await state()).status, 3);
-} finally {
-  await browser.close();
-}
+// Real input loop, including dismount, station arrival, transfer and reload.
+import assert from 'node:assert/strict'
+import { withArrival } from './arrivalBrowser.mjs'
+
+await withArrival(async ({k,tick,save,stored,open,restore,prompt,until}) => {
+  const base = await save()
+  const at = async (hit,label,n=420,stride=5) => until(async()=>hit(await save()),label,n,stride)
+  async function approach() {
+    await k.down('Shift')
+    await k.down('w')
+    await until(async()=> (await prompt()).includes('阿芷'),'meet volunteer',160)
+  }
+  await approach()
+  await k.press('e')
+  await tick(65)
+  await k.up('w')
+  await k.up('Shift')
+  assert.equal((await save()).status,0,'running through an offer')
+  await restore(base)
+  await approach()
+  await k.up('w')
+  await k.up('Shift')
+  await k.press('e')
+  await at(s=>s.status===1,'offer')
+  await until(async()=> !(await prompt()).includes('收手'),'release')
+  await k.down('Shift')
+  await k.down('w')
+  await at(s=>s.z<=-70.7,'bike',1500,8)
+  await k.up('w')
+  await k.up('Shift')
+  await tick(40)
+  await k.press('f')
+  assert.equal((await save()).ride,true)
+  await k.down('s')
+  await tick(96)
+  await k.up('s')
+  await k.down('Space')
+  await tick(21)
+  await k.up('Space')
+  assert.ok((await save()).z > -72)
+  await k.down('w')
+  await at(s=>s.z<=-140,'ride out',1000,10)
+  await k.up('w')
+  async function brake() {
+    await k.down('Space')
+    await tick(76)
+    await k.up('Space')
+  }
+  await brake()
+  await k.press('b')
+  await at(s=>Math.abs(s.heading-Math.PI)<.001,'turn bike',150)
+  await k.down('w')
+  await at(s=>s.z>=-41,'return',1200,5)
+  await k.up('w')
+  await brake()
+  await k.press('f')
+  const dismounted=await save()
+  assert.ok(!dismounted.ride && dismounted.status===1)
+  await until(async()=> (await prompt()).startsWith('E　接回行李'),'wait for helper',1800,10)
+  await k.press('e')
+  assert.equal((await save()).status,1)
+  await tick(6)
+  await k.press('e')
+  assert.equal((await save()).status,1)
+  await at(s=>s.status===2,'receive luggage')
+  await k.press('e')
+  assert.equal((await save()).status,2,'input during recovery cannot register')
+  await until(async()=> (await prompt()).includes('办理新生报到'),'registration')
+  await k.press('e')
+  const registered = await stored()
+  assert.deepEqual([registered.status,registered.helper,registered.arrival.transferId],[3,-1,2])
+  await open()
+  await k.press('l')
+  await tick(10)
+  const restored=await save()
+  assert.deepEqual([restored.status,restored.helper,restored.arrival.transferId],[3,-1,2])
+  console.log('round trip ok',restored.z,restored.arrival)
+})

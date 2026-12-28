@@ -1,10 +1,11 @@
 // Evaluate the packed skinned actors with the production IK, without a WebGL context.
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
-import { Box3, Euler, Group, Quaternion, Vector3 } from 'three'
+import { Bone, Box3, BufferGeometry, Euler, Float32BufferAttribute, Group, Quaternion, Skeleton, SkinnedMesh, Vector3 } from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { createServer } from 'vite'
+import { contactParts, soleSamples } from './contactSamples.mjs'
 
 const loader = new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
 const server = await createServer({
@@ -22,17 +23,7 @@ const server = await createServer({
 // Track actual sole vertices on both shoes. In stance, follow the previous
 // frame's lowest vertex as weight transfers from the heel to the forefoot.
 function shoe(root, side) {
-  root.updateMatrixWorld(true)
-  let mesh
-  root.traverse(o => { if (o.isSkinnedMesh && o.visible) mesh = o })
-  const bone = mesh.skeleton.bones.findIndex(b => b.name.endsWith('_Foot' + side))
-  const { skinIndex, skinWeight } = mesh.geometry.attributes
-  const point = new Vector3(), sole = []
-  const vertex = i => mesh.getVertexPosition(i, point).applyMatrix4(mesh.matrixWorld)
-  for (let i = 0; i < skinIndex.count; i++) {
-    if (skinIndex.getX(i) === bone && skinWeight.getX(i) > .999 && vertex(i).y < .02) sole.push(i)
-  }
-  assert.ok(sole.length >= 24)
+  const { sole, vertex } = soleSamples(root,side)
   let prev, slip = 0
   const stats = { contacts: 0, slip: 0, floor: Infinity, lift: 0 }
   function sample(ground) {
@@ -63,6 +54,36 @@ function shoe(root, side) {
   return { sample, stats }
 }
 
+// A shoe with only blended toe/heel weights, a split hand and a decoy
+// mesh must work in either order. No single primary weight identifies them.
+function verifyContactSampling() {
+  const group = new Group()
+  const joints = ['calf','FootR','ToeR','little','RingR'].map(key => {
+    const joint = new Bone()
+    joint.name = 'Sample_' + key
+    return joint
+  })
+  joints[3].userData.contactRegion = 'handR'
+  const skeleton = new Skeleton(joints)
+  for (const [a,b] of [[1,2],[3,4],[1,2],[3,4],[0,0]]) {
+    const geometry = new BufferGeometry()
+    const attr = values => new Float32BufferAttribute(Array(12).fill(values).flat(),values.length)
+    geometry.setAttribute('position',attr([0,0,0]))
+    geometry.setAttribute('skinIndex',attr([0,a,b,0]))
+    geometry.setAttribute('skinWeight',attr([.42,.30,.28,0]))
+    const mesh = new SkinnedMesh(geometry)
+    mesh.bind(skeleton)
+    group.add(mesh)
+  }
+  for (let pass = 0; pass < 2; pass++) {
+    assert.equal(soleSamples(group,'R').sole.length,24)
+    assert.equal(contactParts(group,'hand','R').length,2)
+    assert.throws(()=>contactParts(group,'hand','L'),/missing skinned hand/)
+    group.children.reverse()
+  }
+}
+verifyContactSampling()
+
 try {
   const load = name => server.ssrLoadModule('/src/scene/' + name + '.ts')
   const { cam, loader: engine } = await load('engine')
@@ -78,7 +99,7 @@ try {
   const luggage = bag()
   luggage.retract(.039 / .298)
   const rail = new Vector3(), palm = new Vector3()
-  const { arrivalCast, rollCase, gripYaw } = await load('arrival')
+  const { arrivalCast, loadWelcome, welcomeActor, rollCase, gripYaw } = await load('arrival')
   const level = (x, z) => .12*x + .18*z
   const scene = new Group()
   const arrivals = arrivalCast(scene, () => {}, level)
@@ -348,7 +369,22 @@ try {
   const fallback = await loadPlayer()
   assert.ok(fallback.root.getObjectByName('CampusB_Near'))
   fallback.pose(0,1/60,1.72,false,true)
+  engine.loadAsync = async () => { throw Error('Offline volunteer') }
+  assert.equal(await loadWelcome(), undefined)
+  const { scene: damaged } = await loadOriginal('/char/Welcome.glb')
+  damaged.getObjectByName('WelcomeA_BrowR').name = 'wrong-joint'
+  assert.throws(() => welcomeActor(damaged), /Missing volunteer joint/)
+  engine.loadAsync = async () => ({ scene: damaged })
+  assert.equal(await loadWelcome(), undefined)
   engine.loadAsync = loadOriginal
+  const welcome = await loadWelcome()
+  assert.ok(welcome?.root.getObjectByName('Zhi_Near'))
+  for (const [j,distance] of [3,9,22,4].entries()) {
+    cam.position.set(0,0,distance)
+    welcome.pose(1+j/60,1.2,true,false)
+    const visible = ['Near','Middle','Far'].filter(tier => welcome.root.getObjectByName('Zhi_'+tier).visible)
+    assert.deepEqual(visible,[['Near','Middle','Far','Near'][j]])
+  }
 
   // Transfer between actors facing opposite directions and retake the
   // case. A single frame must not reverse the shell or the raised rail.
