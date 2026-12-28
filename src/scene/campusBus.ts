@@ -85,12 +85,12 @@ type StopVisual = {
 }
 
 const SEAT_LOCAL_POS: [number, number, number][] = [
-  // Local glTF coords (nose +X, right curbside +Z, ground Y=0).
-  [1.02, 0.85, 0.34],
-  [0.05, 0.85, -0.44], [0.05, 0.85, 0.0], [0.05, 0.85, 0.44],
-  [-0.92, 0.85, -0.44], [-0.92, 0.85, 0.0], [-0.92, 0.85, 0.44],
-  [-1.89, 0.85, -0.44], [-1.89, 0.85, 0.0], [-1.89, 0.85, 0.44],
-  [1.02, 0.85, -0.34],
+  // Local glTF coords (nose +X, right curbside +Z, ground Y=0), matching veh_campus_bus.py.
+  [1.92, 0.875, -0.76], [1.14, 0.875, -0.76], [0.36, 0.875, -0.76], [-0.42, 0.875, -0.76], [-1.20, 0.875, -0.76],
+  [1.92, 0.875, 0.76], [1.14, 0.875, 0.76],
+  [-2.42, 1.135, -0.76], [-2.42, 1.135, 0.76],
+  [-3.12, 1.135, -0.76], [-3.12, 1.135, 0.76],
+  [-3.82, 1.135, -0.86], [-3.82, 1.135, -0.43], [-3.82, 1.135, 0.0], [-3.82, 1.135, 0.43], [-3.82, 1.135, 0.86],
 ]
 
 const WAIT_SLOTS: [number, number][] = [
@@ -115,19 +115,36 @@ function cloneProp(source: T.Group, name: 'Phone' | 'Textbooks' | 'Headphones' |
   return pivot
 }
 
-function makeSeatedActor(source: T.Group, id: number, grips?: [T.Vector3, T.Vector3]): SeatedRig {
+function makeSeatedActor(source: T.Group, id: number, seatY = 0.875, grips?: [T.Vector3, T.Vector3]): SeatedRig {
   const actor = classmate(id, source, false)
   const pose: StudentPose = {
     turn: 0,
     air: 0,
     vertical: 0,
     gaze: 0,
-    seat: new T.Vector3(0, 0.84, -0.05),
+    seat: new T.Vector3(0, seatY, -0.05),
     uprightSeat: true,
-    grips: grips ?? [new T.Vector3(-0.16, 1.0, 0.24), new T.Vector3(0.16, 1.0, 0.24)],
-    rests: [new T.Vector3(-0.13, 0.56, 0.30), new T.Vector3(0.13, 0.56, 0.30)],
+    grips: grips ?? [new T.Vector3(-0.16, seatY + 0.16, 0.24), new T.Vector3(0.16, seatY + 0.16, 0.24)],
+    rests: [new T.Vector3(-0.13, seatY - 0.30, 0.30), new T.Vector3(0.13, seatY - 0.30, 0.30)],
   }
   return { actor, pose }
+}
+
+function paintPlate(canvas: HTMLCanvasElement, code: string) {
+  const c = canvas.getContext('2d')!
+  const g = c.createLinearGradient(0, 0, 0, canvas.height)
+  g.addColorStop(0, '#eefaf1')
+  g.addColorStop(1, '#58c97a')
+  c.fillStyle = g
+  c.fillRect(0, 0, canvas.width, canvas.height)
+  c.strokeStyle = '#193524'
+  c.lineWidth = 4
+  c.strokeRect(2, 2, canvas.width - 4, canvas.height - 4)
+  c.fillStyle = '#0e1f15'
+  c.font = 'bold 28px "PingFang SC","Noto Sans CJK SC",system-ui,sans-serif'
+  c.textAlign = 'center'
+  c.textBaseline = 'middle'
+  c.fillText('南强·' + code.replace('XA ', ''), canvas.width / 2, canvas.height / 2 + 1)
 }
 
 function randomStudentId(base: number) {
@@ -305,8 +322,8 @@ function buildShelter(stop: StopRuntime, studentsTemplate: T.Group, ground: (x: 
 function buildBusRig(template: T.Group, studentsTemplate: T.Group, state: BusState, index: number): BusRig {
   const root = new T.Group()
   root.name = 'CampusBus_' + state.code
-  const near = template.getObjectByName('Shuttle_Near')!.clone(true)
-  const far = template.getObjectByName('Shuttle_Far')!.clone(true)
+  const near = template.getObjectByName('CampusBus_Near')!.clone(true)
+  const far = template.getObjectByName('CampusBus_Far')!.clone(true)
 
   const headMats: T.MeshStandardMaterial[] = []
   const tailMats: T.MeshStandardMaterial[] = []
@@ -324,18 +341,18 @@ function buildBusRig(template: T.Group, studentsTemplate: T.Group, state: BusSta
       }
       if (!seen.has(m)) {
         seen.add(m)
-        if (m.name === 'Shuttle_Head') headMats.push(m)
-        if (m.name === 'Shuttle_Tail') tailMats.push(m)
+        if (m.name === 'CampusBus_Head') headMats.push(m)
+        if (m.name === 'CampusBus_Tail') tailMats.push(m)
       }
     })
   }
 
   const lod = new T.LOD()
   lod.addLevel(near, 0)
-  lod.addLevel(far, 42, 0.14)
+  lod.addLevel(far, 52, 0.14)
   root.add(lod)
 
-  // Real front-door / curbside LED marquee signs.
+  // Live front, curbside, and rear LED destination marquee boards.
   const ledCanvas = document.createElement('canvas')
   ledCanvas.width = 512
   ledCanvas.height = 84
@@ -346,16 +363,37 @@ function buildBusRig(template: T.Group, studentsTemplate: T.Group, state: BusSta
     map: ledTex,
     emissive: new T.Color(0xffffff),
     emissiveMap: ledTex,
-    emissiveIntensity: 0.9,
-    roughness: 0.3,
+    emissiveIntensity: 0.95,
+    roughness: 0.28,
   })
-  const frontSign = new T.Mesh(new T.PlaneGeometry(1.18, 0.2), ledMat)
-  frontSign.position.set(2.078, 1.972, 0)
+  const frontSign = new T.Mesh(new T.PlaneGeometry(1.56, 0.23), ledMat)
+  frontSign.position.set(4.272, 2.66, 0)
   frontSign.rotation.y = Math.PI / 2
   near.add(frontSign)
-  const sideSign = new T.Mesh(new T.PlaneGeometry(1.18, 0.2), ledMat)
-  sideSign.position.set(-0.15, 2.095, 0.835)
+  const sideSign = new T.Mesh(new T.PlaneGeometry(1.30, 0.20), ledMat)
+  sideSign.position.set(1.60, 2.50, 1.242)
   near.add(sideSign)
+  const rearSign = new T.Mesh(new T.PlaneGeometry(1.30, 0.19), ledMat)
+  rearSign.position.set(-4.316, 2.56, 0)
+  rearSign.rotation.y = -Math.PI / 2
+  near.add(rearSign)
+
+  // Front & rear campus EV license plates.
+  const plateCanvas = document.createElement('canvas')
+  plateCanvas.width = 192
+  plateCanvas.height = 56
+  paintPlate(plateCanvas, state.code)
+  const plateTex = new T.CanvasTexture(plateCanvas)
+  plateTex.colorSpace = T.SRGBColorSpace
+  const plateMat = new T.MeshStandardMaterial({ map: plateTex, roughness: 0.34 })
+  const fPlate = new T.Mesh(new T.PlaneGeometry(0.45, 0.125), plateMat)
+  fPlate.position.set(4.369, 0.36, 0)
+  fPlate.rotation.y = Math.PI / 2
+  near.add(fPlate)
+  const rPlate = new T.Mesh(new T.PlaneGeometry(0.45, 0.125), plateMat)
+  rPlate.position.set(-4.294, 1.08, 0)
+  rPlate.rotation.y = -Math.PI / 2
+  near.add(rPlate)
 
   // Dedicated left/right amber turn & hazard blinkers at all 4 corners.
   const makeBlinkMat = () =>
@@ -364,30 +402,30 @@ function buildBusRig(template: T.Group, studentsTemplate: T.Group, state: BusSta
     })
   const leftBlinkMats: T.MeshStandardMaterial[] = []
   const rightBlinkMats: T.MeshStandardMaterial[] = []
-  for (const [bx, bz, isRight] of [
-    [2.34, 0.65, true], [-2.36, 0.65, true],
-    [2.34, -0.65, false], [-2.36, -0.65, false],
-  ] as [number, number, boolean][]) {
+  for (const [bx, by, bz, isRight] of [
+    [4.30, 0.58, 1.06, true], [-4.29, 0.82, 1.02, true],
+    [4.30, 0.58, -1.06, false], [-4.29, 0.82, -1.02, false],
+  ] as [number, number, number, boolean][]) {
     const bm = makeBlinkMat()
-    const lamp = new T.Mesh(new T.BoxGeometry(0.06, 0.08, 0.14), bm)
-    lamp.position.set(bx, 0.68, bz)
+    const lamp = new T.Mesh(new T.BoxGeometry(0.035, 0.085, 0.12), bm)
+    lamp.position.set(bx, by, bz)
     near.add(lamp)
     ;(isRight ? rightBlinkMats : leftBlinkMats).push(bm)
   }
 
-  // Real rigged driver holding the steering wheel!
-  const driver = makeSeatedActor(studentsTemplate, 10 + index * 3, [
-    new T.Vector3(-0.16, 1.16, 0.30),
-    new T.Vector3(0.16, 1.16, 0.30),
+  // Real rigged driver seated in cockpit holding the steering wheel!
+  const driver = makeSeatedActor(studentsTemplate, 10 + index * 3, 0.85, [
+    new T.Vector3(-0.17, 1.18, 0.42),
+    new T.Vector3(0.17, 1.18, 0.42),
   ])
-  driver.actor.root.position.set(1.06, 0, -0.33)
+  driver.actor.root.position.set(2.98, 0, -0.56)
   driver.actor.root.rotation.y = Math.PI / 2
   near.add(driver.actor.root)
 
-  // Real randomized rigged seated passengers visible through Shuttle_Glass.
-  const paxActors: SeatedRig[] = SEAT_LOCAL_POS.map(([sx, , sz], k) => {
-    const sr = makeSeatedActor(studentsTemplate, randomStudentId(index * 11 + k))
-    sr.actor.root.position.set(sx - 0.12, 0, sz)
+  // Real randomized rigged seated passengers visible through CampusBus_Glass.
+  const paxActors: SeatedRig[] = SEAT_LOCAL_POS.map(([sx, sy, sz], k) => {
+    const sr = makeSeatedActor(studentsTemplate, randomStudentId(index * 11 + k), sy)
+    sr.actor.root.position.set(sx - 0.04, 0, sz)
     sr.actor.root.rotation.y = Math.PI / 2
     sr.actor.root.visible = k < state.passengers
     near.add(sr.actor.root)
@@ -395,8 +433,8 @@ function buildBusRig(template: T.Group, studentsTemplate: T.Group, state: BusSta
   })
 
   // Player-seated proxy (visible in exterior chase view while riding).
-  const playerProxy = makeSeatedActor(studentsTemplate, 5)
-  playerProxy.actor.root.position.set(SEAT_LOCAL_POS[0][0] - 0.12, 0, SEAT_LOCAL_POS[0][2])
+  const playerProxy = makeSeatedActor(studentsTemplate, 5, SEAT_LOCAL_POS[5][1])
+  playerProxy.actor.root.position.set(SEAT_LOCAL_POS[5][0] - 0.04, 0, SEAT_LOCAL_POS[5][2])
   playerProxy.actor.root.rotation.y = Math.PI / 2
   playerProxy.actor.root.visible = false
   near.add(playerProxy.actor.root)
@@ -474,7 +512,7 @@ export async function installCampusBuses(
 
   if (typeof self !== 'undefined') {
     const [asset, stAsset] = await Promise.all([
-      loader.loadAsync('/veh/Shuttle.glb'),
+      loader.loadAsync('/veh/CampusBus.glb'),
       studentsTemplate ? Promise.resolve(null) : loader.loadAsync('/npc/Students.glb'),
       loadCast(),
     ])
@@ -493,8 +531,9 @@ export async function installCampusBuses(
   const nearOpenBus = (x: number, z: number) => {
     for (const b of buses) {
       if (b.phase !== 'opening' && b.phase !== 'boarding') continue
-      const d = busDoorWorldPoint(b, 1.35)
-      if (Math.hypot(x - d.x, z - d.z) <= 4.3) return b
+      const df = busDoorWorldPoint(b, 1.75, 'front')
+      const dr = busDoorWorldPoint(b, 1.75, 'rear')
+      if (Math.hypot(x - df.x, z - df.z) <= 3.6 || Math.hypot(x - dr.x, z - dr.z) <= 3.6) return b
     }
     return null
   }
@@ -514,7 +553,7 @@ export async function installCampusBuses(
   const spawnWalker = (mode: 'board' | 'alight', bus: BusState, stopIndex: number) => {
     if (walkers.length > 10 || !studentsTemplate || typeof self === 'undefined') return
     const st = stops[stopIndex].def
-    const door = busDoorWorldPoint(bus, 0.9)
+    const door = busDoorWorldPoint(bus, 1.45, mode === 'alight' ? 'rear' : 'front')
     const plat = stopWorldPoint(st, st.shelterOffset - 0.35, (Math.random() - 0.5) * 2.2)
     const actor = classmate(randomStudentId(stopIndex * 7 + walkers.length), studentsTemplate, false)
     const start = mode === 'alight' ? door : plat
@@ -555,7 +594,7 @@ export async function installCampusBuses(
       const riding = findBus(playerState.ridingBusId)
       if (riding) {
         if (riding.phase === 'opening' || riding.phase === 'boarding') {
-          const exit = busDoorWorldPoint(riding, 1.85)
+          const exit = busDoorWorldPoint(riding, 2.08, 'rear')
           playerState.ridingBusId = null
           playerState.requestedStopId = null
           const outYaw = Math.atan2(-riding.fz, riding.fx) - Math.PI / 2
@@ -597,8 +636,11 @@ export async function installCampusBuses(
       if (!playerState.ridingBusId) {
         for (const b of buses) {
           if (b.phase === 'boarding' || b.phase === 'closing') {
-            const d = busDoorWorldPoint(b, 1.0)
-            if (Math.hypot(px - d.x, pz - d.z) < 1.15) playerState.doorwayOccupied = true
+            const df = busDoorWorldPoint(b, 1.45, 'front')
+            const dr = busDoorWorldPoint(b, 1.45, 'rear')
+            if (Math.hypot(px - df.x, pz - df.z) < 1.25 || Math.hypot(px - dr.x, pz - dr.z) < 1.25) {
+              playerState.doorwayOccupied = true
+            }
           }
         }
       }
@@ -649,10 +691,10 @@ export async function installCampusBuses(
         const b = rig.state
         const c = Math.cos(b.yaw), s = Math.sin(b.yaw)
         const sampleW = (lx: number, lz: number) => ground(b.x + lx * c + lz * s, b.z - lx * s + lz * c)
-        const fl = sampleW(1.55, -0.65), fr = sampleW(1.55, 0.65)
-        const rl = sampleW(-1.55, -0.65), rr = sampleW(-1.55, 0.65)
-        const targetPitch = Math.atan((fl + fr - rl - rr) / 6.2) - Math.max(-0.025, Math.min(0.025, b.accel * 0.004))
-        const targetRoll = Math.atan((fl + rl - fr - rr) / 2.6)
+        const fl = sampleW(2.15, -1.01), fr = sampleW(2.15, 1.01)
+        const rl = sampleW(-2.15, -1.01), rr = sampleW(-2.15, 1.01)
+        const targetPitch = Math.atan((fl + fr - rl - rr) / 8.6) - Math.max(-0.02, Math.min(0.02, b.accel * 0.003))
+        const targetRoll = Math.atan((fl + rl - fr - rr) / 4.04)
         rig.pitch += (targetPitch - rig.pitch) * Math.min(1, dt * 10)
         rig.roll += (targetRoll - rig.roll) * Math.min(1, dt * 10)
 
@@ -665,8 +707,11 @@ export async function installCampusBuses(
         for (const w of rig.wheels) w.rotation.z = spin
 
         if (Math.abs(b.doorOpen - rig.lastDoorUpdate) > 1e-3) {
-          const ang = -b.doorOpen * (Math.PI * 0.48)
-          for (const h of rig.hinges) h.rotation.y = ang
+          const ang = b.doorOpen * (Math.PI * 0.44)
+          rig.hinges.forEach((h, hi) => {
+            // Hinge_1/3 (front leaf) rotate +ang outward; Hinge_2/4 (rear leaf) rotate -ang outward.
+            h.rotation.y = hi % 2 === 0 ? ang : -ang
+          })
           rig.lastDoorUpdate = b.doorOpen
         }
 
@@ -690,7 +735,7 @@ export async function installCampusBuses(
         rig.playerProxy.actor.root.visible = isPlayerHere && camMode === 'exterior'
         const npcPax = Math.max(0, b.passengers - (isPlayerHere ? 1 : 0))
         rig.paxActors.forEach((sr, k) => {
-          sr.actor.root.visible = isPlayerHere ? k > 0 && k <= npcPax : k < npcPax
+          sr.actor.root.visible = isPlayerHere ? k !== 5 && k <= npcPax : k < npcPax
         })
 
         // Pose real seated driver & passengers when close enough to see inside windows.
@@ -800,7 +845,7 @@ export async function installCampusBuses(
       if (!rig) return false
       const b = rig.state
       if (camMode === 'interior') {
-        const eyeLocal = new T.Vector3(0.56, 1.66, 0.42)
+        const eyeLocal = new T.Vector3(1.45, 1.95, 0.48)
         rig.root.updateMatrixWorld(true)
         const eye = eyeLocal.applyMatrix4(rig.root.matrixWorld)
         cam.position.copy(eye)
@@ -812,15 +857,15 @@ export async function installCampusBuses(
         cam.lookAt(eye.clone().add(dir))
       } else {
         const back = new T.Vector3(-b.fx, 0, -b.fz)
-        const dist = 8.4
+        const dist = 12.6
         const pos = new T.Vector3(
           rig.root.position.x + back.x * dist,
-          rig.root.position.y + 3.45 - Math.sin(pitch) * 1.4,
+          rig.root.position.y + 4.35 - Math.sin(pitch) * 1.6,
           rig.root.position.z + back.z * dist,
         )
-        pos.y = Math.max(pos.y, floorFn(pos.x, pos.z) + 0.5)
+        pos.y = Math.max(pos.y, floorFn(pos.x, pos.z) + 0.6)
         cam.position.copy(pos)
-        cam.lookAt(rig.root.position.x + b.fx * 1.8, rig.root.position.y + 1.35, rig.root.position.z + b.fz * 1.8)
+        cam.lookAt(rig.root.position.x + b.fx * 1.6, rig.root.position.y + 1.85, rig.root.position.z + b.fz * 1.6)
       }
       return true
     },
@@ -834,7 +879,7 @@ export async function installCampusBuses(
           const dx = qx - b.x, dz = qz - b.z
           const localX = dx * b.fx + dz * b.fz
           const localZ = -dx * b.fz + dz * b.fx
-          const p = Math.min(2.4 + r - Math.abs(localX), 0.92 + r - Math.abs(localZ))
+          const p = Math.min(4.28 + r - Math.abs(localX), 1.23 + r - Math.abs(localZ))
           if (p > best) best = p
         }
         for (const sv of stopVisuals) {

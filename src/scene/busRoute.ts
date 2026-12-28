@@ -119,15 +119,15 @@ export type YieldObstacle = {
   label: string
 }
 
-export const BUS_MAX_SPEED = 8.4 // ~30 km/h campus shuttle limit
-export const BUS_APPROACH_DIST = 34
+export const BUS_MAX_SPEED = 8.4 // ~30 km/h campus transit bus limit
+export const BUS_APPROACH_DIST = 36
 export const BUS_MIN_DWELL = 4.5
 export const BUS_MAX_DWELL = 12.5
 export const BUS_OPEN_TIME = 0.72
 export const BUS_CLOSE_TIME = 0.85
-export const BUS_WHEELBASE = 3.1
-export const BUS_WHEEL_RADIUS = 0.285
-export const BUS_CAPACITY = 11
+export const BUS_WHEELBASE = 4.3
+export const BUS_WHEEL_RADIUS = 0.45
+export const BUS_CAPACITY = 24
 
 // Ordered clockwise Nanqiang Line 1 segments from src/scene/xiangan.json (right-hand drive).
 const LOOP_SEGMENTS: [number, boolean][] = [
@@ -160,17 +160,17 @@ type RawVertex = { x: number; z: number; width: number }
 
 function laneOffsetForWidth(width: number, x: number, z: number) {
   // On wide Jingxian Rd, stay strictly right of npcCrossing cars (x = ±2.81).
-  if (Math.abs(x) < 1 && z < -8 && z > -324 && width >= 12) return 4.75
+  if (Math.abs(x) < 1 && z < -8 && z > -324 && width >= 12) return 4.9
   if (width >= 10) return 2.55
   if (width >= 9) return 2.25
   return 1.95
 }
 
 function bayOffsetForWidth(width: number, x: number, z: number) {
-  if (Math.abs(x) < 1 && z < -8 && z > -324 && width >= 12) return 5.15
+  if (Math.abs(x) < 1 && z < -8 && z > -324 && width >= 12) return 5.05
   if (width >= 10) return 3.65
   if (width >= 9) return 3.25
-  return 2.75
+  return 2.55
 }
 
 function buildRoute(): { points: RoutePoint[]; length: number; stops: BusStopDef[] } {
@@ -468,12 +468,13 @@ export function stopWorldPoint(stop: BusStopDef, lateral = stop.shelterOffset, a
   }
 }
 
-export function busDoorWorldPoint(bus: BusState, outDist = 1.45) {
+export function busDoorWorldPoint(bus: BusState, outDist = 1.86, door: 'front' | 'rear' | 'mid' = 'mid') {
   const rx = -bus.fz, rz = bus.fx
-  // Midpoint between Door 1 and Door 2 on the right (+local Z) side.
+  // Front boarding door x=+3.27, rear alighting door x=-0.10 on right (+local Z) curb.
+  const lx = door === 'front' ? 3.27 : door === 'rear' ? -0.1 : 1.58
   return {
-    x: bus.x + bus.fx * 0.15 + rx * outDist,
-    z: bus.z + bus.fz * 0.15 + rz * outDist,
+    x: bus.x + bus.fx * lx + rx * outDist,
+    z: bus.z + bus.fz * lx + rz * outDist,
   }
 }
 
@@ -564,8 +565,8 @@ export function stepBusSystem(
       const dz = obs.z - bus.z
       const ahead = dx * bus.fx + dz * bus.fz
       const lat = Math.abs(-dx * bus.fz + dz * bus.fx)
-      if (ahead > 1.2 && ahead < 16 && lat < 1.15 + obs.radius) {
-        const clearance = ahead - (2.4 + obs.radius)
+      if (ahead > 2.0 && ahead < 19 && lat < 1.42 + obs.radius) {
+        const clearance = ahead - (4.35 + obs.radius)
         if (clearance < yieldDist) {
           yieldDist = clearance
           yieldWhy = obs.label
@@ -575,8 +576,8 @@ export function stepBusSystem(
     for (const other of buses) {
       if (other === bus) continue
       const gap = forwardDist(bus.s, other.s, length)
-      if (gap > 0 && gap < 18) {
-        const clearance = gap - 7.5
+      if (gap > 0 && gap < 22) {
+        const clearance = gap - 12.2
         if (clearance < yieldDist) {
           yieldDist = clearance
           yieldWhy = '前车排队'
