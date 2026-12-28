@@ -807,7 +807,10 @@ function frame(dt: number) {
   pedestrian.root.position.set(walker.x, level(walker.x,crossingZ), crossingZ);
   pedestrian.root.rotation.y = walker.direction * pi / 2;
   const bumpSpeed = p.ride ? Math.abs(speed) : Math.max(footSpeed, key("ShiftLeft") && (forward !== 0 || side !== 0) ? 3.5 : 0);
-  campusLife.update(t,dt,p.mode,p.x,p.z,p.ride ? mountedUsers : movingUsers,cars,bumpSpeed);
+  const busBoxes = campusBuses.buses.map((b) => ({
+    x: b.x, z: b.z, fx: b.fx, fz: b.fz, halfLen: 4.35, halfWid: 1.28,
+  }));
+  campusLife.update(t,dt,p.mode,p.x,p.z,p.ride ? mountedUsers : movingUsers,cars,bumpSpeed,busBoxes);
   if (campusLife.bumpToast) say(campusLife.bumpToast);
   cars.forEach((c, i) => {
     const dir = i ? 1 : -1, x = c.position.x, z = c.position.z;
@@ -850,6 +853,7 @@ function frame(dt: number) {
       { x: walker.x, z: crossingZ, radius: 0.48, label: "行人" },
       { x: p.x, z: p.z, radius: p.ride ? 0.55 : 0.43, label: "玩家" },
       ...cars.map((c) => ({ x: c.position.x, z: c.position.z, radius: 1.05, label: "车辆" })),
+      ...campusLife.traffic.map((r) => ({ x: r.position.x, z: r.position.z, radius: 0.58, label: "骑行同学" })),
     ],
     Boolean(hud.hidden),
   );

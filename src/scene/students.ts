@@ -8,6 +8,7 @@ import { sportsMounted } from './sportsSite'
 import { axleOffsets, bumpHeight } from './surface_physics'
 import {
   advanceRiders,
+  type BusBox,
   commuter,
   dribbleHeight,
   footprint,
@@ -498,9 +499,10 @@ export async function students() {
     users: RoadUser[],
     cars: TrafficCar[],
     playerSpeed = 0,
+    buses: BusBox[] = [],
   ) {
     pendingToast = ''
-    advanceRiders(traffic, dt, users, cars, mode === 1)
+    advanceRiders(traffic, dt, users, cars, mode === 1, buses)
     for (const r of riders) ride(r, t, mode, x, z)
     for (const group of groups)
       group.forEach((p, i) =>

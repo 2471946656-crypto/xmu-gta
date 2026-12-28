@@ -11,6 +11,7 @@ export const VEHICLE_URLS = [
 type LoadedVehicle = {
   root: T.Group
   wheels: T.Object3D[]
+  spinWheels: boolean
   radius: number
   halfWheelbase: number
   lights: { mat: T.MeshStandardMaterial; role: 'hl' | 'drl' | 'tl' | 'sign' }[]
@@ -23,10 +24,25 @@ function buildEntry(scene: T.Group): LoadedVehicle {
   if (Number.isFinite(box.min.y)) scene.position.y -= box.min.y
 
   const wheels: T.Object3D[] = []
+  let spinWheels = true
   let frontZ = 1.39, rearZ = -1.39, radius = 0.34
+  const tmpSize = new T.Vector3()
   for (const name of ['wheel_FL', 'wheel_FR', 'wheel_RL', 'wheel_RR']) {
     const w = scene.getObjectByName(name)
     if (!w) continue
+    // Freeze wheels whose segmented mesh includes oval/fender geometry so spinning cannot clip bumpers.
+    if (w instanceof T.Mesh && w.geometry) {
+      w.geometry.computeBoundingBox()
+      const bb = w.geometry.boundingBox
+      if (bb) {
+        bb.getSize(tmpSize)
+        const minR = Math.min(tmpSize.y, tmpSize.z)
+        const maxR = Math.max(tmpSize.y, tmpSize.z)
+        if (minR > 0.05 && maxR / minR > 1.05) spinWheels = false
+      }
+      const wm = Array.isArray(w.material) ? w.material : [w.material]
+      if (wm.some((m) => m.name === 'mat_taxi_body')) spinWheels = false
+    }
     wheels.push(w)
     if (name === 'wheel_FL') {
       frontZ = Math.abs(w.position.z) || frontZ
@@ -71,6 +87,7 @@ function buildEntry(scene: T.Group): LoadedVehicle {
   return {
     root: scene,
     wheels,
+    spinWheels,
     radius,
     halfWheelbase: Math.max(0.9, Math.min(1.6, (frontZ - rearZ) * 0.5)),
     lights,
@@ -149,7 +166,7 @@ export async function installRoadVehicles(cars: T.Object3D[]): Promise<TrafficFl
 
         const active = list[laneActive[lane]]
         const speed = c.userData.speed || 0
-        if (speed > 0 && dt > 0) {
+        if (active.spinWheels && speed > 0 && dt > 0) {
           const spin = (speed * dt) / active.radius
           for (const w of active.wheels) w.rotation.x += spin
         }

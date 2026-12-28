@@ -78,3 +78,24 @@ test('wet roads reduce cruising speed without changing the route', () => {
   assert.ok(wet[0].rolled < dry[0].rolled)
   assert.equal(wet[0].position.x, dry[0].position.x)
 })
+
+test('cyclists brake cleanly behind a stopped campus bus without clipping inside', () => {
+  const rider = commuter(0, 1)
+  // Place rider ~8 m behind a stopped northbound bus at East Gate (x=5.05, z=-28).
+  const startDist = 14
+  rider.distance = startDist
+  rider.position = road.at(startDist)
+  const busPos = road.at(startDist + 12)
+  const bus = { x: busPos.x, z: busPos.z, fx: Math.sin(busPos.yaw), fz: Math.cos(busPos.yaw), halfLen: 4.35, halfWid: 1.28 }
+  for (let i = 0; i < 160; i++) {
+    advanceRiders([rider], 0.05, [], [], false, [bus])
+    const dx = rider.position.x - bus.x
+    const dz = rider.position.z - bus.z
+    const localX = dx * bus.fx + dz * bus.fz
+    const localZ = -dx * bus.fz + dz * bus.fx
+    const inside = Math.abs(localX) < 4.25 && Math.abs(localZ) < 1.21
+    assert.equal(inside, false, `cyclist clipped into bus at step ${i}: local=(${localX.toFixed(2)}, ${localZ.toFixed(2)})`)
+  }
+  assert.equal(rider.speed, 0)
+  assert.ok(rider.braking)
+})

@@ -29,6 +29,7 @@ export type Path = ReturnType<typeof circuit>
 type Point = { x: number; z: number }
 export type RoadUser = { position: Point }
 export type TrafficCar = RoadUser & { userData: { speed?: number } }
+export type BusBox = { x: number; z: number; fx: number; fz: number; halfLen: number; halfWid: number }
 
 // Keep the same forward order even across the origin of the closed route.
 export function gapAhead(path: Path, from: number, to: number) {
@@ -60,6 +61,7 @@ export function advanceRiders(
   users: RoadUser[],
   cars: TrafficCar[],
   wet: boolean,
+  buses: BusBox[] = [],
 ) {
   for (const [i, v] of riders.entries()) {
     const ahead = gapAhead(road, v.distance, riders[(i + 1) % riders.length].distance)
@@ -91,6 +93,19 @@ export function advanceRiders(
         })
       ) {
         room = Math.min(room, span - 1.1)
+        break
+      }
+      // Never ride into or through a stopped/moving campus bus body.
+      if (
+        buses.some((b) => {
+          const dx = p.x - b.x
+          const dz = p.z - b.z
+          const localX = dx * b.fx + dz * b.fz
+          const localZ = -dx * b.fz + dz * b.fx
+          return Math.abs(localX) < b.halfLen + 0.65 && Math.abs(localZ) < b.halfWid + 0.55
+        })
+      ) {
+        room = Math.min(room, Math.max(0, span - 1.2))
         break
       }
     }
