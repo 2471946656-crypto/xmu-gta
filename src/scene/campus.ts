@@ -120,12 +120,14 @@ function glazing(m:T.MeshStandardMaterial) {
 
 
 type Plot = {pad:[number,number], bounds:[number,number,number,number]}
+const {east:labEast,foyerWest,north:shortWing,south:longWing}=south.lab4
+const labBounds:Plot['bounds']=[longWing.minX,shortWing.maxX,-longWing.west,-labEast]
 // Plan coordinates match Blender at grade +0.14. Each plot moves rigidly with
 // its own terrain sample. This avoids skewing roof ridges across a sloping drive.
 export const campusParcels:Record<string,Plot>={
  E05:{pad:[-43,-82], bounds:[-55,-33,-139,-36]},
  E05R:{pad:[-43,-82],bounds:[-79,-59,-139,-104]},
- E04:{pad:[-43,-82], bounds:[-134,-84,-139,-36]},
+ E04:{pad:[-43,-82], bounds:labBounds},
  HMC:{pad:[-53,-190],bounds:[-110,-35,-212,-180]},
  HMA:{pad:[-64,-264],bounds:[-55,-35,-310,-238]},
  HMB:{pad:[-64,-264],bounds:[-110,-90,-310,-252]},
@@ -190,7 +192,11 @@ export function clearSouthOverlap(p:Traveller){
   }
   if(!blocked(x,z,true))return
   // Search outwards from the old centre, retaining the original heading.
-  for(let r=.25;r<=5;r+=.25)for(let i=0;i<16;i++){
+  // A pre-alignment save can be over six metres inside the new west
+  // return. A cold load can also mount a whole wing around the player.
+  const [l,h,a,b]=labBounds
+  const limit=x>=l-1&&x<=h+1&&z>=a-1&&z<=b+1?20:5
+  for(let r=.25;r<=limit;r+=.25)for(let i=0;i<16;i++){
    const u=x+r*Math.cos(i*Math.PI/8),v=z+r*Math.sin(i*Math.PI/8)
    if(!blocked(u,v))return {x:u,z:v}
   }
@@ -222,13 +228,13 @@ function exterior(east:boolean){
 }
 
 function westCollisions(){
+ // The two wings share their east entrance but leave a six-metre court
+ // behind it. Use the same recoverable walls as the relocated rails.
+ const wing=(w:typeof shortWing)=>addition(w.minX-.47,w.maxX+.31,-w.west-.61,-labEast+.31)
  const remove=[
   exterior(false),
-  // Model the two wings and the enclosed link independently. The old
-  // envelope also covered the 7 m passage and most of the open court.
-  bounds(-105.47,-83.69,-97.61,-35.39),
-  bounds(-134.47,-111.69,-139.61,-35.39),
-  bounds(-112,-105,-52,-36),
+  wing(shortWing),wing(longWing),
+  addition(longWing.maxX,shortWing.minX,-foyerWest,-labEast),
   bounds(-79.31,-58.69,-139.61,-103.39),
   bounds(-110.21,-34.79,-212.31,-179.69),
   bounds(-110.5,-108.45,-213.3,-178.7),
@@ -316,6 +322,12 @@ class Frontage extends T.LOD{
  }
  override update(camera:T.Camera){
   const {x,y,z}=camera.position
+  // No. 4's longer wing now projects past the west end of No. 5. Keep
+  // it visible on the exposed side of the line joining their corners,
+  // allowing for the eaves and their upturned tips at the wall corners.
+  const front=campusParcels.E05.bounds[1],west=-138.2
+  const eave=2.5
+  const limit=west+(x-front)*(west+longWing.west+eave)/(front-longWing.maxX-eave)
   for(const node of this.parts){
    const name=node.name.replace(/^Detail_/,'').replace(/_LOD$/,'')
    let visible=true
@@ -323,7 +335,7 @@ class Frontage extends T.LOD{
    if(name==='E05_East')visible=z>-38.5||y>17
    if(name==='E05_West')visible=z<-136.5||y>17
    if(name.startsWith('E04_')||name.startsWith('E05R_')||name==='E05_Bridge')
-    visible=x< -32||y>17||z> -36.8||z< -138.2
+    visible=x< -32||y>17||z> -36.8||z<(name.startsWith('E04_')?limit:west)
    if(name==='HMC_South') visible=x< -105||y>13
    node.visible=visible
   }

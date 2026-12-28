@@ -1,9 +1,14 @@
 {
+  "lab4": {
+    "east": 42.55, "foyerWest": 58.5,
+    "north": {"minX": -105.6, "maxX": -84.2, "west": 103.8},
+    "south": {"minX": -134.7, "maxX": -111.6, "west": 143.9}
+  },
   "landings": {
-    "E04":      {"x":-84,    "west":69.55,   "axis":"N", "width":4.82},
-    "E04_Side": {"x":-112,   "west":87.5,    "axis":"N", "width":4.78},
+    "E04":      {"x":-84.2,  "west":76.2375, "axis":"N", "width":4.82},
+    "E04_Side": {"x":-111.6, "west":92.05,   "axis":"N", "width":4.78},
     "E05R":     {"x":-79,    "west":112.75,  "axis":"S", "width":4.55},
-    "E04_East": {"x":-108.5, "west":36,      "axis":"E", "width":6.22},
+    "E04_East": {"x":-109.45,"west":42.55,   "axis":"E", "width":8.80},
     "HMA":      {"x":-35,    "west":274,     "axis":"N", "width":6.72},
     "HMB":      {"x":-90,    "west":284.625, "axis":"N", "width":5.97},
     "HMS":      {"x":-127,   "west":233.8,   "axis":"N", "width":6.32},
@@ -15,7 +20,7 @@
   "links": {
     "E05_Bridge":   {"x":-84,  "west":44,  "length":29, "depth":4.93,  "pairs":4},
     "E05R_Joining": {"x":-59,  "west":124, "length":4,  "depth":4.8,   "pairs":2},
-    "E04_Backwalk": {"x":-112, "west":124, "length":33, "depth":4.573, "pairs":4},
+    "E04_Backwalk": {"x":-111.6, "west":124, "length":32.6, "depth":4.573, "pairs":4},
     "HMA_Bridge":   {"x":-90,  "west":260, "length":35, "depth":4.193, "pairs":4}
   },
   "beds": {

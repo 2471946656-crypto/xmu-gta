@@ -1,0 +1,58 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="510" viewBox="0 0 1200 510" role="img" aria-labelledby="title desc">
+  <title id="title">翔安 · 嘉庚创新实验室 4 号楼墙线校核</title>
+  <desc id="desc">北向上。旧楼向东偏，南北两翼西端与门厅后侧缺失。校准后 4 号楼墙线覆盖 OpenStreetMap 楼座的 99.98%，保留向西开口的内院。</desc>
+  <rect width="1200" height="510" fill="#f2f5f2"/>
+  <g font-family="Inter, Microsoft YaHei, Noto Sans CJK SC, sans-serif" fill="#153843">
+    <text x="36" y="47" font-size="29" font-weight="700" fill="#153843" text-anchor="start">嘉庚创新实验室 4 号楼</text>
+    <text x="1164" y="45" font-size="17" font-weight="500" fill="#486469" text-anchor="end">翔安校区   /   楼座对位   /   #77</text>
+    <rect x="37" y="73" width="23" height="14" rx="3" fill="#9cd4cc"/>
+    <text x="69" y="86" font-size="16" font-weight="400" fill="#153843" text-anchor="start">楼座重合</text>
+    <rect x="192" y="73" width="23" height="14" rx="3" fill="#f28e68"/>
+    <text x="224" y="86" font-size="16" font-weight="400" fill="#153843" text-anchor="start">未覆盖</text>
+    <rect x="326" y="73" width="23" height="14" rx="3" fill="#efd18d"/>
+    <text x="358" y="86" font-size="16" font-weight="400" fill="#153843" text-anchor="start">超出楼座</text>
+    <path d="M479 80 L512 80" stroke="#124457" stroke-width="2.2" stroke-dasharray="7 3"/>
+    <text x="523" y="86" font-size="16" font-weight="400" fill="#153843" text-anchor="start">OSM 外轮廓</text>
+    <text x="1164" y="86" font-size="16" font-weight="400" fill="#486469" text-anchor="end">按墙线投影  ·  不计出檐、连廊及台阶  ·  无缓冲区</text>
+    <rect x="32" y="111" width="556" height="340" rx="12" fill="white"/>
+    <text x="55" y="150" font-size="22" font-weight="700" fill="#153843" text-anchor="start">修复前</text>
+    <text x="565" y="150" font-size="21" font-weight="700" fill="#a84822" text-anchor="end">楼座覆盖率  88.61%</text>
+    <path d="M522.23 185.02 L283.52 185.02 L283.52 276.12 L480.62 276.12 L480.62 306.78 L99.56 306.78 L99.56 403.14 L521.80 403.14 Z" fill-rule="evenodd" fill="#9cd4cc" />
+    <path d="M311.55 406.21 L521.79 406.21 L521.80 403.14 L99.56 403.14 L99.56 306.78 L480.62 306.78 L480.62 276.12 L283.52 276.12 L283.52 185.02 L253.74 185.02 L253.74 278.75 L452.15 278.75 L452.15 305.03 L78.10 305.03 L78.10 406.21 Z" fill-rule="evenodd" fill="#f28e68" />
+    <path d="M550.70 403.14 L550.70 184.14 L550.70 184.14 L550.70 184.14 L283.52 184.14 L283.52 185.02 L522.23 185.02 L521.80 403.14 L550.70 403.14 L550.70 403.14 Z" fill-rule="evenodd" fill="#efd18d" />
+    <path d="M550.70 403.14 L550.70 403.14 L550.70 184.14 L550.70 184.14 L550.70 184.14 L283.52 184.14 L283.52 276.12 L480.62 276.12 L480.62 306.78 L99.56 306.78 L99.56 403.14 L550.70 403.14 Z" fill-rule="evenodd" fill="none" stroke="#4e8b85" stroke-width="1.2"/>
+    <path d="M78.10 406.21 L311.55 406.21 L521.79 406.21 L522.23 185.02 L253.74 185.02 L253.74 278.75 L452.15 278.75 L452.15 305.03 L78.10 305.03 Z" fill-rule="evenodd" fill="none" stroke="#124457" stroke-width="2.1" stroke-linejoin="round" stroke-dasharray="7 3"/>
+    <text x="84" y="201" font-size="15" font-weight="600" fill="#365961" text-anchor="middle">北</text>
+    <path d="M84 209 l-7 26 7 -5 7 5 Z" fill="#365961"/>
+    <path d="M70 277 L113.8 277" stroke="#365961" stroke-width="3" />
+    <text x="92" y="266" font-size="14" font-weight="500" fill="#365961" text-anchor="middle">10 m</text>
+    <text x="352" y="238" font-size="16" font-weight="600" fill="#214f57" text-anchor="middle">北翼</text>
+    <text x="240" y="363" font-size="16" font-weight="600" fill="#214f57" text-anchor="middle">南翼</text>
+    <text x="188" y="297" font-size="15" font-weight="500" fill="#486469" text-anchor="middle">内院</text>
+    <text x="502" y="295" font-size="16" font-weight="600" fill="#214f57" text-anchor="middle">东厅</text>
+    <text x="55" y="431" font-size="16" font-weight="500" fill="#153843" text-anchor="start">未覆盖 426.87 m²</text>
+    <text x="299" y="431" font-size="16" font-weight="500" fill="#153843" text-anchor="middle">超出 338.37 m²</text>
+    <text x="565" y="431" font-size="16" font-weight="500" fill="#153843" text-anchor="end">IoU  81.27%</text>
+    <rect x="612" y="111" width="556" height="340" rx="12" fill="white"/>
+    <text x="635" y="150" font-size="22" font-weight="700" fill="#153843" text-anchor="start">修复后</text>
+    <text x="1145" y="150" font-size="21" font-weight="700" fill="#17665f" text-anchor="end">楼座覆盖率  99.98%</text>
+    <path d="M1102.01 295.63 L1102.01 185.02 L833.74 185.02 L833.74 278.75 L1032.15 278.75 L1032.15 305.03 L658.10 305.03 L658.10 406.21 L1032.15 406.21 L1101.79 406.21 Z" fill-rule="evenodd" fill="#9cd4cc" />
+    <path d="M891.55 406.21 L1101.79 406.21 L1101.79 406.21 L1032.15 406.21 L658.10 406.21 L658.10 406.21 Z M1102.23 185.02 L1102.01 185.02 L1102.01 295.63 Z M833.74 185.02 L833.74 278.75 L833.74 278.75 L833.74 185.02 Z" fill-rule="evenodd" fill="#f28e68" />
+    <path d="M1102.01 406.21 L1102.01 295.63 L1101.79 406.21 Z M1102.01 185.01 L1032.15 185.01 L833.74 185.01 L833.74 185.02 L1102.01 185.02 Z M833.74 278.75 L1032.15 278.75 L1032.15 305.03 L658.10 305.03 L658.10 406.21 L658.10 406.21 L658.10 305.03 L1032.15 305.03 L1032.15 278.75 L833.74 278.75 Z" fill-rule="evenodd" fill="#efd18d" />
+    <path d="M1032.15 406.21 L1102.01 406.21 L1102.01 185.01 L1032.15 185.01 L833.74 185.01 L833.74 278.75 L1032.15 278.75 L1032.15 305.03 L658.10 305.03 L658.10 406.21 Z" fill-rule="evenodd" fill="none" stroke="#4e8b85" stroke-width="1.2"/>
+    <path d="M658.10 406.21 L891.55 406.21 L1101.79 406.21 L1102.23 185.02 L833.74 185.02 L833.74 278.75 L1032.15 278.75 L1032.15 305.03 L658.10 305.03 Z" fill-rule="evenodd" fill="none" stroke="#124457" stroke-width="2.1" stroke-linejoin="round" stroke-dasharray="7 3"/>
+    <text x="664" y="201" font-size="15" font-weight="600" fill="#365961" text-anchor="middle">北</text>
+    <path d="M664 209 l-7 26 7 -5 7 5 Z" fill="#365961"/>
+    <path d="M650 277 L693.8 277" stroke="#365961" stroke-width="3" />
+    <text x="672" y="266" font-size="14" font-weight="500" fill="#365961" text-anchor="middle">10 m</text>
+    <text x="932" y="238" font-size="16" font-weight="600" fill="#214f57" text-anchor="middle">北翼</text>
+    <text x="820" y="363" font-size="16" font-weight="600" fill="#214f57" text-anchor="middle">南翼</text>
+    <text x="768" y="297" font-size="15" font-weight="500" fill="#486469" text-anchor="middle">内院</text>
+    <text x="1082" y="295" font-size="16" font-weight="600" fill="#214f57" text-anchor="middle">东厅</text>
+    <text x="635" y="431" font-size="16" font-weight="500" fill="#153843" text-anchor="start">未覆盖 0.64 m²</text>
+    <text x="879" y="431" font-size="16" font-weight="500" fill="#153843" text-anchor="middle">超出 0.75 m²</text>
+    <text x="1145" y="431" font-size="16" font-weight="500" fill="#153843" text-anchor="end">IoU  99.96%</text>
+    <text x="36" y="487" font-size="15" font-weight="400" fill="#486469" text-anchor="start">CampusWest.glb   /   E04   ·   北向上，东向右</text>
+    <text x="1164" y="487" font-size="15" font-weight="400" fill="#486469" text-anchor="end">Way 947167726   ·   © OpenStreetMap contributors   ·   ODbL 1.0</text>
+  </g>
+</svg>

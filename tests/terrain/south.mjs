@@ -8,6 +8,66 @@ import {GLTFLoader} from 'three/examples/jsm/loaders/GLTFLoader.js'
 import {MeshoptDecoder} from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 
 const plan=JSON.parse(await readFile('src/scene/jingxianSouth.json','utf-8'))
+
+// Independent control points from OSM way 947167726, in game coordinates.
+// Use the packed district, including quantization and its parcel transform.
+function checkLabFour(world,obstacle,level){
+ const plot=world.getObjectByName('Jingxian_E04')
+ const roof=plot.getObjectByName('E04_Ridge')
+ // The three horizontal ceiling panels meet at the inside corners.
+ // Compare their area at the wall line, without counting the overhang.
+ let area=0
+ roof.traverse(o=>{
+  if(!o.isMesh||o.material.name!=='CampusCut')return
+  const {index,attributes:{position}}=o.geometry
+  const vertex=i=>new Vector3().fromBufferAttribute(position,index?index.getX(i):i).applyMatrix4(o.matrixWorld)
+  for(let i=0;i<(index?.count??position.count);i+=3){
+   const a=vertex(i),b=vertex(i+1),c=vertex(i+2)
+   if([a,b,c].every(v=>Math.abs(v.y-18.25)<.005))
+    area+=((b.x-a.x)*(c.z-a.z)-(b.z-a.z)*(c.x-a.x))/2
+  }
+ })
+ assert.ok(Math.abs(area-3747.635)<1,'lab footprint in m² '+area)
+ const up=new Raycaster(new Vector3(),new Vector3(0,1,0))
+ for(const [x,z] of [[-93,-101],[-123,-142],[-108.6,-56]]){
+  assert.equal(obstacle(x,z,.43),'建筑','missing lab wall '+[x,z])
+  assert.ok(Math.abs(level(x,z)+.38)<.002,'uneven lab pad '+[x,z])
+  up.ray.origin.set(x,1,z)
+  const hit=up.intersectObject(roof,true)[0]
+  assert.ok(hit&&Math.abs(hit.point.y-18.25)<.01,'missing lab soffit '+[x,z])
+ }
+ for(const [x,z] of [[-123,-38],[-108.6,-75],[-93,-108]]){
+  assert.equal(obstacle(x,z,.43),'','old envelope '+[x,z])
+  up.ray.origin.set(x,1,z)
+  assert.equal(up.intersectObject(roof,true).length,0,'roof across open ground '+[x,z])
+ }
+ // The old blocked end of the passage was see-through from the courtyard.
+ for(const [x,z,dir,wall] of [[-108.25,-68,1,-58.5],[-109.15,-37,-1,-42.55]]){
+  for(const y of [1.8,6.5,10.7,15]){
+   const ray=new Raycaster(new Vector3(x,y,z),new Vector3(0,0,dir),0,11)
+   const hit=ray.intersectObject(plot,true)[0]
+   assert.equal(hit?.object.material.name,'CampusGlass','missing glazing '+[x,y,z])
+   assert.ok(Math.abs(hit.point.z-wall)<.6)
+  }
+ }
+ // Follow the court past the side entry, under the backwalk and back out.
+ for(let z=-131;z<=-59.5;z+=.25){
+  assert.equal(obstacle(-108.6,z,.43),'','pedestrian '+z)
+  for(const d of [-.55,0,.55])assert.equal(obstacle(-108.6,z+d,.39),'','bike '+[z,d])
+ }
+ for(const x of [-109.03,-108.6,-108.17]){
+  const ray=new Raycaster(new Vector3(x,1,-131),new Vector3(0,0,1),0,71.5)
+  assert.equal(ray.intersectObject(plot,true).length,0,'mesh obstructs court '+x)
+ }
+ // The end of the long wing can be seen past No. 5 from the north.
+ const frontage=plot.parent.children.find(o=>o.name==='Jingxian sight lines')
+ const side=plot.getObjectByName('E04_Side_Court')
+ for(const [z,visible] of [[-80,false],[-137.9,true]]){
+  frontage.update({position:new Vector3(0,1.7,z)})
+  assert.equal(side.visible,visible,'lab sight line '+z)
+ }
+}
+
 const server=await createServer({
  configFile:false,server:{middlewareMode:true,hmr:false,watch:null},
  optimizeDeps:{noDiscovery:true},
@@ -104,11 +164,18 @@ try{
     assert.equal(obstacle(x+1.2,-w,.43),'')
    }
   }
-  for(const [x,z] of [[-108,-72],[-91,-118],[-92,-136],[-106,-103],[-60,-64]])
+  checkLabFour(world,obstacle,level)
+  for(const [x,z] of [[-108,-72],[-91,-118],[-92,-136],[-60,-64]])
    assert.equal(obstacle(x,z,.43),'','courtyard blocked '+[x,z])
-  for(const w of walls.filter(w=>w.recoverOnLoad))for(const ride of [true,false])for(let i=0;i<8;i++){
+  // The old clear point (-106,-103) now touches the short wing's corner.
+  // Exercise old saves on it and within each newly covered strip.
+  const saves=[[-106,-103],[-93,-101],[-123,-142],[-108.6,-56]]
+  for(const [x,z] of saves)assert.equal(obstacle(x,z,.43),'建筑')
+  for(const w of walls.filter(w=>w.recoverOnLoad)){
    const x=(w.l+w.r)/2,z=(w.a+w.b)/2
-   if(obstacle(x,z,.43,0,'restore'))continue // existing building envelope
+   if(!obstacle(x,z,.43,0,'restore'))saves.push([x,z])
+  }
+  for(const [x,z] of saves)for(const ride of [true,false])for(let i=0;i<8;i++){
    const p={x,z,bx:x,bz:z,ba:i*Math.PI/8,ride}
    restored++
    assert.equal(obstacle(p.x,p.z,.43,0,'restore'),'')

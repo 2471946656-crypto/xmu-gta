@@ -1,5 +1,5 @@
 """From root, tools/slot blender -b -t 3 --disable-autoexec --python-exit-code 1
--P tests/arch/south_render.py. Optional: -- front detail oblique rear
+-P tests/arch/south_render.py. Optional: -- front detail oblique rear, or -- lab4
 """
 from pathlib import Path
 import sys
@@ -88,10 +88,30 @@ views = [
     ('rear',(-75,78,4.22),(-55,56.5,6.44),23),
 ]
 select=sys.argv[sys.argv.index('--')+1:] if '--' in sys.argv else []
+if 'lab4' in select:
+    select=[]
+    # Keep the neighbouring buildings and the No. 5 links in the scene.
+    views=[
+        ('lab4-front',(-109.45,-29,11),(-109.45,43,10.4),41),
+        ('lab4-detail',(-98,23,3.8),(-110,42,6.1),28),
+        ('lab4-oblique',(-200,-3,87),(-107,87,7.4),32),
+        ('lab4-rear',(-91,216,78),(-110,94,6.6),32),
+        ('lab4-court',(-108.6,79,4),(-108.6,58.5,7.3),19),
+    ]
+    scene.render.image_settings.file_format='JPEG'
+    scene.render.image_settings.quality=94
 for name,eye,at,lens in views:
     if select and name not in select:
         continue
-    sun.rotation_euler=Vector((.65 if name=='rear' else -.61,.58,-1)).to_track_quat('-Z','Y').to_euler()
+    direction=(.65 if name=='rear' else -.61,.58,-1)
+    if name.startswith('lab4-'):
+        direction=(.46,-.8 if name=='lab4-rear' else .86,-1)
+    if name=='lab4-court':
+        # A low western sun reaches the glazing down the narrow court.
+        direction=(.018,-1.48,-1)
+        nodes['Background'].inputs[1].default_value=2.75
+        scene.view_settings.exposure=.8
+    sun.rotation_euler=Vector(direction).to_track_quat('-Z','Y').to_euler()
     cam.location=eye
     cam.rotation_euler=(Vector(at)-Vector(eye)).to_track_quat('-Z','Y').to_euler()
     cam.data.type='PERSP' if lens else 'ORTHO'
@@ -99,5 +119,7 @@ for name,eye,at,lens in views:
         cam.data.lens=lens
     else:
         cam.data.ortho_scale=203
-    scene.render.filepath=str(output / f'blender-{name}.png')
+    ext='jpg' if name.startswith('lab4-') else 'png'
+    scene.render.filepath=str(output / f'blender-{name}.{ext}')
     b.ops.render.render(write_still=True)
+    assert str(root).encode() not in Path(scene.render.filepath).read_bytes()
