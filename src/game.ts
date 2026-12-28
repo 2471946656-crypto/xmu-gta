@@ -10,7 +10,8 @@ import { ViewBudget, detectViewHints } from "./scene/viewBudget";
 import { updateTerrain } from "./scene/landscape";
 import { createCrossing, crossingZ, stepTraffic } from "./scene/npcCrossing";
 import { wheel, bumpHeight, axleOffsets } from "./scene/surface_physics";
-import { jingxianKit, jingxianKitPrefix } from "./scene/kit";
+import { jingxianKit, jingxianKitPrefix, scatterKit } from "./scene/kit";
+import { buildJingxianFoliage } from "./scene/jingxianFoliage";
 import { contact, travel } from "./sound";
 import * as T from "three";
 import {
@@ -304,6 +305,8 @@ function clearKitOverlap() {
   else if (!p.ride && inside(p.x, p.z, .43)) p.x = -10.6;
 }
 void jingxianKit().then(clearKitOverlap).catch(error => console.warn("Failed to load XmuKit", error));
+void scatterKit(buildJingxianFoliage(), level, { recoverOnLoad: true, tagPrefix: "Kit_Foliage_" })
+  .catch(error => console.warn("Failed to load Jingxian foliage", error));
 let sorting: Awaited<ReturnType<typeof installSorting>> | undefined;
 void installSorting().then(asset => { sorting=asset; clearKitOverlap(); }).catch(error => console.warn("Failed to load sorting stations",error));
 function load() {

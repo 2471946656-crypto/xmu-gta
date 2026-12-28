@@ -5,7 +5,7 @@ import { elevation } from './terrain'
 import { bounds, level } from './site'
 import { moduleWidth, registerSpeedBump } from './surface_physics'
 
-type Placement = { name: string; x: number; z: number; heading?: number }
+type Placement = { name: string; x: number; z: number; heading?: number; scale?: number; tint?: number }
 export const jingxianKitPrefix = 'Kit_Jingxian_'
 Object.assign(normalSurfaces, {
   KitBark: ['bark', 1, 1, 0.6],
@@ -36,7 +36,7 @@ export async function scatterKit(
   const clean: (() => void)[] = []
   const meshes = new Set<T.BufferGeometry>(),
     materials = new Set<T.MeshStandardMaterial>()
-  const batches = new Map<T.Mesh, T.Matrix4[]>()
+  const batches = new Map<T.Mesh, { matrices: T.Matrix4[]; tints: (number | undefined)[] }>()
   const dispose = () => {
     root.removeFromParent()
     while (clean.length) clean.pop()!()
@@ -61,12 +61,15 @@ export async function scatterKit(
         m.transparent = false
       }
     prepare(scene)
-    for (const { name, x, z, heading = 0 } of items) {
+    for (const { name, x, z, heading = 0, scale = 1, tint } of items) {
       const model = scene.children.find((o) => o.name === name)
       const y = ground(x, z)
-      if (!model || ![x, y, z, heading].every(Number.isFinite))
+      if (!model || ![x, y, z, heading, scale].every(Number.isFinite) || scale <= 0)
         throw Error('Invalid kit placement: ' + name)
-      const matrix = new T.Matrix4().makeRotationY(-heading).setPosition(x, y, z)
+      const matrix = new T.Matrix4()
+        .makeRotationY(-heading)
+        .scale(new T.Vector3(scale, scale, scale))
+        .setPosition(x, y, z)
       const c = Math.cos(heading),
         s = Math.sin(heading)
       if (name === 'Kit_SpeedBump') {
@@ -81,23 +84,31 @@ export async function scatterKit(
         clean.push(registerSpeedBump({ x, z, heading, width: moduleWidth }))
       } else if (name !== 'Kit_RoadSlab') {
         const [r, d, height] = solids[name] ?? [0.33, 0.33, 4]
-        const w = Math.abs(c) * r + Math.abs(s) * d,
-          h = Math.abs(s) * r + Math.abs(c) * d
+        const w = (Math.abs(c) * r + Math.abs(s) * d) * scale,
+          h = (Math.abs(s) * r + Math.abs(c) * d) * scale
         const tag = recovery ? name.replace(/^Kit_/, recovery.tagPrefix) : name
-        clean.push(bounds(x - w, x + w, z - h, z + h, height, tag, recovery))
+        clean.push(bounds(x - w, x + w, z - h, z + h, height * scale, tag, recovery))
       }
       model.traverse((o) => {
         if (!(o instanceof T.Mesh)) return
-        let list = batches.get(o)
-        if (!list) batches.set(o, (list = []))
-        list.push(new T.Matrix4().multiplyMatrices(matrix, o.matrixWorld))
+        let entry = batches.get(o)
+        if (!entry) batches.set(o, (entry = { matrices: [], tints: [] }))
+        entry.matrices.push(new T.Matrix4().multiplyMatrices(matrix, o.matrixWorld))
+        entry.tints.push(tint)
       })
     }
-    for (const [source, transforms] of batches) {
-      const mesh = new T.InstancedMesh(source.geometry, source.material, transforms.length)
+    for (const [source, { matrices, tints }] of batches) {
+      const mesh = new T.InstancedMesh(source.geometry, source.material, matrices.length)
       mesh.name = source.name
-      transforms.forEach((m, i) => mesh.setMatrixAt(i, m))
-      mesh.castShadow = mesh.receiveShadow = true
+      const hasTint = tints.some((v) => v !== undefined)
+      const white = new T.Color(0xffffff)
+      matrices.forEach((m, i) => {
+        mesh.setMatrixAt(i, m)
+        if (hasTint) mesh.setColorAt(i, tints[i] !== undefined ? new T.Color(tints[i]) : white)
+      })
+      if (mesh.instanceColor) mesh.instanceColor.needsUpdate = true
+      mesh.receiveShadow = true
+      mesh.castShadow = !source.name.startsWith('Kit_Shrub')
       mesh.computeBoundingSphere()
       root.add(mesh)
       clean.push(() => mesh.dispose())
