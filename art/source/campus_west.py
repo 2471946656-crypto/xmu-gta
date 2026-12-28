@@ -187,7 +187,7 @@ def reduced_lights(b,x,z,w,h,y=.35,n=4,frame=METAL,openings=True):
  for j in range(1,n):
   face(b,frame,x+w*(j/n-.5),y-.047,z,.079,h,.82)
  face(b,frame,x,y-.054,z+h*.62,w,.085,.84)
-def regular_wall(b,L,bays,kind,entry=None,secondary=False):
+def regular_wall(b,L,bays,kind,entry=None,secondary=False,gate=None):
  # Four stored floors, brickwork above a granite arcade. The side wing of #4
  # and the outlying laboratories have different structural pitches.
  H=18.16 if kind=='cream' else 17.42
@@ -198,7 +198,7 @@ def regular_wall(b,L,bays,kind,entry=None,secondary=False):
  panel(b,wall,0,L,4.86,H,.537,.91,.68)
  # Split the granite plinth at the doorway. A continuous sill would run
  # 306 mm above the top tread, straight across the door leaves.
- gate=4 if entry=='E05R' else bays//2
+ if gate is None:gate=4 if entry=='E05R' else bays//2
  ends=[(-.0945,L+.0945)]
  if entry:
   centre=pitch*(gate+.5)
@@ -304,24 +304,184 @@ def academic(label,origin,L,W,kind,bays,collection,secondary=False):
    ledge(b,CUT,x,y,h+3.997,.33,7.983,.193,.96)
   done()
 
+# OpenStreetMap way 947167726 in north/west metres. From the east the
+# project photograph shows three square bays either side of a glazed hall.
+def hall(b,width,front):
+ half=width/2
+ panel(b,STONE,-half,half,-2,5.03,.78,.54,.91)
+ if front:
+  clear=SOUTH_SITE['landings']['E04_East']['width']
+  threshold(b,'E04_East',0)
+  door(b,None,0,clear-.32,3.86,.52,.357)
+  for sign in [-1,1]:
+   for offset in [-.145,.145]:
+    x=sign*clear/4+offset
+    b.tube(CUT,(x,.32,1.14),(x,.32,2.04),.035,n=8)
+    for z in (1.18,2):ledge(b,METAL,x,.42,z,.045,.21,.051)
+   x=sign*(half+clear/2)*.5
+   rect(b,STONE,x,.62,2.42,half-clear/2,.694,4.89,.93)
+   rect(b,CUT,x,.21,.38,half-clear/2,.383,.76,.76)
+   rect(b,PLASTER,sign*(clear/2+.32),.2,2.43,.32,.426,4.87,.92)
+  panel(b,METAL,-clear/2,clear/2,4.18,4.72,.41,.8)
+ else:
+  # The old one-sided screen exposed the outside through the blocked
+  # end of the court. Give the return its own outward-facing glazing.
+  window(b,None,0,1.05,width-1.36,3.28,.37,6,depth=.32)
+  rect(b,CUT,0,.54,.991,width-.92,.666,.178,.95)
+  rect(b,STONE,0,.59,.352,width,.756,.74,.76)
+ panel(b,METAL,-half,half,4.82,18.65,.61,.71)
+ rect(b,CUT,0,.33,4.88,width,.693,.33,.94)
+ bays=3 if front else 1
+ pitch=width/bays
+ for i in range(bays):
+  x=-half+pitch*(i+.5)
+  for j in range(3):
+   z=5.06+4.33*j
+   room(b,x,.34,z,pitch-.14,4.25)
+   for k in range(1,6):
+    rect(b,METAL,x+pitch*(k/6-.5),.336,z+2.13,.062,.089,4.26,.77)
+   for h in (.98,3.19):
+    rect(b,ALLOY,x,.302,z+h,pitch,.123,.081,.94)
+   rect(b,PLASTER,x,.274,z-.02,pitch,.248,.142,.91)
+ for k in range(bays+1):
+  x=-half+k*pitch
+  rect(b,PLASTER,x,.391,11.63,.324,.416,13.41,.96)
+  if k in (0,bays):
+   rect(b,STONE,x,.449,2.418,.53,.653,4.836,.86)
+   rect(b,CUT,x,.337,11.649,.47,.51,13.403,.88)
+ rect(b,CUT,0,.328,18.29,width+.31,.58,.216,.94)
+
+def fourth_walls(plan):
+ n,s=plan['north'],plan['south']
+ east,court=plan['east'],plan['foyerWest']
+ # Stop both inner walls at the glazed return. The west end of the
+ # shorter wing leaves the path to the existing No. 5 bridge open.
+ for wing,key in [(n,'E04'),(s,'E04_Side')]:
+  lo,hi,w=wing['minX'],wing['maxX'],wing['west']
+  b,_,done=setpart(key+'_Court',(hi,east,.14),pi/2,SOUTH,False)
+  if wing is n:
+   regular_wall(b,w-east,10,'cream',key,True)
+   # Bearing for the existing E05_Bridge, whose deck ends at X = -84.
+   link=SOUTH_SITE['links']['E05_Bridge']
+   for z in (5.61,9.41,13.21):
+    ledge(b,CUT,link['west']-east+link['depth']/2,-.08,z-.032,
+          link['depth'],.93,.48,.84)
+  else:
+   b.tr=local((hi,court,.14),pi/2)
+   regular_wall(b,w-court,14,'cream',key,True,gate=5)
+  b.tr=local((lo,w,.14),-pi/2)
+  regular_wall(b,w-(court if wing is n else east),7 if wing is n else 17,
+               'cream',secondary=True)
+  b.tr=local((hi,w,.14),pi)
+  endplate(b,hi-lo,'cream')
+  done()
+
+ mid=(s['minX']+n['maxX'])/2
+ b,_,done=setpart('E04_Gallery',(mid,east,.14),0,SOUTH,False)
+ opening=14.5
+ hall(b,opening,True)
+ pitch=(n['maxX']-mid-opening/2)/3
+ for sign in (-1,1):
+  for i in range(3):
+   x=sign*(opening/2+(i+.5)*pitch)
+   panel(b,STONE,x-pitch/2,x+pitch/2,-2,4.94,.56,.54,.95)
+   panel(b,PLASTER,x-pitch/2,x+pitch/2,4.94,18.65,.54,1,.79)
+   window(b,None,x,.93,2.71,3.176,.26,4,depth=.31)
+   rect(b,CUT,x,.36,.85,3.16,.601,.185,.95)
+   for j in range(3):
+    z=5.65+4.22*j
+    window(b,None,x,z,2.94,2.58,.233,4,depth=.34)
+    rect(b,CUT,x,.371,z-.05,3.28,.512,.153,.95)
+    rect(b,BRICK,x,.39,z-.359,2.89,.362,.448,.99)
+  for i in range(4):
+   x=sign*(opening/2+i*pitch)
+   rect(b,STONE,x,.53,2.42,.95,.679,4.978,.91)
+   rect(b,PLASTER,x,.56,11.67,.94,.717,13.53,.92)
+   rect(b,BRICK,x,-.132,11.62,.162,.041,13.37,.92)
+  x=sign*(opening/2+1.5*pitch)
+  for z in (.32,4.91,18.13):
+   rect(b,CUT,x,.34,z,pitch*3+.43,.616,.252 if z>1 else .71,.91)
+  for z in (18.35,18.5):
+   rect(b,METAL,x,.227,z,pitch*3+.2,.344,.108,.81)
+ b.tr=local(((s['maxX']+n['minX'])/2,court,.14),pi)
+ hall(b,n['minX']-s['maxX'],False)
+ done()
+
+def fourth_roof(plan):
+ # Loft all eight eaves to a single U-shaped ridge. Two inside corners
+ # become valleys, so the three hip roofs no longer intersect each other.
+ n,s=plan['north'],plan['south']
+ east,court=plan['east'],plan['foyerWest']
+ lo,hi=s['minX'],n['maxX']
+ a,d=s['maxX'],n['minX']
+ b=Batch()
+ over=1.913
+ def outline(k):
+  return [(lo-k,east-k),(hi+k,east-k),(hi+k,n['west']+k),(d-k,n['west']+k),
+          (d-k,court+k),(a+k,court+k),(a+k,s['west']+k),(lo-k,s['west']+k)]
+ eaves=outline(over)
+ sn,nn=(lo+a)/2,(hi+d)/2
+ cross=(east+court)/2
+ ne,se=(nn,n['west']-(hi-d)/2),(sn,s['west']-(a-lo)/2)
+ ridge=[(sn,cross),(nn,cross),ne,ne,(nn,cross),(sn,cross),se,se]
+ def level(t):return 18.944+4.35*(.812*t+.188*t*t)
+ def hip(i,t):
+  x,y=eaves[i%8]
+  u,v=ridge[i%8]
+  return Vector((x+t*(u-x),y+t*(v-y),level(t)))
+ # Three non-overlapping ceiling panels end at the actual wall lines.
+ # Their underside also provides a footprint independent of the eaves.
+ b.tr=local((0,0,.14),0)
+ soffit(b,lo,hi,east,court,18.63,.41)
+ for wing in (s,n):
+  soffit(b,wing['minX'],wing['maxX'],court,wing['west'],18.63,.41)
+ for i in range(8):
+  for j in range(8):
+   t,u=j/8,(j+1)/8
+   v=[hip(i,t),hip(i+1,t),hip(i+1,u),hip(i,u)]
+   if (v[2]-v[3]).length<.001:v.pop()
+   uv=[(p[i%2],(t if k<2 else u)*13.5) for k,p in enumerate(v)]
+   b.panel(ROOF,v,uv=uv,color=.94)
+  v,w=eaves[i],eaves[(i+1)%8]
+  p,q=outline(0)[i],outline(0)[(i+1)%8]
+  b.panel(CUT,[(*v,18.53),(*p,18.53),(*q,18.53),(*w,18.53)],color=.54)
+  b.panel(METAL,[(*p,18.08),(*q,18.08),(*q,18.64),(*p,18.64)],color=.67)
+  for h,wid,depth,mat in [(18.774,.18,.39,PLASTER),(18.541,.228,.098,CUT)]:
+   b.bar(mat,(*v,h),(*w,h),wid,depth,.95)
+  for j in range(8):
+   # Dark channels at the two re-entrant corners, pale hip covers elsewhere.
+   b.bar(METAL if i in (4,5) else PLASTER,hip(i,j/8),hip(i,(j+1)/8),.41,.235,.92)
+  if i not in (4,5):
+   tip=hip(i,0)+(hip(i,0)-hip(i,.045))*.47
+   b.bar(PLASTER,tip+Vector((0,0,.76)),hip(i,.087)+Vector((0,0,.12)),.36,.23)
+ for i in (0,1,7):
+  p,q=hip(i,1),hip(i+1,1)
+  for h,wid,depth,mat in [(.06,.46,.35,CUT),(.242,.52,.108,PLASTER)]:
+   offset=Vector((0,0,h))
+   b.bar(mat,p+offset,q+offset,wid,depth,.97)
+ for i in (2,6):
+  p=hip(i,1)
+  b.bar(PLASTER,p+Vector((0,.24,.585)),p+Vector((0,-3.82,.225)),.54,.16,.99)
+
+ # The shorter wing has a dark inclined roof strip with pale crossbars
+ # in the provincial project aerial. Width and pitch are estimates.
+ for sign in (-1,1):
+  def gutter(t,y):
+   return Vector((nn+sign*(hi+over-nn)*(1-t),y,level(t)+.092))
+  for t in [.625,.75,.875]:
+   band=[gutter(t,63),gutter(t,91),gutter(t+.125,91),gutter(t+.125,63)]
+   b.panel(ALLOY,band if sign==1 else band[::-1],color=(.16,.24,.34))
+   for j in range(9):
+    y=63+3.5*j
+    b.bar(PLASTER,gutter(t,y),gutter(t+.125,y),.34,.31,.93)
+  b.bar(CUT,gutter(.625,63),gutter(.625,91),.253,.258,.92)
+ b.finish('E04_Ridge',SOUTH)
+
 def fourth():
- # The U-shaped court seen in the Energy College aerial is linked by two
- # three-storey open corridors, not by a plain wall across the lawn.
  academic('E05R',(-59,104,.14),35,20,'cream',6,SOUTH,True)
  connector('E05R_Joining')
- academic('E04',(-84,36,.14),61,21,'cream',10,SOUTH,True)
- academic('E04_Side',(-112,36,.14),103,22,'cream',17,SOUTH,True)
- b,f,done=setpart('E04_Gallery',(-112,36,.14),0,SOUTH,False)
- panel(b,STONE,0,7,-1,5.09,.462,.58,.82)
- door(b,None,3.5,6.12,4.104,.337,.357)
- threshold(b,'E04_East',3.5)
- for i in range(3):
-  reduced_lights(b,3.5,5.235+i*4.315,6.786,4.095,.151,9)
-  rect(b,PLASTER,3.5,.169,5.227+i*4.3,7.17,.388,.197,.98)
-  for j in [-1,1]:rect(b,PLASTER,3.5+j*1.133,.082,11.601,.161,.383,12.995,.91)
- for d in (0,1.63):ledge(b,PLASTER,3.5,8,17.12+d,7.32,16,.54,.91)
- done()
- roof('E04_EastRoof',(-134,36,.14),0,50,16,18.63,3.985,1.813,False,SOUTH)
+ fourth_walls(SOUTH_SITE['lab4'])
+ fourth_roof(SOUTH_SITE['lab4'])
  connector('E04_Backwalk')
 
 def west():

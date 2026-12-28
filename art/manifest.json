@@ -126,8 +126,8 @@
         "--quantize-texcoord",
         "16"
       ],
-      "origin": "Westward Jingxian Road & roundabout architectural blocks built in Blender from public plan estimates",
-      "license": "Project-original",
+      "origin": "Westward Jingxian Road and roundabout. Lab 4 follows OSM way 947167726 and the Fujian housing department's Energy Materials Building project photos. See refs/来源.md.",
+      "license": "Project-original geometry. OpenStreetMap contributors, ODbL 1.0 for the Lab 4 footprint.",
       "usedBy": [
         "src/scene/campus.ts"
       ]
