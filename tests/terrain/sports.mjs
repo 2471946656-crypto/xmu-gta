@@ -26,6 +26,7 @@ try{
  const {level,obstacle,walls}=await load('site')
  const {streamCampus}=await load('campus')
  const {sportsMounted,sportsWalls}=await load('sportsSite')
+ const plan=JSON.parse(await readFile('src/scene/sports.json','utf8'))
  const parser=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder)
  const bytes=await readFile('public/SportsPhase1.glb')
  let pending,loads=0,warmups=0,sourceMeshes=0,batches=0
@@ -49,9 +50,10 @@ try{
  const ray=new Raycaster(new Vector3(),new Vector3(0,-1,0),0,.8)
  const gates=[[26,260.5],[120,260.5],[73,216],[73,305],
               [155,260.5],[225,260.5],[190,216],[190,305]]
- const blocked=[[94.8,56],[138,46],[83.5,52],[44,216],[225,247],
-                [59.25,249.5],[106,271.5],[207.5,293.5],[83.5,112],[199,133]]
- const baseline=[[138,-100],[92.1,-55],[83.5,-49],[44,-250],[190,-221]]
+ const blocked=[[94.8,56],[138,46],[100,42],[240.2,105.4],[240.2,118.6],
+                [44,216],[225,247],[59.25,249.5],[106,271.5],[207.5,293.5],
+                [83.5,112],[199,133],[26,164.93],[250,27.03]]
+ const baseline=[[138,-100],[92.1,-55],[24,-166.9],[44,-250],[190,-221]]
   .map(([x,z])=>[x,z,level(x,z)])
  const restore=(x,w)=>obstacle(x,-w,.43,0,'restore')
  const free=(x,w)=>assert.equal(obstacle(x,-w,.43),'','blocked at '+x+', '+w)
@@ -103,7 +105,7 @@ try{
   const drains=surfaces('CampusCut')
   // The track and stand arcs have different subdivisions. A narrow return
   // keeps the sky out of the joint, even after meshopt quantization.
-  const seamMeshes=[...track,...bank,...drains]
+  const seamMeshes=[...track,...bank,...drains,...stairs]
   for(const side of [-1,1])for(const r of [50.996,50.998])for(let i=0;i<200;i++){
    const t=Math.PI*(i+.231)/200
    const x=138+side*(42.195+r*Math.sin(t)),z=-112+r*Math.cos(t)
@@ -112,13 +114,14 @@ try{
    seams++
   }
   // A chord midpoint 2 mm inside its nominal radius already lies on the
-  // upper tread. Using circular radii here makes a 30 cm vertical error.
+  // upper tread. Skip the 11.2 m open North Entrance Portal wedge.
   for(const side of [-1,1])for(let row=0;row<10;row++){
    const edge=51+.9*row,start=Math.asin(6.405/edge)
    for(const segment of [14,59,103]){
     const angle=start+(segment+.5)*(Math.PI-start)/120
     const x=138+side*(42.195+(edge-.002)*Math.sin(angle))
     const z=-112+(edge-.002)*Math.cos(angle)
+    if(side>0&&Math.abs(z+112)<5.8)continue
     const top=level(x,z)
     ray.ray.origin.set(x,top+.4,z)
     const hit=ray.intersectObjects(bank,false)[0]
@@ -137,8 +140,7 @@ try{
    maxError=Math.max(maxError,error)
    samples++
   }
-  // Sample centres and both sides of all 360 treads. The upper landing,
-  // concourse and lower drain are independent meshes at different heights.
+  // Sample centres and both sides of all 360 inner treads (descending +3.0 -> 0.0).
   for(let i=0;i<18;i++){
    const x=92.1+i*5.4
    for(let k=0;k<20;k++)for(const delta of [-.39,0,.39])
@@ -147,19 +149,36 @@ try{
    check(x,60.52,drains)
    assert.equal(restore(x,55),'')
   }
-  for(const x of [89.55,186.45])check(x,61.1,drains)
-  for(const x of [83.5,87.35,188.65,192.5])check(x,30.7,ramps)
-  for(const x of [92.1,135.3,183.9])check(x,38,drains)
-  for(const x of [83.5,87.35,188.65,192.5]){
-   for(const delta of [-1,0,1])for(let j=0;j<17;j++)check(x+delta,34.5+j,ramps)
-   assert.equal(obstacle(x,-51.85,.43),'一期运动场')
-   assert.equal(obstacle(x+1.65,-40,.43),'一期运动场')
+  // Two exterior east access stairs climbing Z = 0.0 -> +3.0 m.
+  for(const cx of plan.eastStairs){
+   for(let k=0;k<20;k++)for(const delta of [-2.0,0,2.0])
+    check(cx+delta,34.2+k*.4,stairs)
   }
+  for(const x of [89.55,186.45])check(x,61.1,drains)
+  // North Entrance Portal flush stone apron straight onto the red track.
+  for(const x of [232,239,245])for(const w of [108,112,116])check(x,w,stairs)
+  // Four OSM underground parking garage ramps (P1-P4, 15% descending slope).
+  for(const [label,mx,my,dx] of plan.portals){
+   for(const delta of [-1.0,0,1.0])for(let j=0;j<=14;j++)
+    check(mx+dx*j,my+delta,ramps)
+   assert.equal(obstacle(mx+dx*6,-(my+1.97),.43),'一期运动场',label+' side wall missing')
+   assert.equal(obstacle(mx+dx*14.9,-my,.43),'一期运动场',label+' shutter wall missing')
+  }
+  // Curved terraces (skip open North Entrance Portal at x > 220, w = 112).
+  // Outer rows sit close to the r = 60.0 chorded parapet wall AABBs, so test mesh height directly there.
   for(let row=0;row<10;row++){
    const r=51.45+.9*row
-   check(95.805-r,112,bank)
-   check(180.195+r,112,bank)
-   check(138,112+r,bank)
+   const checkRow=(x,w,freeLimit=9)=>{
+    if(row<freeLimit)return check(x,w,bank)
+    const top=level(x,-w)
+    ray.ray.origin.set(x,top+.4,-w)
+    const hit=ray.intersectObjects(bank,false)[0]
+    assert.ok(hit&&Math.abs(hit.point.y-top)<.002,'missing top terrace under '+x+', '+w)
+    samples++
+   }
+   checkRow(95.805-r,112)
+   checkRow(138,112+r)
+   checkRow(180.195+r*Math.sin(1.2),112-r*Math.cos(1.2),8)
   }
   for(let lane=0;lane<8;lane++){
    const r=36.5+1.22*(lane+.5)

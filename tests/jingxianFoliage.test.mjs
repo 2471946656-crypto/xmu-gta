@@ -38,5 +38,25 @@ test('jingxianFoliage keeps sidewalks, junctions, steps, and sports fences clear
         `hits sports wall [${l},${h},${a},${b}]: ${item.name} at (${item.x},${item.z})`,
       )
     }
+    // Clear of P1-P4 underground garage ramps and approach mouths.
+    for (const [label, mx, my, dx] of sports.portals) {
+      const lo = Math.min(mx, mx + dx * 15) - (dx > 0 ? 1.8 : 0.5)
+      const hi = Math.max(mx, mx + dx * 15) + (dx < 0 ? 1.8 : 0.5)
+      assert.ok(
+        !(item.x + r > lo && item.x - r < hi && Math.abs(item.z + my) < 2.1 + r),
+        `blocks garage portal ${label}: ${item.name} at (${item.x},${item.z})`,
+      )
+    }
+    // Clear of exterior east stairs and North Entrance Portal apron.
+    for (const cx of sports.eastStairs) {
+      assert.ok(
+        !(Math.abs(item.x - cx) < 3.0 + r && item.z > -42.5 && item.z < -33.0),
+        `blocks east stair ${cx}: ${item.name} at (${item.x},${item.z})`,
+      )
+    }
+    assert.ok(
+      !(item.x > 229.5 && item.x < 248.5 && Math.abs(item.z + 112) < 6.4 + r),
+      `blocks North Entrance Portal: ${item.name} at (${item.x},${item.z})`,
+    )
   }
 })

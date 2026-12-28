@@ -29,7 +29,9 @@ if path.exists():
 
 schedule = {
     'aisles': stand.AISLES,
+    'eastStairs': stand.EAST_STAIRS,
     'ramps': stand.RAMPS,
+    'portals': stand.GARAGE_PORTALS,
     'lightColumns': [x for *_, columns in field.BANKS for x in columns],
     'lightRows': field.LIGHT_ROWS,
     'walls': stand.walls() + field.walls(),

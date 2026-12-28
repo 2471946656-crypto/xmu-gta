@@ -154,8 +154,8 @@
         "--quantize-texcoord",
         "16"
       ],
-      "origin": "Original Xiang’an Phase I stadium and court banks. Dimensions estimated from campus plans, sports department photos and the approved grandstand study.",
-      "license": "Project-original",
+      "origin": "Original Xiang’an Phase I stadium (flush field, raised +3.0 m grandstands, north entrance portal) and court banks. Underground parking portals P1–P4 placed from OpenStreetMap nodes 13452643853–13452643856 (P4 shifted west to stay clear of Jingxian Road sidewalk).",
+      "license": "Project-original geometry. OpenStreetMap contributors, ODbL 1.0 for P1–P4 parking ramp locations.",
       "usedBy": [
         "src/scene/campus.ts"
       ]

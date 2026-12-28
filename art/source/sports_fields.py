@@ -9,7 +9,7 @@ from fabricate import Batch, register
 
 # World X points north. Site bounds use -Y for west in the running game.
 CX, CY, HALF = 138, 112, 42.195
-RADIUS, WIDTH, DECK = 36.5, 1.22, -3
+RADIUS, WIDTH, DECK = 36.5, 1.22, 0
 PAD = .035
 COLS = (227.5, 249.5, 271.5, 293.5)
 LIGHT_ROWS = (238.5, 282.5)

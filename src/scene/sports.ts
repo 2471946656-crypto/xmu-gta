@@ -43,7 +43,7 @@ function reserve(){
 
 export const sportsDistrict:District = {
  id:'sports-phase1',url:'/SportsPhase1.glb',
- bounds:[[35,241,-174,-33],[25,121,-306,-215],[154,226,-306,-215]],
+ bounds:[[16,260,-174,-26],[25,121,-306,-215],[154,226,-306,-215]],
  loadRadius:112,unloadRadius:150,
  reserve,
  canRetry:(x,z)=>!sportsBlockedOnLoad(x,z,.55+.39),

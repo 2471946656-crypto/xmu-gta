@@ -29,15 +29,14 @@ export function elevation(x:number,z:number){
  let raised=h
  if(x>13.8){
   const pad=mix(-.84,-1.345,smooth((s-173)/24))
-  const f=smooth((x-13.8)/(s>=194?6.1:23.5))*smooth((s-5)/14)
+  // Smoothly lower the lawn curb at P1 (s=166.9) and P3 (s=66.3) so their mouths sit flush and clear.
+  const p1=1-smooth((Math.abs(s-166.9)-2.4)/3.2)
+  const p3=1-smooth((Math.abs(s-66.3)-2.4)/3.2)
+  const portal=Math.max(p1,p3)
+  const span=s>=194?6.1:mix(23.5,3.2,portal)
+  const f=smooth((x-13.8)/span)*smooth((s-5)/14)
   raised=mix(h,pad,f)
-  if(x>31 && x<245 && s>50 && s<174){
-   // The playing surface is sunken. The visible height of the west stairs in the
-   // 2020 games photo gives ~3 m. The survey raster cannot resolve this edge.
-   const d=Math.hypot(Math.max(0,Math.abs(x-138)-42.195),z+112)
-   raised-=3*(1-smooth((d-54)/7))
-  }
-  if(x>14&&x<32&&s>24&&s<170)raised+=green(x,z)*Math.sin(3.14159*(x-14)/18)
+  if(x>14&&x<32&&s>24&&s<170)raised+=green(x,z)*Math.sin(3.14159*(x-14)/18)*(1-portal)
  }else if(x< -13.8){
   let pad=mix(-.52,-.773,smooth((s-144)/23))
   pad=mix(pad,-1.278,smooth((s-207)/20))
