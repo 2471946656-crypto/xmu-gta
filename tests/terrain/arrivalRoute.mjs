@@ -25,6 +25,11 @@ const stubs = {
   'scene/landscape': 'export const updateTerrain=()=>{}',
   'scene/kit': 'export const jingxianKit=async()=>{},scatterKit=async()=>{},jingxianKitPrefix="kit"',
   sound: 'export const contact=()=>{}, travel=()=>{}',
+  pauseMenu: `export let onSave
+    export function installPauseMenu(opts) {
+      onSave = opts.onSave
+      return { isOpen: () => false, syncHudHidden() {} }
+    }`,
 }
 
 const server = await createServer({
@@ -81,6 +86,24 @@ try {
   time = performance.now() + 100
   tick()
   const fresh = save()
+  const { onSave } = await server.ssrLoadModule('/src/pauseMenu.ts')
+  function checkPauseSave(expectedMessage) {
+    const previous = storage.get(slot)
+    key('KeyT') // Make the pending save distinguishable from the previous one.
+    const write = localStorage.setItem
+    try {
+      localStorage.setItem = () => { throw new DOMException('Full', 'QuotaExceededError') }
+      const failed = onSave()
+      assert.equal(failed.ok, false)
+      assert.match(failed.message, /保存失败/)
+      assert.equal(storage.get(slot), previous)
+    } finally {
+      localStorage.setItem = write
+    }
+    assert.deepEqual(onSave(), { ok: true, message: expectedMessage })
+    assert.equal(JSON.parse(storage.get(slot)).mode, (JSON.parse(previous).mode + 1) % 3)
+  }
+  checkPauseSave('✓ 已保存当前位置与进度')
   const gate = { ...fresh, x: 10.25, z: 19.95, lx: 9.836, lz: 20.27, yaw: 0, heading: 0 }
   assert.deepEqual(gate.people[0], [9.48, 18.2])
   // Old rehearsal, translated from (-.51,-.63) / (.51,.63), facing +Z.
@@ -190,6 +213,7 @@ try {
   transfer('return', desk)
   key('KeyE')
   ownership(JSON.parse(storage.get(slot)), 3) // Registration autosaves after return.
+  checkPauseSave('✓ 报到完成 · 已保存当前进度')
 
   // Interrupt at measured shared contact, independent of the approach duration.
   function interrupt(state, code) {
