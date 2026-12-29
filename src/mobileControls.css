@@ -400,6 +400,36 @@ body.xmu-touch-active.xmu-touch-joy-on .siming footer {
   bottom: calc(max(18px, env(safe-area-inset-bottom)) + 150px);
 }
 
+/* Keep the weather control on its own row when the airport menu opens.
+   The horizontal stop list can still scroll beside the two destinations. */
+body.xmu-touch-active .siming.malaysia {
+  --transfer-width: 148px;
+}
+
+body.xmu-touch-active .siming.malaysia aside {
+  align-items: flex-start;
+}
+
+body.xmu-touch-active .siming.malaysia .transit[open] {
+  box-sizing: border-box;
+  width: var(--transfer-width);
+}
+
+body.xmu-touch-active .siming.malaysia aside:has(.transit[open]) + nav {
+  right: calc(max(12px, env(safe-area-inset-right)) + var(--transfer-width) + 8px);
+}
+
+/* Allow for the centered pause control on small landscape screens, too. */
+@media (max-width: 560px) {
+  body.xmu-touch-active .siming.malaysia aside {
+    top: calc(max(10px, env(safe-area-inset-top)) + 42px);
+  }
+
+  body.xmu-touch-active .siming.malaysia nav {
+    top: calc(max(10px, env(safe-area-inset-top)) + 78px);
+  }
+}
+
 /* Subtle attribution in touch mode */
 body.xmu-touch-active .credit,
 body.xmu-touch-active .siming-credit {
