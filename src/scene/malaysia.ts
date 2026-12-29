@@ -2,9 +2,11 @@
 import * as T from 'three'
 import { dressBay, promenade, lakeFinish } from './sepangFinish'
 import { groundTiles, sepangBatches } from './sepangBatches'
+import { compactSepang } from './sepangVisibility'
 import {
   world,
   cam,
+  sun,
   renderer,
   light,
   loader,
@@ -100,6 +102,7 @@ const rain = new T.LineSegments(
   new T.LineBasicMaterial({ color: 0xc6e2ff, opacity: 0.35, transparent: true, depthWrite: false }),
 )
 world.add(rain)
+compactSepang(campusBatches.root, cam, sun.shadow.camera)
 const desktopPrompt = 'WASD 步行　拖动转向　滚轮调整距离　T 天气　H 隐藏界面　M 接驳'
 hud.className = 'siming'
 hud.innerHTML =
