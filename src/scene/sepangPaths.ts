@@ -1,4 +1,5 @@
 import { plans } from './sepangSite'
+import { a3Plaza } from './sepangGardens'
 
 // Sample signed distances at terrain vertices instead of interpolating three
 // paint colours over a two-metre grid. A cell references only nearby arcades.
@@ -22,7 +23,7 @@ for (const plan of plans)
 // This is a surface treatment, not a change to the vehicle road survey.
 path(-7.5, 0, 8.5, 4.2) // arrival apron, through the middle gate opening
 path(23.5, -2.5, 3.6, 9.8)
-path(155.5, -22, 26.5, 24)
+path(a3Plaza.x, a3Plaza.z, a3Plaza.rx, a3Plaza.rz)
 path(481.5, 230, 78.5, 4)
 path(279, -142, 2.5, 35)
 path(326, -142, 2.5, 29)
