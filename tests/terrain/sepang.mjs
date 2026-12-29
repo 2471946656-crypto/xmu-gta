@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
+import { checkVisibility } from './sepangVisibility.mjs'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
@@ -382,6 +383,8 @@ try {
     assert.equal(seen.size, palms.length)
     if (label === stops[0][0]) assert(near > 0 && near < palms.length)
   }
+  const { compactSepang } = await server.ssrLoadModule('/src/scene/sepangVisibility.ts')
+  checkVisibility(sepangBatches([...models, scene], () => {}), compactSepang, stops, floor)
   // Exercise both sides of the hysteresis bands. Use the nearest point on
   // each batch's sphere, just as the runtime does when a group spans a street.
   for (const [name, limit] of [
