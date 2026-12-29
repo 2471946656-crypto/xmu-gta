@@ -41,7 +41,7 @@ try {
       for (const link of await links.all()) await link.tap({ trial: true })
     }
   }
-  await page.getByRole('button', { name: '德旺主楼', exact: true }).tap()
+  await page.getByRole('button', { name: /^(德旺主楼|百姓大楼)$/ }).tap()
   await menu.getByText('跨校区', { exact: true }).waitFor()
   await page.getByRole('button', { name: '正门', exact: true }).tap()
   await menu.getByText('雪邦机场接驳', { exact: true }).waitFor()
