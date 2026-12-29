@@ -61,10 +61,11 @@ for (const plan of plans) {
 }
 
 export const palms: number[][] = []
-export function obstruction(x: number, z: number, r = 0.36) {
-  return gardenObstacle(x, z, r) ? '景观设施' : siteObstacle(x, z, r)
+// Walking checks the footprint. Camera probes also pass height above the local floor.
+export function obstruction(x: number, z: number, r = 0.36, clearance = 0) {
+  return gardenObstacle(x, z, r, clearance) ? '景观设施' : siteObstacle(x, z, r, clearance)
 }
-function siteObstacle(x: number, z: number, r: number) {
+function siteObstacle(x: number, z: number, r: number, clearance = 0) {
   const obstacle = land.blocked(x, z, r)
   if (obstacle) return obstacle
   // Keep the open side of the stage walkable, including the bevel.

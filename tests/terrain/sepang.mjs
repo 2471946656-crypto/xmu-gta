@@ -13,6 +13,17 @@ try {
   const { floor, obstruction, stops, plans, palms } = await server.ssrLoadModule('/src/scene/sepangSite.ts')
   const { malaysiaLand: land } = await server.ssrLoadModule('/src/scene/malaysiaTerrain.ts')
   const { pathDistance } = await server.ssrLoadModule('/src/scene/sepangPaths.ts')
+  const { median, beds } = await server.ssrLoadModule('/src/scene/sepangGardens.ts')
+  // Keep a four-metre strip along the grass island and across the gap.
+  const cos = Math.cos(median.angle), sin = Math.sin(median.angle)
+  for (let i = -80; i <= 80; i++) {
+    const a = i / 4
+    assert(!obstruction(median.x + cos * a, median.z + sin * a, 2), 'median walk')
+    const x = median.x + a
+    assert(!obstruction(x, -22 * (x + 10) / 208, 0.86), 'gate to A3')
+    if (Math.abs(a) <= 9)
+      assert(!obstruction(median.x - sin * a, median.z + cos * a, 2), 'crossing')
+  }
   for (let i = 0; i <= 100; i++) {
     const gateX = stops[0][1] * (1 - i / 100)
     assert(pathDistance(gateX, 0) < -0.5 && !obstruction(gateX, 0))
@@ -167,8 +178,9 @@ try {
   const { forecourt, lakeside } = await server.ssrLoadModule('/src/scene/sepangGardens.ts')
   // Probe the granite rim and first seat slat, avoiding the tree opening
   // and the seven-millimetre gap on the centreline of the bench.
-  for (const { x, z, name } of [...forecourt, ...lakeside]) {
+  for (const { x, z, name } of [...forecourt, ...lakeside, ...beds]) {
     assert(obstruction(x, z) && land.waters[0].distance(x, z) > 1.5)
+    if (name === 'Groundcover') continue
     const geometry = new Set()
     scene.getObjectByName('Kit_' + name).traverse((o) => { if (o.isMesh) geometry.add(o.geometry) })
     const copies = batch.root.children.filter((o) => geometry.has(o.geometry))
@@ -237,6 +249,62 @@ try {
     assert(obstruction(317, z) && contact(317, z) > 0.6, 'garden seat ' + z)
     assert(!obstruction(317, z + 3), 'passage between seats')
   }
+  // Compare the planting points to the rendered two-metre grid on the
+  // grade, not just the analytic height used by the placement code.
+  const foliage = batch.root.children.filter((o) => o.material.name === 'kit-foliage-shrub' && o.instanceColor)
+  const shrubsInBeds = beds.filter((p) => p.name !== 'Lamp_Lawn')
+  assert.equal(beds.length - shrubsInBeds.length, 4)
+  assert.equal(foliage.length, 4, 'two layers with two levels of detail each')
+  for (const o of foliage) {
+    assert(o.isInstancedMesh)
+    const { color, position } = o.geometry.attributes
+    assert.equal(color.count, position.count)
+    assert(color.getX(0) > 0 && color.getY(0) > 0 && color.getZ(0) > 0)
+  }
+  for (const { x, z, rx, rz, name } of beds) {
+    for (const u of [x - rx, x + rx]) for (const v of [z - rz, z + rz])
+      assert(land.roadDistance(u, v) > 1.5 && pathDistance(u, v) > 0, 'median corner on road')
+    assert(obstruction(x, z, 0.16, 0.3) && !obstruction(x, z, 0.16, 1.64), 'orbit above planting')
+    ray.ray.origin.set(x, floor(x, z) + 1, z)
+    const grass = ray.intersectObjects(tiles, false)[0]?.point.y
+    assert(Math.abs(grass - floor(x, z)) < 0.002, 'floating plant or lamp')
+    const a = Math.abs((x - median.x) * cos + (z - median.z) * sin) - median.along
+    const b = Math.abs((z - median.z) * cos - (x - median.x) * sin) - median.across
+    if (name !== 'Lamp_Lawn') assert(Math.hypot(a / median.length, b / median.width) < 1)
+    else assert(Math.hypot(a - median.lamp, b) < 0.001, 'light pool')
+  }
+  for (const name of ['Shrub', 'Groundcover']) {
+    const points = shrubsInBeds.filter((p) => p.name === name)
+    const frame = new T.Matrix4()
+    const colors = new Float32Array(points.flatMap((p) => p.tint))
+    const crown = scene.getObjectByName('Kit_Shrub_Crown').geometry
+    const close = foliage.find((o) =>
+      o.geometry.index.count > 36 && (o.geometry === crown) === (name === 'Shrub'))
+    const far = foliage.find((o) => {
+      if (o.geometry.index.count !== 36) return false
+      o.getMatrixAt(0, frame)
+      v.setFromMatrixPosition(frame)
+      return Math.hypot(v.x - points[0].x, v.z - points[0].z) < 0.001
+    })
+    assert(close && far, name + ' LOD pair')
+    assert.deepEqual(close.instanceColor.array, colors)
+    assert.deepEqual(far.instanceColor.array, colors)
+    const { center, radius } = close.boundingSphere
+    for (const [offset, active] of [[57, true], [64, true], [71, false], [64, false], [57, true]]) {
+      batch.update(center.clone().add(new T.Vector3(radius + offset, 0, 0)))
+      assert.equal(close.visible, active)
+      assert.equal(far.visible, !active)
+    }
+    close.geometry.computeBoundingBox()
+    for (const [i, { x, z }] of points.entries()) {
+      close.getMatrixAt(i, frame)
+      const box = close.geometry.boundingBox.clone().applyMatrix4(frame)
+      assert(box.max.y < floor(x, z) + median.height && box.max.y > floor(x, z) + 0.35)
+      far.getMatrixAt(i, frame)
+      v.setFromMatrixPosition(frame)
+      assert(Math.hypot(v.x - x, v.y - floor(x, z), v.z - z) < 0.001)
+    }
+  }
   const original = scene.getObjectByName('Kit_Tree_Palm_Stem')
   const fromKit = original.matrixWorld.clone().invert()
   const matrix = new T.Matrix4()
@@ -277,7 +345,7 @@ try {
         assert(Math.abs(v.y - floor(a, b) + 0.045) < 0.001)
       }
     }
-    assert.equal(shrubs, 15)
+    assert.equal(shrubs, 15 + shrubsInBeds.length)
     assert.equal(fronds, palms.length)
     assert.equal(seen.size, palms.length)
     if (label === stops[0][0]) assert(near > 0 && near < palms.length)

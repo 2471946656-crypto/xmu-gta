@@ -261,7 +261,9 @@ renderer.setAnimationLoop((ms) => {
   let reach = 0.38
   for (let i = 0.4; i <= distance; i += 0.16) {
     const q = eye.clone().addScaledVector(direction, -i)
-    if (obstruction(q.x, q.z, 0.16) || q.y < floor(q.x, q.z) + 0.22) break
+    const ground = floor(q.x, q.z)
+    // The final camera height clamp keeps the sightline above eye level.
+    if (q.y < ground + 0.22 || obstruction(q.x, q.z, 0.16, Math.max(eye.y, q.y) - ground)) break
     reach = i
   }
   cam.position.copy(eye).addScaledVector(direction, -reach)
