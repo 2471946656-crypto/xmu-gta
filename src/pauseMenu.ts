@@ -91,6 +91,10 @@ export function installPauseMenu(opts: PauseMenuOptions): PauseMenuHandle {
       run: () => {
         const { ok, message } = onSave()
         showFeedback(message, ok)
+        // On short screens the status row can be below the visible part of the menu.
+        if (saveHint && feedbackEl.getBoundingClientRect().bottom > shell.getBoundingClientRect().bottom) {
+          saveHint.textContent = message
+        }
       },
     })
   }
@@ -219,10 +223,14 @@ export function installPauseMenu(opts: PauseMenuOptions): PauseMenuHandle {
   ;(overlay.querySelector('#g6p-session-text') as HTMLSpanElement).textContent = sessionText
   document.body.append(overlay)
 
+  const shell = overlay.querySelector('.g6p-shell') as HTMLDivElement
   const feedbackEl = overlay.querySelector('#g6p-feedback') as HTMLDivElement
+  const saveHint = overlay.querySelector('[data-action="save"] .g6p-btn-sub')
+  const saveHelp = saveHint?.textContent ?? ''
   const btnEls = [...overlay.querySelectorAll('.g6p-btn')] as HTMLButtonElement[]
 
   const showFeedback = (msg: string, ok = true) => {
+    if (saveHint) saveHint.textContent = saveHelp
     feedbackEl.classList.toggle('is-error', !ok)
     feedbackEl.textContent = msg
   }

@@ -2,6 +2,12 @@
 
 按照 [AGENTS.md](../AGENTS.md) 要求，**模型结构、光影、材质、人物动作、空间关系、性能** 各自独立审查。作者修改后由别组按相同机位/输入复验。
 
+## 2026-12-29 · 翔安暂停菜单存档
+
+在 Chrome 159（Linux，SwiftShader，1920 × 1080）中先存档，再切换天气。模拟写入 `jingxian1` 时抛出 `QuotaExceededError` 或 `SecurityError`。[原版](previews/pause-save/before.png)仍显示已保存，[修复后](previews/pause-save/after.png)显示「保存失败，存储不可用」。报到前后均确认旧存档未变，恢复写入并[重试成功](previews/pause-save/retry.png)后可读回新天气。
+
+在 [844 × 390 横屏](previews/pause-save/landscape.png)下，底部提示超出菜单可见区域，保存按钮的副标题会同步显示结果。切换天气或重新打开菜单后恢复原说明。
+
 ## 2026-12-28 · 思明核心教学区与国光北院（#77）
 
 [同机位前后对照、四角度构建图与 60 秒帧时](previews/sm-academic-north/README.md)。复核几何、窗格深度、屋顶包络、入口踏步、坡地基础、天气反光与绘制开销：
