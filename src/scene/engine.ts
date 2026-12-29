@@ -106,10 +106,10 @@ const skies=['day','rain','night'].map(name=>{
  return t
 })
 const rawSky=new T.Mesh(new T.SphereGeometry(3400,56,32),new T.ShaderMaterial({
- side:T.BackSide,depthWrite:false,uniforms:{skyMap:{value:skies[0]},offset:{value:0},gain:{value:1}},vertexShader:`
+ side:T.BackSide,depthWrite:false,uniforms:{skyMap:{value:skies[0]},offset:{value:0},gain:{value:new V(1,1,1)}},vertexShader:`
  varying vec3 direction;
  void main(){direction=position;gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.);}`,
- fragmentShader:`varying vec3 direction; uniform sampler2D skyMap;uniform float offset; uniform float gain;
+ fragmentShader:`varying vec3 direction; uniform sampler2D skyMap;uniform float offset; uniform vec3 gain;
  void main(){
  vec3 d=normalize(direction);
  vec2 uv=vec2(atan(d.z,d.x)*.15915494+.5+offset,asin(clamp(d.y,-1.,1.))*.31830988+.5);
@@ -123,7 +123,7 @@ const rawSky=new T.Mesh(new T.SphereGeometry(3400,56,32),new T.ShaderMaterial({
 rawSky.renderOrder=1;world.add(rawSky)
 let current=-1
 export const wetness={value:0},darkness={value:0},clockTime={value:0}
-export function light(m:number,t:number){
+export function light(m:number,t:number,nightSky?:T.Vector3){
  clockTime.value=t;rawSky.position.copy(cam.position)
  // Lock the shadow image to a grid on the plane normal to the sun.
  const dist=86/3072,eye=cam.position.clone(),right=new V().crossVectors(sunshine,cam.up).normalize(),up=right.clone().cross(sunshine)
@@ -134,7 +134,8 @@ export function light(m:number,t:number){
  current=m
  const u=rawSky.material.uniforms
  u.skyMap.value=skies[m];u.offset.value=[.59473,.58154,.7827][m]-.5-Math.atan2(sunshine.z,sunshine.x)/(2*pi)
- u.gain.value=[1.36,.89,.077][m]
+ if(m===2&&nightSky)u.gain.value.copy(nightSky)
+ else u.gain.value.setScalar([1.36,.89,.077][m])
  world.environment=skies[m];world.environmentIntensity=[.55,.61,.077][m]
  world.environmentRotation.y=2*pi*u.offset.value
  wetness.value=+(m===1);darkness.value=+(m===2)

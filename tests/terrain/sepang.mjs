@@ -114,6 +114,8 @@ try {
   await checkSigns(server, plans, models)
   const { groundTiles, sepangBatches } = await server.ssrLoadModule('/src/scene/sepangBatches.ts')
   const tiles = groundTiles(new T.MeshStandardMaterial()).children
+  const { checkSepangNight } = await import('./sepangNight.mjs')
+  await checkSepangNight(server, models)
   const { position, normal, edges } = tiles[0].geometry.attributes
   const covered = new Uint8Array(600 * 600)
   const v = new T.Vector3()

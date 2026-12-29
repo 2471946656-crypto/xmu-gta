@@ -16,6 +16,7 @@ import {
   glow,
   sunshine,
   ambient,
+  darkness,
 } from './engine'
 import { loadPlayer } from './player'
 import { malaysiaLand as land } from './malaysiaTerrain'
@@ -26,6 +27,7 @@ import { paintSigns, signGeometry, signLayout } from './sepangSigns'
 import { installPauseMenu } from '../pauseMenu'
 import { createMobileControls } from '../mobileControls'
 import { formatMalaysiaMobilePrompt } from '../mobileInput'
+import { illuminateSepang } from './sepangNight'
 import './siming.css'
 
 // The previous landscape canvas must not keep innerWidth wide on rotation.
@@ -203,6 +205,9 @@ canvas.onpointercancel = (e) => {
 canvas.onwheel = (e) => {
   if (!pauseMenu.isOpen()) distance = T.MathUtils.clamp(distance + e.deltaY * 0.005, 1.4, 12)
 }
+// Build after the rain buffers so the weather keeps its random sequence.
+const evening = illuminateSepang(models.map(({ scene }) => scene), lawn, darkness, player.root)
+world.add(evening.lamps)
 sunshine.set(-0.65, 1.35, 0.54).normalize()
 let last = 0
 renderer.setAnimationLoop((ms) => {
@@ -249,8 +254,9 @@ renderer.setAnimationLoop((ms) => {
   cam.position.copy(eye).addScaledVector(direction, -reach)
   cam.position.y = Math.max(cam.position.y, y + 1.75)
   cam.lookAt(eye.clone().addScaledVector(direction, 6))
-  light(mode, ms / 1000)
-  ambient.intensity = [1.4, 1.18, 0.42][mode]
+  light(mode, ms / 1000, evening.sky)
+  evening.lamps.visible = mode === 2
+  ambient.intensity = [1.4, 1.18, 0.68][mode]
   transit(x, z)
   if (rain.visible) {
     rain.position.copy(cam.position)
