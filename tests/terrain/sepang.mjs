@@ -164,7 +164,32 @@ try {
   )
   const batch = sepangBatches([...models, scene], () => {})
   batch.root.updateMatrixWorld(true)
-  const { forecourt, lakeside } = await server.ssrLoadModule('/src/scene/sepangGardens.ts')
+  const { a3Plaza, forecourt, lakeside, lawnLamps } = await server.ssrLoadModule('/src/scene/sepangGardens.ts')
+  // Both surveyed spurs end on the A3 paving. Keep the entrance loop
+  // outside the stone finish, and the approach centred on the lower stair.
+  const insidePlaza = (x, z) => Math.abs(x - a3Plaza.x) < a3Plaza.rx && Math.abs(z - a3Plaza.z) < a3Plaza.rz
+  for (const [x, z] of [[138.3, -24.5], [139.5, -9.4]]) {
+    assert(land.roadDistance(x, z) < 0 && insidePlaza(x, z) && pathDistance(x, z) < 0)
+  }
+  assert(!insidePlaza(124.3 + 3, -23.1) && !insidePlaza(125.1 + 3, -7.8))
+  const [top, axisZ, direction, risers] = plans[0].stairs[0]
+  const foot = top + direction * risers * 0.4
+  assert.equal(a3Plaza.z, axisZ)
+  assert(insidePlaza(foot, axisZ))
+  // Match light pools to the translated, dequantized glass in the kit.
+  const glass = batch.root.children.find((o) => o.material.name === 'SpotGlass')
+  assert.equal(lawnLamps.length, 6)
+  assert.equal(glass.count, lawnLamps.length)
+  const matrix = new T.Matrix4()
+  glass.geometry.computeBoundingBox()
+  const centres = lawnLamps.map((_, i) => {
+    glass.getMatrixAt(i, matrix)
+    return glass.geometry.boundingBox.getCenter(new T.Vector3()).applyMatrix4(matrix)
+  })
+  for (const { x, z } of lawnLamps) {
+    assert(insidePlaza(x, z) && pathDistance(x, z) < -3.1)
+    assert(centres.some((p) => Math.hypot(x - p.x, z - p.z) < 0.001 && p.y > floor(x, z)))
+  }
   // Probe the granite rim and first seat slat, avoiding the tree opening
   // and the seven-millimetre gap on the centreline of the bench.
   for (const { x, z, name } of [...forecourt, ...lakeside]) {
@@ -177,8 +202,13 @@ try {
     assert(y > 0 && y < 1.2, 'empty garden collision ' + [name, x, z, y])
     if (name === 'Bench_Stone') assert(Math.abs(y - 0.459) < 0.003)
   }
-  for (let x = 128; x <= 170; x += 0.25)
-    for (const z of [-27, -22, -17]) assert(!obstruction(x, z, 0.86), 'plaza access ' + [x, z])
+  // The middle approach and both flush drains stay clear up to the stairs.
+  for (let x = 128; x < foot; x += 0.25)
+    for (const offset of [-11, -5, 0, 5, 11]) {
+      const z = axisZ + offset
+      assert(!obstruction(x, z, 0.86), 'plaza access ' + [x, z])
+      if (insidePlaza(x, z)) assert(pathDistance(x, z) <= 0 && floor(x, z) === land.height(x, z))
+    }
   // Probe the final instances, including the relocated garden seats
   // and the white paint over three different playing surfaces.
   function contact(x, z) {
@@ -239,7 +269,6 @@ try {
   }
   const original = scene.getObjectByName('Kit_Tree_Palm_Stem')
   const fromKit = original.matrixWorld.clone().invert()
-  const matrix = new T.Matrix4()
   for (const [label, x, z] of [...stops, stops[0]]) {
     const camera = new T.Vector3(x, floor(x, z) + 1.75, z)
     batch.update(camera)

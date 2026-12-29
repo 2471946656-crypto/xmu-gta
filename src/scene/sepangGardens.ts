@@ -8,6 +8,8 @@ type Item = {
   rz: number
   angle: number
 }
+// Same A3 footprint for the path field, the stone finish and the seating axis.
+export const a3Plaza = { x: 155.5, z: -22, rx: 26.5, rz: 24 }
 export const forecourt: Item[] = []
 for (const side of [-1, 1]) {
   for (const x of [132, 144]) {
@@ -15,7 +17,7 @@ for (const side of [-1, 1]) {
     forecourt.push({ name: 'TreePit', x, z, rx: 0.75, rz: 0.75, angle: 0 })
   }
   for (const x of [137, 149, 161]) {
-    const z = -22 + side * 12.8
+    const z = a3Plaza.z + side * 12.8
     forecourt.push(
       { name: 'Bench_Stone', x, z, rx: 0.98, rz: 0.36, angle: side < 0 ? 0 : Math.PI },
       { name: 'TreePit', x: x + 1.86, z, rx: 0.75, rz: 0.75, angle: 0 },
@@ -24,6 +26,8 @@ for (const side of [-1, 1]) {
     )
   }
 }
+
+export const lawnLamps = forecourt.filter((p) => p.name === 'Lamp_Lawn')
 
 // Keep the waterfront walk and the breaks between groups open.
 export const lakeside: Item[] = [
