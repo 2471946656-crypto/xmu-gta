@@ -7,7 +7,8 @@ from mathutils import Vector
 root=Path(__file__).resolve().parents[2]
 asset=sys.argv[sys.argv.index('--')+1]
 viewsets={
- 'CentralAxis':[(89,22,21,198,22,19,34),(171,28,4,184,24,6,22),( -120,288,240,177,10,8,0),(283,11,15,201,18,17,36)],
+ 'CentralAxis':[(101,22,10,198,22,20.8,41),(161,30,5.9,183,21.4,8.3,31),
+                (114,104,92,198,22,18,42),(296,-7,29,198,20,18,35)],
  'LifeDorms':[(364,-330,15,405,-330,13,22),(390,-336,3,399,-331,4,27),(110,-372,390,490,-70,0,0),(595,-172,27,562,-184,12,21)],
  'AcademicSports':[(184,146,18,257,143,11,31),(278,162,3.7,278,149,4.1,25),(-205,-157,430,230,-104,0,0),(381,-309,12,328,-309,9,24)]}
 target=root/'.work'/asset
@@ -87,7 +88,42 @@ scene.render.use_stamp_filename=False
 scene.render.use_stamp_date=False
 scene.view_settings.look='AgX - Medium High Contrast'
 
+if asset == 'CentralAxis':
+    # GLB uses the Tone vertex colours. Apply the same multiplier in this
+    # inspection scene only, without changing the editable source material.
+    scene.cycles.samples = 18
+    scene.render.image_settings.compression = 100
+    scene.render.dither_intensity = 0
+    mat.use_nodes = True
+    mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.26,.37,.16,1)
+    coated = set()
+    paints = {}
+    for ob in scene.objects:
+        if ob.type != 'MESH' or ob.data in coated or 'Tone' not in ob.data.color_attributes:
+            continue
+        coated.add(ob.data)
+        for i, original in enumerate(ob.data.materials):
+            if original not in paints:
+                shade = paints[original] = original.copy()
+                nt = shade.node_tree
+                base = nt.nodes['Principled BSDF'].inputs['Base Color']
+                attr = nt.nodes.new('ShaderNodeVertexColor')
+                attr.layer_name = 'Tone'
+                mix = nt.nodes.new('ShaderNodeMixRGB')
+                mix.blend_type = 'MULTIPLY'
+                mix.inputs[0].default_value = 1
+                mix.inputs[1].default_value = base.default_value
+                nt.links.new(attr.outputs[0], mix.inputs[2])
+                nt.links.new(mix.outputs[0], base)
+            ob.data.materials[i] = paints[original]
+
 views=[(key,row[:3],row[3:6],row[6]) for key,row in zip(['front','detail','oblique','rear'],viewsets[asset])]
+if asset == 'CentralAxis':
+    views.extend([
+        ('school', (108, 99, 10), (175, 111, 13), 35),
+        ('roofs', (140, 145, 88), (179, 111, 20), 35),
+        ('group', (-200, 37, 211), (173, 25, 18), 0),
+    ])
 select=sys.argv[sys.argv.index('--')+2:]
 for name,eye,at,lens in views:
     if select and name not in select:
@@ -98,7 +134,7 @@ for name,eye,at,lens in views:
     if lens:
         cam.data.lens=lens
     else:
-        cam.data.ortho_scale={'CentralAxis':440,'LifeDorms':860,'AcademicSports':950}[asset]
+        cam.data.ortho_scale={'CentralAxis':406,'LifeDorms':860,'AcademicSports':950}[asset]
     scene.render.filepath=str(target / f'blender-{name}.png')
     b.ops.render.render(write_still=True)
     print('Rendered',name,flush=True)

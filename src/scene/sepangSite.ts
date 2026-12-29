@@ -119,7 +119,7 @@ export function floor(x: number, z: number) {
 }
 export const stops: [string, number, number, number, number][] = [
   ['正门', -10, 0, 0, 0.13],
-  ['德旺主楼', 128, -22, 0, 0.22],
+  ['百姓大楼', 128, -22, 0, 0.22],
   ['临湖台阶', 171, -18, 0, 0.125],
   ['湖畔', 281, 79, 1.97, 0.03],
   ['教学连廊', 279, -162, Math.PI / 2, 0.05],

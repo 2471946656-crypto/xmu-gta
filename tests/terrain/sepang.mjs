@@ -3,6 +3,7 @@ import { readFile } from 'node:fs/promises'
 import { checkVisibility } from './sepangVisibility.mjs'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
+import { checkSepangHalls } from './sepangHalls.mjs'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { createServer } from 'vite'
 import { checkGrandstand } from './sepangStand.mjs'
@@ -232,6 +233,7 @@ try {
     ray.ray.origin.set(x, y + 1.25, z)
     return ray.intersectObject(batch.root, true)[0]?.point.y - y
   }
+  checkSepangHalls(models[0], plans[0], floor, obstruction, batch.root)
   for (const [x, z] of [[44, 307], [85, 314], [225, 300], [217, 358], [230, 328], [230, 382]]) {
     assert(!obstruction(x, z))
     assert(Math.abs(contact(x, z)) < 0.002, 'sports floor ' + [x, z])

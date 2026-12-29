@@ -51,6 +51,8 @@ const campusBatches = sepangBatches(
   models.map(({ scene }) => prepare(scene)),
   (m) => {
     if (m.name === 'CampusLamp') glow(m, 0xffcb80, 3)
+    // The two raised inscriptions on A3 share a single brass material.
+    if (m.name === 'CampusInsignia') glow(m, 0xffc269, 0.52)
     if (m.name === 'CampusGlass') {
       m.roughness = 0.24
       m.metalness = 0.34

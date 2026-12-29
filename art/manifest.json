@@ -1002,6 +1002,7 @@
       "output": "public/my/CentralAxis.glb",
       "sources": [
         "art/source/my_central_axis.py",
+        "art/source/sepang_halls.py",
         "art/source/sepang.py",
         "art/source/campus.py",
         "art/source/fabricate.py"
@@ -1015,7 +1016,7 @@
         "--quantize-texcoord",
         "16"
       ],
-      "origin": "Sepang campus original geometry based on OSM footprint estimates. See refs/terrain/SITES.md.",
+      "origin": "Original Sepang A1-A5 geometry. Estimated OSM footprints and XMUM exterior references documented in refs/来源.md and refs/terrain/SITES.md.",
       "license": "Project-original models, ODbL-1.0 for OpenStreetMap plan data",
       "usedBy": [
         "src/scene/malaysia.ts"

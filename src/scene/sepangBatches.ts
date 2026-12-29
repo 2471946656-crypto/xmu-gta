@@ -137,6 +137,26 @@ function sportsGeometry(mesh: T.Mesh, frame: T.Matrix4, court: boolean, paint: b
   return geometry
 }
 
+// A shared roof or storey can span two teaching blocks. A sphere around
+// both also covers the gap between them. The campus root is static and all
+// instance matrices are in world space. Test each pass without changing the
+// instance order, so a building outside the camera can still cast a shadow.
+function boundHallBatch(mesh: T.InstancedMesh) {
+  const geometry = mesh.geometry
+  if (!geometry.boundingBox) geometry.computeBoundingBox()
+  const matrix = new T.Matrix4()
+  const boxes: T.Box3[] = []
+  for (let i = 0; i < mesh.count; i++) {
+    mesh.getMatrixAt(i, matrix)
+    boxes.push(geometry.boundingBox!.clone().applyMatrix4(matrix).expandByScalar(0.01))
+  }
+  mesh.intersectsFrustum = (frustum) => {
+    if (!frustum.intersectsObject(mesh)) return false
+    for (const box of boxes) if (frustum.intersectsBox(box)) return true
+    return false
+  }
+}
+
 export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMaterial) => void) {
   const batches = new Map<string, Batch>()
   const identity = new T.Matrix4()
@@ -167,7 +187,12 @@ export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMat
       scene.traverse((o) => {
         const frame = o.parent?.name === 'LakeGardens_Benches' ? seat
           : o.parent?.name === 'Courts_Courts' ? courtFrame : identity
-        queue(o, frame, i + (o.matrixWorld.elements[14] < 0 ? ':west' : ':east'))
+        // Keep the dense louvres and curved tiles together per building.
+        // The primitive name can refer to A1 even on A5, so use the GLB node.
+        const block = i === 0 && o.parent?.name.match(/^(A[1245])_(?:[EW]_)?(Pale|Petals)/)
+        const local = block && o instanceof T.Mesh &&
+          o.material.name === (block[2] === 'Pale' ? 'CampusRed' : 'CampusTiles')
+        queue(o, frame, local ? block[1] : i + (o.matrixWorld.elements[14] < 0 ? ':west' : ':east'))
       })
     } else {
       const crown = scene.getObjectByName('Kit_Shrub_Crown') as T.Mesh
@@ -227,6 +252,7 @@ export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMat
       // gallery roofs, stair rails, island decking and structural metalwork.
       ranges.push({ close, limit: 210 })
     }
+    if (/^A[1-5][EW]?_/.test(mesh.name)) boundHallBatch(close)
   }
   function update(camera: T.Vector3) {
     for (const { close, far, limit } of ranges) {
