@@ -275,6 +275,10 @@
   color: #47f0a6;
 }
 
+.g6p-feedback.is-error {
+  color: #ff6e74;
+}
+
 /* Right Column: Controls & Quick Campus Switch */
 .g6p-side {
   display: flex;

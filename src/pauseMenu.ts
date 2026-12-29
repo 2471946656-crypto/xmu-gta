@@ -11,7 +11,7 @@ export type PauseMenuOptions = {
   getWeatherLabel?: () => string
   onOpen?: () => void
   onClose?: () => void
-  onSave?: () => string | void
+  onSave?: () => { ok: boolean; message: string }
   onLoad?: () => string | void
   onRespawn?: () => string | void
   onCycleWeather?: () => string | void
@@ -82,15 +82,20 @@ export function installPauseMenu(opts: PauseMenuOptions): PauseMenuHandle {
     },
   ]
 
-  if (opts.onSave) {
+  const { onSave } = opts
+  if (onSave) {
     actions.push({
       id: 'save',
       label: '保存当前进度',
       sub: 'SAVE PROGRESS · 记录当前位置与报到状态',
       key: 'K',
       run: () => {
-        const msg = opts.onSave?.()
-        showFeedback(typeof msg === 'string' && msg ? msg : '✓ 已保存当前进度')
+        const { ok, message } = onSave()
+        showFeedback(message, ok)
+        // On short screens the status row can be below the visible part of the menu.
+        if (saveHint && feedbackEl.getBoundingClientRect().bottom > shell.getBoundingClientRect().bottom) {
+          saveHint.textContent = message
+        }
       },
     })
   }
@@ -227,7 +232,7 @@ export function installPauseMenu(opts: PauseMenuOptions): PauseMenuHandle {
             </button>
           `).join('')}
         </div>
-        <div class="g6p-feedback" id="g6p-feedback"></div>
+        <div class="g6p-feedback" id="g6p-feedback" role="status"></div>
       </div>
       <div class="g6p-side">
         <div>
@@ -255,10 +260,15 @@ export function installPauseMenu(opts: PauseMenuOptions): PauseMenuHandle {
   const footNoteEl = overlay.querySelector('.g6p-foot-note') as HTMLElement | null
   document.body.append(overlay)
 
+  const shell = overlay.querySelector('.g6p-shell') as HTMLDivElement
   const feedbackEl = overlay.querySelector('#g6p-feedback') as HTMLDivElement
+  const saveHint = overlay.querySelector('[data-action="save"] .g6p-btn-sub')
+  const saveHelp = saveHint?.textContent ?? ''
   const btnEls = [...overlay.querySelectorAll('.g6p-btn')] as HTMLButtonElement[]
 
-  const showFeedback = (msg: string) => {
+  const showFeedback = (msg: string, ok = true) => {
+    if (saveHint) saveHint.textContent = saveHelp
+    feedbackEl.classList.toggle('is-error', !ok)
     feedbackEl.textContent = msg
   }
 
@@ -270,7 +280,7 @@ export function installPauseMenu(opts: PauseMenuOptions): PauseMenuHandle {
   const open = () => {
     if (openState) return
     openState = true
-    feedbackEl.textContent = ''
+    showFeedback('')
     if (opts.getWeatherLabel) {
       const subEl = overlay.querySelector('[data-action="weather"] .g6p-btn-sub')
       if (subEl) subEl.textContent = `当前：${opts.getWeatherLabel()}`

@@ -417,10 +417,13 @@ function save() {
   try {
     const arrival = { version: 1, transferId, parked: !!pauseAt && p.helper >= 0 && !p.ride, grounded: caseOnGround };
     localStorage.setItem("jingxian1", JSON.stringify({ ...p, arrival }));
-    say(p.status === 3 ? "报到完成 · 已保存" : "已保存");
   } catch {
     say("存储不可用");
+    return { ok: false, message: "保存失败，存储不可用" };
   }
+  const registered = p.status === 3;
+  say(registered ? "报到完成 · 已保存" : "已保存");
+  return { ok: true, message: registered ? "✓ 报到完成 · 已保存当前进度" : "✓ 已保存当前位置与进度" };
 }
 function validPoint(v: unknown) {
   return Array.isArray(v) && v.length === 2 && v.every(Number.isFinite);
@@ -642,10 +645,7 @@ const pauseMenu = installPauseMenu({
   onClose: () => {
     last = performance.now();
   },
-  onSave: () => {
-    save();
-    return p.status === 3 ? "✓ 报到完成 · 已保存当前进度" : "✓ 已保存当前位置与进度";
-  },
+  onSave: save,
   onLoad: () => load(),
   onRespawn: () => {
     campusBuses.playerState.ridingBusId = null;
