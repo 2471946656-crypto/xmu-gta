@@ -18,6 +18,7 @@ import {
 import { loadPlayer } from './player'
 import { malaysiaLand as land } from './malaysiaTerrain'
 import { plans, obstruction, floor, stops } from './sepangSite'
+import { standSurfaces, lightStand } from './sepangStandLight'
 import { installTransit } from './transit'
 import { installPauseMenu } from '../pauseMenu'
 import { createMobileControls } from '../mobileControls'
@@ -40,6 +41,7 @@ lake.receiveShadow = true
 world.add(lake)
 const [models, player] = await Promise.all([assets, playerPromise])
 world.add(player.root)
+const terraces = standSurfaces(models[2].scene)
 const campusBatches = sepangBatches(
   models.map(({ scene }) => prepare(scene)),
   (m) => {
@@ -58,6 +60,7 @@ const campusBatches = sepangBatches(
     dressBay(m)
   },
 )
+for (const m of terraces) lightStand(m)
 world.add(campusBatches.root)
 for (const plan of plans)
   for (const [code, x, z, y] of plan.labels) {
@@ -261,7 +264,9 @@ renderer.setAnimationLoop((ms) => {
   let reach = 0.38
   for (let i = 0.4; i <= distance; i += 0.16) {
     const q = eye.clone().addScaledVector(direction, -i)
-    if (obstruction(q.x, q.z, 0.16) || q.y < floor(q.x, q.z) + 0.22) break
+    const ground = floor(q.x, q.z)
+    // The final camera height clamp keeps the sightline above eye level.
+    if (q.y < ground + 0.22 || obstruction(q.x, q.z, 0.16, Math.max(eye.y, q.y) - ground)) break
     reach = i
   }
   cam.position.copy(eye).addScaledVector(direction, -reach)

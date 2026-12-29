@@ -3,6 +3,7 @@ from pathlib import Path
 import sys
 sys.path.insert(0,str(Path(__file__).resolve().parent))
 from sepang import *
+from sepang_stand import grandstand
 
 wing('B1',329,316,-.45,26,5,24)
 wing('B2',257,-142,2.1,14,5,19)
@@ -98,4 +99,5 @@ for i in range(3):
         m.box(PLASTER,x,u*12.8,3.3,1.8,.1,1.15)
     m.box(PLASTER,x,0,.11,16,.1,.03)
 put('Courts',lambda:m,'Courts',229,296,-.9)
+grandstand()
 finish('MY_AcademicSports')

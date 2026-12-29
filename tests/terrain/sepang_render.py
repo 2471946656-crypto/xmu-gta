@@ -1,5 +1,6 @@
 '''Reopen each independent Sepang asset. Render four inspection angles.'''
 import bpy as b
+import json
 import sys
 from pathlib import Path
 from mathutils import Vector
@@ -11,6 +12,20 @@ viewsets={
  'AcademicSports':[(184,146,18,257,143,11,31),(278,162,3.7,278,149,4.1,25),(-205,-157,430,230,-104,0,0),(381,-309,12,328,-309,9,24)]}
 target=root/'.work'/asset
 target.mkdir(exist_ok=True,parents=True)
+stand = asset == 'TrackStand'
+if stand:
+    asset = 'AcademicSports'
+    site = json.loads((root/'src/scene/MY_TrackStand.json').read_text())
+    def point(u,v,h):
+        slope = site['slope']
+        k = (1+slope**2)**-.5
+        return (site['x']+k*(u-slope*v), -site['z']-k*(v+slope*u), site['base']+h)
+    viewsets[asset] = [
+        (*point(0,-73,10), *point(0,0,4.4), 27),
+        (*point(11,-14,1.7), *point(4,1,3.1), 26),
+        (*point(-59,-54,24), *point(-6,0,3.6), 28),
+        (*point(11,70,8), *point(2,0,4.7), 26),
+    ]
 b.ops.wm.open_mainfile(filepath=str(root/'art'/('MY_'+asset+'.blend')),load_ui=False,use_scripts=False)
 scene=b.context.scene
 assert scene.unit_settings.scale_length==1 and all(o.data.vertices for o in scene.objects)
@@ -18,6 +33,10 @@ b.ops.mesh.primitive_plane_add(size=3000,location=(0,0,{'CentralAxis':2.095,'Lif
 ground=b.context.object
 mat=b.data.materials.new('Studio')
 mat.diffuse_color=(.36,.49,.21,1)
+if stand:
+    mat.use_nodes = True
+    mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.19,.31,.115,1)
+    scene.render.dither_intensity = 0
 ground.data.materials.append(mat)
 if asset=='AcademicSports':
     for x,y,z,w,d in [(277,145,2.095,79,106),(356,152,1.316,41,82),(330,-313,-.455,72,142),(247,-315,-.904,86,149)]:
@@ -52,7 +71,7 @@ cam.data.clip_end=2200
 cam.data.sensor_width=36
 scene.render.engine='CYCLES'
 scene.cycles.device='CPU'
-scene.cycles.samples=2
+scene.cycles.samples=8 if stand else 2
 scene.cycles.max_bounces=2
 scene.cycles.use_denoising=True
 scene.render.threads_mode='FIXED'

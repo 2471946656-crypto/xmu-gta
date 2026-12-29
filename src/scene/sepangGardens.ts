@@ -32,7 +32,7 @@ export const lakeside: Item[] = [
   [272.5, 122], [273, 125], [273.8, 125.6],
 ].map(([x, z]) => ({ name: 'Shrub', x, z, rx: 0.48, rz: 0.48, angle: x * 0.63 + z }))
 
-export function gardenObstacle(x: number, z: number, radius: number) {
+export function gardenObstacle(x: number, z: number, radius: number, clearance = 0) {
   const shore = x >= 271 - radius && x <= 279 + radius && z >= 89 - radius && z <= 127 + radius
   if (!shore && (x < 130 - radius || x > 164 + radius || z < -38 - radius || z > 1 + radius)) return false
   return (shore ? lakeside : forecourt).some((p) => {

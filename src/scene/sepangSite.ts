@@ -3,6 +3,7 @@ import { gardenObstacle } from './sepangGardens'
 import axis from './MY_CentralAxis.json'
 import halls from './MY_LifeDorms.json'
 import sport from './MY_AcademicSports.json'
+import { standBlocked, standFloor, standStop } from './sepangStand'
 
 export const plans = [axis, halls, sport]
 const walls = plans.flatMap((p) => p.walls)
@@ -61,12 +62,14 @@ for (const plan of plans) {
 }
 
 export const palms: number[][] = []
-export function obstruction(x: number, z: number, r = 0.36) {
-  return gardenObstacle(x, z, r) ? '景观设施' : siteObstacle(x, z, r)
+// Walking checks the footprint. Camera probes also pass height above the local floor.
+export function obstruction(x: number, z: number, r = 0.36, clearance = 0) {
+  return gardenObstacle(x, z, r, clearance) ? '景观设施' : siteObstacle(x, z, r, clearance)
 }
-function siteObstacle(x: number, z: number, r: number) {
+function siteObstacle(x: number, z: number, r: number, clearance = 0) {
   const obstacle = land.blocked(x, z, r)
   if (obstacle) return obstacle
+  if (standBlocked(x, z, r, clearance)) return '看台'
   // Keep the open side of the stage walkable, including the bevel.
   const dx = x - 417, dz = z + 99
   if (Math.abs(dx) <= 14 + r && Math.abs(dz) <= 14 + r) {
@@ -93,6 +96,8 @@ for (let x = 44; x < 590; x += 14)
     if (!obstruction(x, plantingZ, 3.2) && land.roadDistance(x, plantingZ) > 2) palms.push([x, plantingZ])
   }
 export function floor(x: number, z: number) {
+  const terrace = standFloor(x, z)
+  if (terrace !== undefined) return terrace
   // The stage has a 40-sided rim with a 6 cm bevel on its last 30 cm.
   const dx = x - 417, dz = z + 99
   if (Math.abs(dx) <= 9.4 && Math.abs(dz) <= 9.4) {
@@ -125,4 +130,5 @@ export const stops: [string, number, number, number, number][] = [
   ['学生公寓', 375, 328, 0, 0.2],
   ['餐厅', 494, 265, 0, 0.09],
   ['LY 公寓', 464, 7, 0, 0.11],
+  standStop,
 ]
