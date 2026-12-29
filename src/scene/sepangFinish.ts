@@ -1,3 +1,4 @@
+import { medianFinish } from './sepangMedian'
 import * as T from 'three'
 import { sheet, surface, clockTime, wetness, darkness } from './engine'
 import { a3Plaza, lawnLamps } from './sepangGardens'
@@ -20,6 +21,7 @@ export function promenade() {
         '#include <begin_vertex>',
         '#include <begin_vertex>\ngrounds=vec4(position.xz,edges); shore=bank*6.35;',
       )
+    s.fragmentShader = medianFinish(s) + s.fragmentShader
     s.fragmentShader =
       `
       varying float shore;
@@ -52,6 +54,7 @@ export function promenade() {
       vec3 setts=texture2D(stone,p/vec2(5.,3.6)).rgb;
       vec3 mud=mix(vec3(.22,.17,.105),vec3(.53,.48,.34),setts.g*1.8);
       lawn=mix(mud*(.74+.26*smoothstep(-.3,.3,shore)),lawn,grassEdge);
+      plantMedian(p,grainBed,setts.g,rain,lawn,totalEmissiveRadiance);
       vec3 apron=setts*vec3(1.76,1.64,1.49);
       float along=min(-pathEdge,abs(verge-.88));
       float band=1.-smoothstep(.05,.05+max(aa.x,aa.y),abs(along-.36));

@@ -1,5 +1,5 @@
 import * as T from 'three'
-import { forecourt, lakeside } from './sepangGardens'
+import { beds, forecourt, lakeside } from './sepangGardens'
 import { courtHalfDepth, courts, floor, gardenSeatShift, palms } from './sepangSite'
 import { malaysiaLand as land } from './malaysiaTerrain'
 import { pathDistance } from './sepangPaths'
@@ -73,28 +73,43 @@ function distantStem() {
   return g
 }
 
-// Six tilted cards share the existing leaf atlas in the distance.
-// Retain the crown from every azimuth, including the elevated camera.
-function distantShrub() {
-  const p: number[] = [], uv: number[] = [], indices: number[] = []
-  for (let i = 0; i < 6; i++) {
-    const a = i * Math.PI / 3, u = Math.sin(a), v = Math.cos(a), j = i * 4
-    for (const y of [0, 1]) for (const side of [-1, 1]) {
-      const r = 0.04 + y * 0.28
-      p.push(u * r + v * side * 0.32, 0.015 + y * (0.66 + (i % 2) * 0.11), v * r - u * side * 0.32)
-      uv.push((side + 1) / 2, 1 - y)
+// Use the shrub atlas for basal sprays. Three overlapping rings give the
+// low border volume up close. Both layers use six cards at a distance.
+function leafCards(groundcover = false) {
+  const p: number[] = [], uv: number[] = [], indices: number[] = [], color: number[] = []
+  function ring(count: number, radius: number, height: number, width: number) {
+    for (let i = 0; i < count; i++) {
+      const a = i * 2 * Math.PI / count + (groundcover ? radius * 7 : 0)
+      const u = Math.sin(a), v = Math.cos(a)
+      const j = p.length / 3
+      for (const y of [0, 1]) for (const side of [-1, 1]) {
+        const r = y ? radius : 0.04
+        const h = y * (height + (i % 2) * 0.11) + (groundcover ? -0.01 : 0.015)
+        p.push(u * r + v * side * width, h, v * r - u * side * width)
+        uv.push((side + 1) / 2, 1 - y)
+        // The shared GLB material multiplies vertex and instance colours.
+        // Match the kit's variation from shaded stems to sunlit leaf tips.
+        const tone = (y ? 178 : 77) + (i % 3) * 23
+        color.push(tone, tone, tone)
+      }
+      indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3)
     }
-    indices.push(j, j + 1, j + 2, j + 2, j + 1, j + 3)
   }
+  if (groundcover) {
+    ring(8, 0.39, 0.38, 0.21)
+    ring(5, 0.28, 0.56, 0.23)
+    ring(3, 0.14, 0.73, 0.19)
+  } else ring(6, 0.32, 0.66, 0.32)
   const g = new T.BufferGeometry()
   g.setAttribute('position', new T.Float32BufferAttribute(p, 3))
   g.setAttribute('uv', new T.Float32BufferAttribute(uv, 2))
+  g.setAttribute('color', new T.Uint8BufferAttribute(color, 3, true))
   g.setIndex(indices)
   g.computeVertexNormals()
   return g
 }
 
-type Batch = { mesh: T.Mesh; matrices: T.Matrix4[]; bases: T.Matrix4[] }
+type Batch = { mesh: T.Mesh; matrices: T.Matrix4[]; bases: T.Matrix4[]; colors: T.Color[] }
 
 // Each court keeps its slab, lines, backboards and posts together. Only
 // the paint (originally 4–11 cm above the ground) changes elevation.
@@ -129,15 +144,19 @@ export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMat
   // Recenter the packed court node to keep the revised positions inside
   // the normalized 16-bit range of the original Meshopt attributes.
   const courtFrame = new T.Matrix4().makeTranslation(0, 0, courts[1].z - courts[1].source)
-  function queue(o: T.Object3D, frame: T.Matrix4, key: string) {
+  function queue(o: T.Object3D, frame: T.Matrix4, key: string, tint?: [number, number, number]) {
     if (!(o instanceof T.Mesh)) return
     const m = o.material as T.MeshStandardMaterial
     const id = key + ':' + o.geometry.uuid + ':' + m.uuid
-    const set: Batch = batches.get(id) ?? { mesh: o, matrices: [], bases: [] }
+    const set: Batch = batches.get(id) ?? { mesh: o, matrices: [], bases: [], colors: [] }
     // Meshopt's dequantization scale belongs to the GLB node. The distant
     // trunks and leaf cards use unscaled world-space metres.
     set.matrices.push(frame.clone().multiply(o.matrixWorld))
-    if (m.name === 'KitPalm' || o.name === 'Kit_Shrub_Crown') set.bases.push(frame)
+    if (m.name === 'KitPalm' || m.name === 'kit-foliage-shrub') set.bases.push(frame)
+    if (tint) {
+      const color = m.name === 'KitBark' ? new T.Color(0.34, 0.27, 0.22) : new T.Color(...tint)
+      set.colors[set.matrices.length - 1] = color
+    }
     batches.set(id, set)
   }
   for (const [i, scene] of models.entries()) {
@@ -151,11 +170,15 @@ export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMat
         queue(o, frame, i + (o.matrixWorld.elements[14] < 0 ? ':west' : ':east'))
       })
     } else {
-      for (const { name, x, z, angle } of [...forecourt, ...lakeside]) {
-        const item = scene.getObjectByName('Kit_' + name)!
-        const frame = new T.Matrix4().makeRotationY(angle).setPosition(x, floor(x, z), z)
-        item.traverse((o) => queue(o, frame, x < 200 ? 'forecourt' : 'lakeside'))
-      }
+      const crown = scene.getObjectByName('Kit_Shrub_Crown') as T.Mesh
+      const border = new T.Mesh(leafCards(true), crown.material)
+      for (const [area, items] of Object.entries({ forecourt, lakeside, beds }))
+        for (const { name, x, z, angle, scale = 1, heightScale = 1, tint } of items) {
+          const item = name === 'Groundcover' ? border : scene.getObjectByName('Kit_' + name)!
+          const frame = new T.Matrix4().makeRotationY(angle)
+          frame.scale(new T.Vector3(scale, scale * heightScale, scale)).setPosition(x, floor(x, z), z)
+          item.traverse((o) => queue(o, frame, area, tint))
+        }
       const palm = scene.children.find((o) => o.name === 'Kit_Tree_Palm')!
       for (const [x, z] of palms) {
         const placement = new T.Matrix4()
@@ -167,18 +190,19 @@ export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMat
     }
   }
   const root = new T.Group()
-  const stem = distantStem(), shrub = distantShrub()
+  const stem = distantStem(), shrub = leafCards()
   const treated = new Set<T.MeshStandardMaterial>()
   const ranges: { close: T.InstancedMesh; far?: T.InstancedMesh; limit: number }[] = []
-  function add(g: T.BufferGeometry, m: T.MeshStandardMaterial, frames: T.Matrix4[]) {
+  function add(g: T.BufferGeometry, m: T.MeshStandardMaterial, frames: T.Matrix4[], colors: T.Color[]) {
     const instance = new T.InstancedMesh(g, m, frames.length)
     frames.forEach((matrix, i) => instance.setMatrixAt(i, matrix))
+    colors.forEach((color, i) => instance.setColorAt(i, color))
     instance.receiveShadow = instance.castShadow = true
     instance.computeBoundingSphere()
     root.add(instance)
     return instance
   }
-  for (const { mesh, matrices, bases } of batches.values()) {
+  for (const { mesh, matrices, bases, colors } of batches.values()) {
     const m = mesh.material as T.MeshStandardMaterial
     if (!treated.has(m)) {
       dress(m)
@@ -187,10 +211,10 @@ export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMat
     const court = mesh.parent?.name === 'Courts_Courts'
     const paint = m.name === 'CampusPale' && (court || mesh.name.startsWith('Athletics_Track_'))
     const geometry = court || paint ? sportsGeometry(mesh, matrices[0], court, paint) : mesh.geometry
-    const close = add(geometry, m, matrices)
+    const close = add(geometry, m, matrices, colors)
     if (bases.length) {
       const palm = m.name === 'KitPalm'
-      const far = add(palm ? stem : shrub, m, bases)
+      const far = add(palm ? stem : shrub, m, bases, colors)
       far.visible = false
       ranges.push({ close, far, limit: palm ? 82 : 58 })
     } else if (mesh.name === 'Kit_Shrub_Wood') {
