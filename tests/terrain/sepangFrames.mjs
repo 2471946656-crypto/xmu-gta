@@ -98,12 +98,13 @@ try {
       await page.mouse.move(740 + dx, 390 + dy)
       await page.mouse.up()
     }
-    await capture('day', '德旺主楼', '晴天')
-    await capture('rain', '德旺主楼', '阵雨')
-    await capture('night', '德旺主楼', '夜晚')
+    const hall = await page.getByRole('button', { name: /^(德旺主楼|百姓大楼)$/ }).textContent()
+    await capture('day', hall, '晴天')
+    await capture('rain', hall, '阵雨')
+    await capture('night', hall, '夜晚')
     await capture('control', '泳池', '晴天')
     // Use the game controls so collision, LOD and camera follow stay active.
-    await page.evaluate(() => window.advance('德旺主楼'))
+    await page.evaluate((stop) => window.advance(stop), hall)
     await drag(261, 135)
     await page.keyboard.down('Shift')
     await page.keyboard.down('w')
