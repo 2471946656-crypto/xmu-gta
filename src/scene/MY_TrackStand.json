@@ -1,0 +1,16 @@
+{
+  "x": 95.4,
+  "z": 369.5,
+  "slope": 0.21,
+  "base": -1.15,
+  "front": -5,
+  "rear": 4.3,
+  "podium": 4.2,
+  "bay": 9.4,
+  "bays": 3,
+  "aisle": 1.6,
+  "tread": 0.9,
+  "rise": 0.32,
+  "rows": 8,
+  "endPost": 38.8
+}

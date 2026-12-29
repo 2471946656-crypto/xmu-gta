@@ -4,6 +4,7 @@ import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { MeshoptDecoder } from 'three/examples/jsm/libs/meshopt_decoder.module.js'
 import { createServer } from 'vite'
+import { checkGrandstand } from './sepangStand.mjs'
 const server = await createServer({
   configFile: false,
   server: { middlewareMode: true, hmr: false, watch: null },
@@ -334,6 +335,8 @@ try {
       assert.equal(close.visible, active)
     }
   }
+  const { polygonDistance } = await server.ssrLoadModule('/src/scene/landform.ts')
+  checkGrandstand(models[2], batch.root, stops, floor, obstruction, land, polygonDistance)
   console.log({
     tiles: tiles.length,
     tested,

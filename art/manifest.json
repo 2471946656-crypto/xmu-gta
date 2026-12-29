@@ -1058,12 +1058,15 @@
       "output": "public/my/AcademicSports.glb",
       "sources": [
         "art/source/my_academic_sports.py",
+        "art/source/sepang_stand.py",
         "art/source/sepang.py",
         "art/source/campus.py",
         "art/source/fabricate.py"
       ],
       "inputs": [
-        "src/scene/MY_AcademicSports.json"
+        "src/scene/MY_AcademicSports.json",
+        "src/scene/MY_TrackStand.json",
+        "tools/terrain/sites.json"
       ],
       "packOptions": [
         "--quantize-position",
