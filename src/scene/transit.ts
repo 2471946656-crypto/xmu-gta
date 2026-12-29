@@ -63,6 +63,9 @@ export function installTransit(
     malaysia: [[0, 0, 32, '雪邦机场接驳']],
   }
   const signs = sites[here].map(([x, z, r, label]) => {
+    // Sepang has a fixed, double-sided sign mounted in the gate. Keep
+    // the same interaction radius without a billboard in front of A3.
+    if (here === 'malaysia') return { x, z, r, label, sign: null }
     const canvas = document.createElement('canvas')
     canvas.width = 512
     canvas.height = 112
@@ -87,8 +90,9 @@ export function installTransit(
   return (x: number, z: number) => {
     let stop = ''
     for (const s of signs) {
-      s.sign.visible = Math.hypot(x - s.x, z - s.z) < s.r
-      if (s.sign.visible) stop = s.label
+      const nearby = Math.hypot(x - s.x, z - s.z) < s.r
+      if (s.sign) s.sign.visible = nearby
+      if (nearby) stop = s.label
     }
     const label = formatTransitLabel(stop, isTouchUiActive())
     if (label !== last) title.textContent = last = label

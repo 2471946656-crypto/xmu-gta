@@ -108,6 +108,8 @@ try {
         }
     }
   }
+  const { checkSigns } = await import('./sepangSigns.mjs')
+  await checkSigns(server, plans, models)
   const { groundTiles, sepangBatches } = await server.ssrLoadModule('/src/scene/sepangBatches.ts')
   const tiles = groundTiles(new T.MeshStandardMaterial()).children
   const { position, normal, edges } = tiles[0].geometry.attributes

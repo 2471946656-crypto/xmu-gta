@@ -20,11 +20,14 @@ import { malaysiaLand as land } from './malaysiaTerrain'
 import { plans, obstruction, floor, stops } from './sepangSite'
 import { standSurfaces, lightStand } from './sepangStandLight'
 import { installTransit } from './transit'
+import { paintSigns, signGeometry, signLayout } from './sepangSigns'
 import { installPauseMenu } from '../pauseMenu'
 import { createMobileControls } from '../mobileControls'
 import { formatMalaysiaMobilePrompt } from '../mobileInput'
 import './siming.css'
 
+// The previous landscape canvas must not keep innerWidth wide on rotation.
+renderer.domElement.style.maxWidth = '100%'
 const playerPromise = loadPlayer()
 const campus = ['/my/CentralAxis.glb', '/my/LifeDorms.glb', '/my/AcademicSports.glb']
 const assets = Promise.all([...campus, '/XmuKit.glb'].map((url) => loader.loadAsync(url)))
@@ -62,33 +65,13 @@ const campusBatches = sepangBatches(
 )
 for (const m of terraces) lightStand(m)
 world.add(campusBatches.root)
-for (const plan of plans)
-  for (const [code, x, z, y] of plan.labels) {
-    if (String(code).includes('_')) continue
-    const text =
-      code === 'XMUM'
-        ? 'XIAMEN UNIVERSITY MALAYSIA'
-        : code === 'D6'
-          ? 'D6   ·   CAFÉ'
-          : code === 'A3'
-            ? 'A3   ·   LIBRARY'
-            : code
-    const sign = texture(768, 96, (c) => {
-      c.fillStyle = '#133442'
-      c.fillRect(0, 0, 768, 96)
-      c.fillStyle = '#ffe7ad'
-      c.textAlign = 'center'
-      c.font = '600 62px sans-serif'
-      c.fillText(String(text), 384, 72, 736)
-    })
-    const panel = new T.Mesh(
-      new T.PlaneGeometry(code === 'XMUM' ? 15 : 5.8, 0.83),
-      new T.MeshBasicMaterial({ map: sign }),
-    )
-    panel.rotation.y = -Math.PI / 2
-    panel.position.set(+x, +y, +z)
-    world.add(panel)
-  }
+const signs = signLayout(plans.flatMap((plan) => plan.labels))
+const atlas = texture(signs.width, signs.height, (c) => paintSigns(c, signs))
+const enamel = new T.MeshStandardMaterial({ map: atlas, emissiveMap: atlas, roughness: 0.56 })
+glow(enamel, 0xffdc9c, 1.12)
+const panels = new T.Mesh(signGeometry(signs), enamel)
+panels.receiveShadow = panels.castShadow = true
+world.add(panels)
 const drops = new Float32Array(1500 * 6)
 for (let i = 0; i < drops.length; i += 6) {
   const x = Math.random() * 56 - 28,
@@ -104,7 +87,7 @@ const rain = new T.LineSegments(
 )
 world.add(rain)
 const desktopPrompt = 'WASD 步行　拖动转向　滚轮调整距离　T 天气　H 隐藏界面　M 接驳'
-hud.className = 'siming'
+hud.className = 'siming malaysia'
 hud.innerHTML =
   '<header>雪邦 · 马来西亚分校<small>主校门原点　/　校园漫游</small></header><aside><button id="weather"></button></aside><nav aria-label="校园位置"></nav><footer>' +
   desktopPrompt +
