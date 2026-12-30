@@ -17,6 +17,7 @@ import {
   sunshine,
   ambient,
   darkness,
+  wetness as memorialRain,
 } from './engine'
 import { loadPlayer } from './player'
 import { malaysiaLand as land } from './malaysiaTerrain'
@@ -28,7 +29,10 @@ import { installPauseMenu } from '../pauseMenu'
 import { createMobileControls } from '../mobileControls'
 import { formatMalaysiaMobilePrompt } from '../mobileInput'
 import { illuminateSepang } from './sepangNight'
+import { mountMemorial } from './sepangMemorial'
 import './siming.css'
+
+const memorialAsset = loader.loadAsync('/my/KahKee.glb')
 
 // The previous landscape canvas must not keep innerWidth wide on rotation.
 renderer.domElement.style.maxWidth = '100%'
@@ -92,6 +96,9 @@ const rain = new T.LineSegments(
   new T.LineBasicMaterial({ color: 0xc6e2ff, opacity: 0.35, transparent: true, depthWrite: false }),
 )
 world.add(rain)
+const memorial = (await memorialAsset).scene
+const updateMemorial = mountMemorial(memorial, darkness, memorialRain)
+world.add(memorial)
 compactSepang(campusBatches.root, cam, sun.shadow.camera)
 const desktopPrompt = 'WASD 步行　拖动转向　滚轮调整距离　T 天气　H 隐藏界面　M 接驳'
 hud.className = 'siming malaysia'
@@ -258,6 +265,7 @@ renderer.setAnimationLoop((ms) => {
   evening.lamps.visible = mode === 2
   ambient.intensity = [1.4, 1.18, 0.68][mode]
   transit(x, z)
+  updateMemorial(cam.position)
   if (rain.visible) {
     rain.position.copy(cam.position)
     for (let i = 1; i < drops.length; i += 6) {
