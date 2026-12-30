@@ -29,8 +29,14 @@ if stand:
     ]
 b.ops.wm.open_mainfile(filepath=str(root/'art'/('MY_'+asset+'.blend')),load_ui=False,use_scripts=False)
 scene=b.context.scene
+viewsets['Furong'] = [
+    (417, 105, 3.95, 417, 81, 5.91, 22),
+    (436, 92, 2.4, 428, 81, 3.65, 24),
+    (451, 111, 19, 417, 80, 4.8, 35),
+    (404, 46, 6, 417, 82, 5.18, 32),
+]
 assert scene.unit_settings.scale_length==1 and all(o.data.vertices for o in scene.objects)
-b.ops.mesh.primitive_plane_add(size=3000,location=(0,0,{'CentralAxis':2.095,'LifeDorms':1.24,'AcademicSports':-1.17}[asset]))
+b.ops.mesh.primitive_plane_add(size=3000,location=(0,0,{'CentralAxis':2.095,'LifeDorms':1.24,'AcademicSports':-1.17,'Furong':.65}[asset]))
 ground=b.context.object
 mat=b.data.materials.new('Studio')
 mat.diffuse_color=(.36,.49,.21,1)
@@ -39,6 +45,31 @@ if stand:
     mat.node_tree.nodes['Principled BSDF'].inputs['Base Color'].default_value = (.19,.31,.115,1)
     scene.render.dither_intensity = 0
 ground.data.materials.append(mat)
+if asset == 'Furong':
+    mat.diffuse_color = (.055, .22, .21, 1)
+    assert not scene.animation_data and scene.unit_settings.system == 'METRIC'
+    for ob in scene.objects:
+        if ob == ground:
+            continue
+        assert ob.type == 'MESH' and ob.data.uv_layers and not ob.animation_data
+        assert all(abs(s - 1) < 1e-6 for s in ob.scale)
+        assert all(slot.material for slot in ob.material_slots)
+        assert all(p.area > 0 and p.material_index < len(ob.material_slots) for p in ob.data.polygons)
+        assert all(all(abs(x) < 1000 for x in ob.matrix_world @ v.co) for v in ob.data.vertices)
+    # Bring in the original audience seating for the inspection only.
+    # Use the same spin about the stone plinth as faceStage in the game.
+    from math import pi
+    with b.data.libraries.load(str(root / 'art' / 'MY_AcademicSports.blend')) as (src, dst):
+        assert 'Music_MusicalIsland' in src.objects
+        dst.objects = ['Music_MusicalIsland']
+    island = dst.objects[0]
+    scene.collection.objects.link(island)
+    island.rotation_euler.z -= pi / 2
+    turf = b.data.materials.new('Lawn')
+    turf.diffuse_color = (.165, .295, .085, 1)
+    b.ops.mesh.primitive_cube_add(size=1, location=(417, 107.5, .12))
+    b.context.object.dimensions = (72, 35.5, 2)
+    b.context.object.data.materials.append(turf)
 if asset=='AcademicSports':
     for x,y,z,w,d in [(277,145,2.095,79,106),(356,152,1.316,41,82),(330,-313,-.455,72,142),(247,-315,-.904,86,149)]:
         b.ops.mesh.primitive_cube_add(size=1,location=(x,y,z-2))
@@ -125,6 +156,10 @@ if asset == 'CentralAxis':
         ('group', (-200, 37, 211), (173, 25, 18), 0),
     ])
 select=sys.argv[sys.argv.index('--')+2:]
+if asset == 'Furong':
+    views += [('crossing', (423, 28, 9.3), (423, -28, 2.2), 28),
+              ('landing', (389, -22, 3.9), (406, -28, 2.2), 27),
+              ('aisle', (426, 119, 7.5), (417, 109, 1.65), 31)]
 for name,eye,at,lens in views:
     if select and name not in select:
         continue

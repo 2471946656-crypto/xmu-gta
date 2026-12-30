@@ -1,5 +1,7 @@
 // The Sepang campus owns this document's only WebGL context.
 import * as T from 'three'
+import { finishFurong, musicApron, lightShore, bankRushes } from './sepangStage'
+import { lakeReflection } from './sepangReflection'
 import { dressBay, promenade, lakeFinish } from './sepangFinish'
 import { groundTiles, sepangBatches } from './sepangBatches'
 import { compactSepang } from './sepangVisibility'
@@ -9,6 +11,7 @@ import {
   sun,
   renderer,
   light,
+  wetness,
   loader,
   prepare,
   sheet,
@@ -33,20 +36,23 @@ import './siming.css'
 // The previous landscape canvas must not keep innerWidth wide on rotation.
 renderer.domElement.style.maxWidth = '100%'
 const playerPromise = loadPlayer()
-const campus = ['/my/CentralAxis.glb', '/my/LifeDorms.glb', '/my/AcademicSports.glb']
+const campus = ['/my/CentralAxis.glb', '/my/LifeDorms.glb', '/my/AcademicSports.glb', '/my/Furong.glb']
 const assets = Promise.all([...campus, '/XmuKit.glb'].map((url) => loader.loadAsync(url)))
 const hud = document.querySelector('main')!
 const lawn = promenade()
+lightShore(lawn)
 world.add(groundTiles(lawn))
 const water = land.waters[0]
 const outline = new T.Shape(water.points.map(([x, z]) => new T.Vector2(x, -z)))
-const ripples = lakeFinish()
+const mirror = lakeReflection(water.level, darkness, wetness)
+const ripples = lakeFinish(mirror.texture, darkness, mirror.strength)
 const lake = new T.Mesh(new T.ShapeGeometry(outline), ripples)
 lake.rotation.x = -Math.PI / 2
 lake.position.y = water.level
 lake.receiveShadow = true
-world.add(lake)
+world.add(lake, bankRushes(water))
 const [models, player] = await Promise.all([assets, playerPromise])
+const audience = musicApron(models[2].scene)
 world.add(player.root)
 const terraces = standSurfaces(models[2].scene)
 const campusBatches = sepangBatches(
@@ -85,6 +91,9 @@ for (let i = 0; i < drops.length; i += 6) {
     z = Math.random() * 56 - 28
   drops.set([x, y, z, x + 0.14, y - 0.68, z], i)
 }
+finishFurong(audience)
+finishFurong(models[campus.length - 1].scene)
+mirror.prepare(models.slice(0, campus.length).map(({ scene }) => scene))
 const falling = new T.BufferGeometry()
 falling.setAttribute('position', new T.BufferAttribute(drops, 3))
 const rain = new T.LineSegments(
@@ -268,5 +277,6 @@ renderer.setAnimationLoop((ms) => {
     falling.attributes.position.needsUpdate = true
   }
   campusBatches.update(cam.position)
+  mirror.update(cam, renderer)
   renderer.render(world, cam)
 })

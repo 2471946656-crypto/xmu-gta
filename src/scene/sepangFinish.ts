@@ -157,10 +157,27 @@ const finishes: Record<string, [string, number, number, number]> = {
   CampusPale: ['cut', 2.86, 2.86, 0.14],
   CampusPiers: ['masonry', 3.5, 3.5, 0.32],
 }
+
+// Different repeats need separate UV transforms, but can share the
+// same stone colour and normal images, samplers and mip chains.
+export function sepangSurface(m: T.MeshStandardMaterial, key: string, w: number, h: number, normal: number) {
+  const [stone, width, height] = finishes.CampusCut
+  if (key !== stone || (w === width && h === height)) {
+    surface(m, key, w, h, normal, true)
+    return
+  }
+  surface(m, key, width, height, normal, true)
+  for (const slot of ['map', 'normalMap'] as const) {
+    const texture = m[slot]!.clone()
+    texture.repeat.set(1 / w, 1 / h)
+    m[slot] = texture
+  }
+}
+
 export function dressBay(m: T.MeshStandardMaterial) {
   const spec = finishes[m.name]
   if (spec) {
-    surface(m, ...spec, true)
+    sepangSurface(m, ...spec)
     m.color.multiplyScalar(m.name === 'CampusRed' ? 1.72 : 1.92)
   }
   if (m.name !== 'CampusGlass') return
@@ -209,30 +226,81 @@ export function dressBay(m: T.MeshStandardMaterial) {
   }
 }
 
-// The lake lies in local XY before rotation. Two scales of animated
-// normals preserve its surveyed outline and require no reflection pass.
-export function lakeFinish() {
+// Reflected strip lights break into short streaks as the water moves.
+// Intersect the view ray with the row of fixtures, in local survey metres.
+const glints = `
+  float ribbon(vec2 ray, float rise, float row, float centre, float halfLength,
+               float pitch, float height, float arch, float jitter) {
+    if (abs(ray.y)<.03) return 0.;
+    float d=(row-lake.y)/ray.y;
+    if (d<=0. || d>160.) return 0.;
+    float x=lake.x+ray.x*d-centre;
+    float pos=clamp(floor(x/pitch+.5)*pitch,-halfLength,halfLength);
+    float lamp=height+arch*(1.-pos*pos/(halfLength*halfLength));
+    float dy=(rise*d-lamp)/(.39*lamp+.42);
+    float dx=(x-pos+jitter*.38)/(.22+.009*d);
+    return exp(-dx*dx-dy*dy);
+  }
+`
+
+// Keep the survey outline. The reflected scene uses the same projection as
+// the player, so the waves disturb the image without dragging it with them.
+export function lakeFinish(reflection: T.Texture, night: { value: number }, strength: { value: number }) {
   const water = new T.MeshStandardMaterial({
-    color: 0x286b69,
-    roughness: 0.22,
-    metalness: 0.27,
+    color: 0x286861,
+    roughness: 0.24,
+    metalness: 0.25,
     side: T.DoubleSide,
-    envMapIntensity: 1.2,
+    envMapIntensity: .87,
   })
   water.onBeforeCompile = (s) => {
     s.uniforms.ripple = { value: sheet('grass-n', 4.25, 4.25, false) }
+    s.uniforms.reflection = { value: reflection }
     s.uniforms.time = clockTime
     s.uniforms.rain = wetness
-    s.vertexShader = 'varying vec2 lake;\n' + s.vertexShader.replace(
-      '#include <begin_vertex>', '#include <begin_vertex>\n lake=position.xy;',
+    s.uniforms.night = night
+    s.uniforms.reflectionStrength = strength
+    const vary = 'varying vec2 lake; varying vec4 lakeClip;\n'
+    s.vertexShader = vary + s.vertexShader.replace(
+      '#include <project_vertex>',
+      '#include <project_vertex>\n lake=vec2(position.x,-position.y); lakeClip=gl_Position;',
     )
-    s.fragmentShader = 'uniform sampler2D ripple; varying vec2 lake; uniform float time,rain;\n' +
+    s.fragmentShader = vary + 'uniform sampler2D ripple,reflection; uniform float time,rain,night,reflectionStrength;\n' + glints +
       s.fragmentShader.replace('#include <normal_fragment_maps>', `
         #include <normal_fragment_maps>
-        vec2 swell=texture2D(ripple,lake*vec2(.019,.048)+time*vec2(.014,-.008)).rg;
-        vec2 chop=texture2D(ripple,lake.yx*vec2(.035,-.012)+time*vec2(.007,.011)).gr;
-        vec2 slope=(swell+chop-1.)*(.26+.16*rain)/(1.+length(fwidth(lake)));
+        vec2 swell=texture2D(ripple,lake*vec2(.026,.079)+time*vec2(.016,-.008)).rg;
+        vec2 chop=texture2D(ripple,lake.yx*vec2(.085,-.023)+time*vec2(.011,.021)).gr;
+        float span=min(6.,length(fwidth(lake)));
+        vec2 wind=sin(vec2(lake.x*.83+lake.y*1.6-time*.91,lake.x*3.6-lake.y*1.37+time*1.36));
+        vec2 slope=(swell+chop-1.+wind*.058)*(.29+.18*rain)/(1.+span);
         normal=normalize(normal+mat3(viewMatrix)*vec3(slope.x,0.,slope.y));
+      `)
+      .replace('#include <opaque_fragment>', `
+        vec2 uv=lakeClip.xy/lakeClip.w*.5+.5;
+        vec2 wave=vec2(slope.x-slope.y,slope.x+slope.y);
+        vec4 skyline=texture2D(reflection,clamp(uv+wave*vec2(.068,.21),.001,.999));
+        vec3 reflected=skyline.rgb*skyline.rgb*2.5;
+        float fresnel=pow(1.-clamp(dot(normal,normalize(vViewPosition)),0.,1.),3.);
+        vec3 depth=mix(vec3(.058,.144,.077),vec3(.007,.03,.034),night);
+        vec3 sky=mix(vec3(.254,.414,.393),vec3(.021,.054,.092),night);
+        sky=mix(sky,vec3(.27,.36,.41),rain);
+        float sparkle=max(0.,slope.x+slope.y);
+        vec3 horizon=mix(sky,reflected,skyline.a*reflectionStrength);
+        vec3 body=mix(depth,horizon,(.24+.6*fresnel)*(1.-.18*rain));
+        outgoingLight=mix(outgoingLight,body,.67+.22*night);
+        outgoingLight+=sky*pow(min(1.,sparkle*6.3),3.)*.49;
+        if(night>.5){
+          vec2 ray=lake-cameraPosition.xz;
+          float range=max(.001,length(ray));
+          ray/=range;
+          float rise=max(.01,(cameraPosition.y-.65)/range);
+          float noise=dot(wind,vec2(.35,.26))+1.64*(swell.r+chop.g-1.);
+          float beam=ribbon(ray,rise,28.-sign(ray.y)*2.12,423.,31.,6.2,1.51,2.59,noise);
+          beam+=ribbon(ray,rise,-73.42,417.,11.6,2.9,.59,0.,noise);
+          outgoingLight+=vec3(1.,.52,.155)*beam*reflectionStrength*(.16+.69*smoothstep(-.1,.58,noise));
+          outgoingLight*=.93+.09*noise;
+        }
+        #include <opaque_fragment>
       `)
   }
   return water

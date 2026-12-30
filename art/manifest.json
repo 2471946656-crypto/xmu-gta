@@ -1023,6 +1023,34 @@
       ]
     },
     {
+      "id": "my-furong",
+      "visibility": "public",
+      "kind": "runtime-glb",
+      "blend": "art/MY_Furong.blend",
+      "export": "art/exports/MY_Furong.glb",
+      "output": "public/my/Furong.glb",
+      "sources": [
+        "art/source/my_furong.py",
+        "art/source/sepang.py",
+        "art/source/campus.py",
+        "art/source/fabricate.py"
+      ],
+      "inputs": [
+        "src/scene/MY_Furong.json"
+      ],
+      "packOptions": [
+        "--quantize-position",
+        "16",
+        "--quantize-texcoord",
+        "16"
+      ],
+      "origin": "Original model of the Sepang lakeside stage and footbridge. Estimated proportions from XMUM publications, registered to the local lake survey. See refs/来源.md.",
+      "license": "Project-original models, ODbL-1.0 for OpenStreetMap plan data",
+      "usedBy": [
+        "src/scene/malaysia.ts"
+      ]
+    },
+    {
       "id": "my-life-dorms",
       "visibility": "public",
       "kind": "runtime-glb",
