@@ -54,9 +54,12 @@ export const malaysia: CampusSurvey = {
     { id: 'B1', bounds: [303, 362, 253, 376], height: -0.45, transition: 15 },
     { id: 'east-halls', bounds: [389, 586, 126, 370], height: 1.25, transition: 24 },
     { id: 'west-halls', bounds: [445, 591, -244, 118], height: 1.25, transition: 25 },
+    // The lawn rises behind the auditorium, then levels out at the
+    // walk between B4 and LY. Leave the fixed pads of both wings intact.
+    { id: 'music-lawn', bounds: [397, 424, -164, -145], height: 3.46, transition: 20 },
     // Grade the full 2 m cells under the stage and its stone seating. The
     // shoreline still eases down to the lake after the foundation pass.
-    { id: 'music', bounds: [402, 430, -113, -85], height: 1.12, transition: 8 },
+    { id: 'music', bounds: [402, 430, -119, -85], height: 1.12, transition: 8 },
   ],
 }
 

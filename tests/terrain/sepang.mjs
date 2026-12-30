@@ -144,9 +144,36 @@ try {
   }
   assert(covered.every((cell) => cell === 1))
 
+  // Compare feet to the rendered slope, including the bends at both
+  // ends of the ramp to B4 and LY. The ground triangles are two metres.
+  const slopeRay = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0), 0, 8)
+  let drift = 0, worstGarden = []
+  for (let i = 0; i <= 400; i++) {
+    const x = i <= 112 ? 417 : 376 + (i - 112) * .32
+    const z = i <= 112 ? -118 - i * 34 / 112 : -152
+    assert(pathDistance(x, z) < -.7 && !obstruction(x, z), 'upper walk ' + [x, z])
+    slopeRay.ray.origin.set(x, 6, z)
+    const y = slopeRay.intersectObjects(tiles, false)[0]?.point.y
+    const delta = Math.abs(y - floor(x, z))
+    assert(Number.isFinite(delta))
+    if (delta > drift) {
+      drift = delta
+      worstGarden = [x, z, y, floor(x, z)]
+    }
+  }
+  console.log('Audience garden walking surface', drift, worstGarden)
+  assert(drift < .05)
+
   // Ray-test the actual two-metre triangles against the stage. Sampling
   // just the procedural elevation misses cells crossing the platform rim.
-  const island = models[2].getObjectByName('Music_MusicalIsland')
+  const { checkFurong, checkShore, checkReflection } = await import('./sepangWaterfront.mjs')
+  const furong = await checkFurong(gltf, floor, obstruction, land)
+  models.push(furong)
+  const { faceStage, shoreGarden, lowBeds, shoreObstacle } = await server.ssrLoadModule('/src/scene/sepangWaterfront.ts')
+  const island = faceStage(models[2])
+  await checkReflection(server, models, land.waters[0].level)
+  const aisle = furong.getObjectByName('Amphitheatre_Aisle')
+  assert(aisle)
   const ray = new T.Raycaster(new T.Vector3(), new T.Vector3(0, -1, 0), 0, 2)
   let music = 0, clearance = Infinity
   for (let x = 408; x <= 426; x += 0.5)
@@ -157,16 +184,21 @@ try {
       const y = floor(x, z)
       clearance = Math.min(clearance, y - turf)
       if (!obstruction(x, z)) {
-        const top = ray.intersectObject(island, true)[0]?.point.y
+        const top = ray.intersectObjects([island, aisle], true)[0]?.point.y
         assert(Math.abs(top - y) < 0.002, 'stage at ' + [x, z, top, y])
       }
       music++
     }
   assert(clearance > 0.05 && music === 1041)
   assert(palms.every(([x, z]) => Math.hypot(x - 417, z + 99) > 13))
-  assert(obstruction(421, -105) && obstruction(407, -99))
+  for (const [x, z, type] of [[411, -95, '灯柱'], [423, -95, '灯柱'], [413.5, -109.25, '看台']]) {
+    assert.equal(obstruction(x, z), type)
+    ray.ray.origin.set(x, type === '灯柱' ? 7 : 2, z)
+    assert(ray.intersectObject(island, true)[0]?.point.y > (type === '灯柱' ? 6 : 1.4))
+  }
+  assert(!obstruction(421, -105) && !obstruction(407, -99))
   // Cross both sides of the bevel along the open north end and the lake.
-  for (const [dx, dz] of [[1, 0], [0, 1], [0, -1]]) {
+  for (const [dx, dz] of [[1, 0], [0, 1], [-1, 0]]) {
     let last = floor(417, -99)
     for (let i = 1; i <= 44; i++) {
       const x = 417 + dx * i / 4, z = -99 + dz * i / 4
@@ -180,7 +212,11 @@ try {
     kit.buffer.slice(kit.byteOffset, kit.byteOffset + kit.byteLength),
     '',
   )
+  // The camphor trees and shrubs both use KitBark. Only the shrub
+  // branches switch out with the small leaf cards at the 58 m boundary.
+  const shrubWood = scene.getObjectByName('Kit_Shrub_Wood').geometry
   const batch = sepangBatches([...models, scene], () => {})
+  const lampCount = checkShore(shoreGarden, batch, scene, floor, land, obstruction, lowBeds, shoreObstacle)
   batch.root.updateMatrixWorld(true)
   const { a3Plaza, forecourt, lakeside, lawnLamps } = await server.ssrLoadModule('/src/scene/sepangGardens.ts')
   // Both surveyed spurs end on the A3 paving. Keep the entrance loop
@@ -349,12 +385,38 @@ try {
     const camera = new T.Vector3(x, floor(x, z) + 1.75, z)
     batch.update(camera)
     const seen = new Set()
+    let camphors = 0, crowns = 0, lanterns = 0, beds = 0
     let shrubs = 0, fronds = 0,
       near = 0
     for (const o of batch.root.children) {
       const name = o.material.name
       assert(o.receiveShadow && o.castShadow)
-      if (name === 'kit-foliage-shrub' || name === 'KitBark') {
+      if (o.name === 'Furong beds') {
+        const d = o.boundingSphere.distanceToPoint(camera)
+        const far = o.geometry.index.count === 36
+        if (d < 48 || d > 60) assert.equal(o.visible, far === (d > 60))
+        if (o.visible) beds += o.count
+        continue
+      }
+      if (o.name === 'Furong lantern' || o.name === 'Furong crown') {
+        const d = o.boundingSphere.distanceToPoint(camera)
+        const crown = o.name === 'Furong crown', limit = crown ? 115 : 66
+        const triangles = o.geometry.index.count / 3
+        const near = crown ? 1728 : 304, far = crown ? 864 : 120
+        assert(triangles === far || triangles === near)
+        if (d < limit || d > limit + 12) assert.equal(o.visible, (triangles === far) === (d > limit))
+        if (o.visible && crown) crowns += o.count
+        if (o.visible && !crown) lanterns += o.count
+        continue
+      }
+      if (o.name === 'Furong camphor') {
+        const d = o.boundingSphere.distanceToPoint(camera)
+        const coarse = o.geometry.index.count < 1500
+        if (d < 86 || d > 98) assert.equal(o.visible, coarse === (d > 98))
+        if (o.visible) camphors += o.count
+        continue
+      }
+      if (name === 'kit-foliage-shrub' || o.geometry === shrubWood) {
         const d = o.boundingSphere.distanceToPoint(camera)
         const far = o.geometry.index.count === 36
         if (d < 58 || d > 70) assert.equal(o.visible, far === (d > 70))
@@ -384,6 +446,10 @@ try {
     }
     assert.equal(shrubs, 15 + shrubsInBeds.length)
     assert.equal(fronds, palms.length)
+    assert.equal(camphors, shoreGarden.filter((p) => p.name === 'Tree_Camphor').length)
+    assert.equal(crowns, camphors)
+    assert.equal(beds, lowBeds.length)
+    assert.equal(lanterns, lampCount)
     assert.equal(seen.size, palms.length)
     if (label === stops[0][0]) assert(near > 0 && near < palms.length)
   }

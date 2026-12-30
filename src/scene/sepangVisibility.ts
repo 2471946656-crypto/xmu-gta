@@ -49,11 +49,12 @@ export function compactSepang(root: T.Group, camera: T.Camera, shadow: T.Camera)
   for (const mesh of root.children) {
     if (!(mesh instanceof T.InstancedMesh) || !mesh.castShadow || !mesh.receiveShadow) continue
     if (mesh.instanceColor || Array.isArray(mesh.material) || mesh.material.transparent) continue
-    // Only join palm cells. Merging the east and west buildings changes
-    // depth sorting where a stone column coincides with a gallery wall.
-    const palm = mesh.material.name === 'KitPalm' || mesh.material.name === 'kit-palm-frond'
-    if (!palm && mesh.count === 1) continue
-    const key = palm ? mesh.geometry.uuid + ':' + mesh.material.uuid : mesh.uuid
+    // Palm and lakeside cells may share a draw. Keep buildings separate
+    // to preserve depth ordering where a column meets a gallery wall.
+    const shared = mesh.material.name === 'KitPalm' || mesh.material.name === 'kit-palm-frond' ||
+      mesh.name.startsWith('Furong ')
+    if (!shared && mesh.count === 1) continue
+    const key = shared ? mesh.geometry.uuid + ':' + mesh.material.uuid : mesh.uuid
     const group = groups.get(key) ?? []
     group.push(mesh)
     groups.set(key, group)

@@ -28,6 +28,9 @@ path(481.5, 230, 78.5, 4)
 path(279, -142, 2.5, 35)
 path(326, -142, 2.5, 29)
 path(300, 311, 49, 2.5)
+// Continue up from the auditorium to the B4 stairs and the LY2 apron.
+path(417, -134, 2.06, 18.45)
+path(423, -152, 49, 2.1)
 // Turn toward D1 at the end of the sports promenade and meet the D1 arcade.
 // Sketch alignment between the surveyed wings, in the same frame as the pads.
 path(348, 320.5, 2.5, 12)

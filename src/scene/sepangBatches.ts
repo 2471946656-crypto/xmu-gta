@@ -3,6 +3,8 @@ import { beds, forecourt, lakeside } from './sepangGardens'
 import { courtHalfDepth, courts, floor, gardenSeatShift, palms } from './sepangSite'
 import { malaysiaLand as land } from './malaysiaTerrain'
 import { pathDistance } from './sepangPaths'
+import { shoreGarden, lowBeds } from './sepangWaterfront'
+import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js'
 
 // Keep the original two-metre mesh. Compute normals before cutting tiles so
 // adjacent draws share the very same vertices, normals and material seams.
@@ -53,6 +55,76 @@ export function groundTiles(material: T.Material) {
       root.add(mesh)
     }
   return root
+}
+
+// At 86 m the fine branches of the shared camphor are narrower than a
+// pixel. Preserve the trunk and nine scaffold limbs from xmu_kit.py, while
+// keeping the full crown and the same placement and shadow participation.
+function camphorStructure(source: T.Mesh) {
+  const limbs: T.BufferGeometry[] = []
+  const y = new T.Vector3(0, 1, 0)
+  function branch(start: T.Vector3, end: T.Vector3, base: number, tip: number) {
+    const direction = end.clone().sub(start)
+    const g = new T.CylinderGeometry(tip, base, direction.length(), 6)
+    g.applyQuaternion(new T.Quaternion().setFromUnitVectors(y, direction.normalize()))
+    g.translate(...start.clone().lerp(end, .5).toArray())
+    limbs.push(g)
+  }
+  branch(new T.Vector3(), new T.Vector3(0, 2.45, 0), .22, .138)
+  for (let i = 0; i < 9; i++) {
+    const t = i/8, a = i*2.4, reach = 1.25-.43*t
+    const knee = new T.Vector3(.61*Math.cos(a), 2.9+.86*t, -.61*Math.sin(a))
+    const end = new T.Vector3(reach*Math.cos(a+.18), 3.37+t*2.41, -reach*Math.sin(a+.18))
+    branch(new T.Vector3(0, 2.1+.22*t, 0), knee, .117, .091)
+    branch(knee, end, .093, .058)
+  }
+  const g = mergeGeometries(limbs)!
+  // The far mesh shares instance matrices with the quantized source.
+  g.applyMatrix4(source.matrixWorld.clone().invert())
+  return g
+}
+
+// Each folded spray in xmu_kit.py is a disconnected 3 by 3 grid.
+// At a distance retain its centre fold, corners, tint and UVs. Meshopt can
+// reorder the vertices, so identify the cards by connectivity, not offset.
+function distantCrown(source: T.BufferGeometry) {
+  const index = source.getIndex(), uv = source.getAttribute('uv')
+  if (!index || !uv) return source
+  const parent = Uint32Array.from({ length: uv.count }, (_, i) => i)
+  function root(i: number) {
+    while (parent[i] !== i) i = parent[i]
+    return i
+  }
+  for (let i = 0; i < index.count; i += 3) {
+    const a = root(index.getX(i))
+    parent[root(index.getX(i + 1))] = a
+    parent[root(index.getX(i + 2))] = a
+  }
+  const cards = new Map<number, number[]>()
+  for (let i = 0; i < uv.count; i++) {
+    const id = root(i)
+    const card = cards.get(id) ?? new Array<number>(9).fill(-1)
+    card[Math.round(uv.getY(i) * 2) * 3 + Math.round(uv.getX(i) * 2)] = i
+    cards.set(id, card)
+  }
+  const triangles: number[] = []
+  for (const c of cards.values()) {
+    if (c.length !== 9 || c.includes(-1)) return source
+    for (const [a, b] of [[0, 6], [6, 8], [8, 2], [2, 0]]) triangles.push(c[4], c[a], c[b])
+  }
+  const g = new T.BufferGeometry()
+  for (const [name, attribute] of Object.entries(source.attributes)) g.setAttribute(name, attribute)
+  g.setIndex(triangles)
+  return g
+}
+
+// At 66 m the small bronze guards around the glass are subpixel.
+// Keep the original glass diffuser, brass cap and lantern silhouette.
+function distantLantern(mesh: T.Mesh) {
+  const rings = [[.114, 0], [.114, .04], [.09, .052], [.073, .43], [.108, .49],
+    [.108, .504], [.013, .504], [.013, .72], [.131, .72], [.131, .75], [.033, .823]]
+  const g = new T.LatheGeometry(rings.map(([r, y]) => new T.Vector2(r, y)), 6)
+  return g.applyMatrix4(mesh.matrixWorld.clone().invert())
 }
 
 // Match xmu_kit.py's bent trunk at the foot, six intermediate rings and
@@ -160,6 +232,9 @@ function boundHallBatch(mesh: T.InstancedMesh) {
 export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMaterial) => void) {
   const batches = new Map<string, Batch>()
   const identity = new T.Matrix4()
+  let limbs: T.BufferGeometry | undefined
+  let leaves: T.BufferGeometry | undefined
+  let lantern: T.BufferGeometry | undefined
   const seat = new T.Matrix4().makeTranslation(gardenSeatShift.x, gardenSeatShift.y, gardenSeatShift.z)
   // Recenter the packed court node to keep the revised positions inside
   // the normalized 16-bit range of the original Meshopt attributes.
@@ -181,7 +256,8 @@ export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMat
   }
   for (const [i, scene] of models.entries()) {
     scene.updateMatrixWorld(true)
-    if (i < 3) {
+    // The final scene is the shared kit. Each preceding GLB is already in campus coordinates.
+    if (i < models.length - 1) {
       // The A-wing and LY prototype instances straddle both shores. Batching
       // across the water used to pull the entire row into the shadow pass.
       scene.traverse((o) => {
@@ -205,6 +281,16 @@ export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMat
           item.traverse((o) => queue(o, frame, area, tint))
         }
       const palm = scene.children.find((o) => o.name === 'Kit_Tree_Palm')!
+      for (const { name, x, z, scale } of shoreGarden) {
+        const tree = name === 'Tree_Camphor'
+        const frame = new T.Matrix4().makeRotationY(x + z)
+        frame.scale(new T.Vector3(scale, scale, scale)).setPosition(x, floor(x, z) - (tree ? .045 : 0), z)
+        // Split trunk and crown batches on the same two shoreline axes
+        // as the lamps. Don't group trees on the opposite banks.
+        const key = tree ? 'shore:' + Math.floor((x - 385) / 56) + ':' + Math.floor((z - 68) / 56)
+          : 'shore-lamp:' + (x > 385 ? 1 : 0) + ':' + (z > 68 ? 1 : 0)
+        scene.getObjectByName('Kit_' + name)!.traverse((o) => queue(o, frame, key))
+      }
       for (const [x, z] of palms) {
         const placement = new T.Matrix4()
           .makeRotationY(x * 0.63 + z * 0.41)
@@ -244,6 +330,22 @@ export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMat
       ranges.push({ close, far, limit: palm ? 82 : 58 })
     } else if (mesh.name === 'Kit_Shrub_Wood') {
       ranges.push({ close, limit: 58 })
+    } else if (mesh.name === 'Kit_Tree_Camphor_Wood' || mesh.name === 'Kit_Tree_Camphor_Crown' ||
+               (mesh.parent?.name === 'Kit_Lamp_Lawn_Lantern' && m.name === 'KitBronze')) {
+      const lamp = m.name === 'KitBronze', wood = mesh.name.endsWith('_Wood')
+      const coarse = lamp ? (lantern ??= distantLantern(mesh))
+        : wood ? (limbs ??= camphorStructure(mesh)) : (leaves ??= distantCrown(mesh.geometry))
+      const far = new T.InstancedMesh(coarse, m, close.count)
+      far.instanceMatrix = close.instanceMatrix
+      far.computeBoundingSphere()
+      // The short timber proxy has a smaller natural bound. Use the
+      // union for both draws and for the single hysteresis decision.
+      far.boundingSphere = close.boundingSphere!.union(far.boundingSphere!)
+      far.castShadow = far.receiveShadow = true
+      far.visible = false
+      close.name = far.name = lamp ? 'Furong lantern' : wood ? 'Furong camphor' : 'Furong crown'
+      root.add(far)
+      ranges.push({ close, far, limit: lamp ? 66 : wood ? 86 : 115 })
     } else if (
       (m.name === 'CampusAlu' || m.name === 'SepangTeak') &&
       /_(Arcade|Pale|Crown|Brick)\d+_\d+_\d+_[01]_0_\d+$/.test(mesh.name)
@@ -253,6 +355,39 @@ export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMat
       ranges.push({ close, limit: 210 })
     }
     if (/^A[1-5][EW]?_/.test(mesh.name)) boundHallBatch(close)
+  }
+  // The low beds share the kit shrub's atlas, tint and folded leaves.
+  // Keep the original UVs and the same world-space bases in the distance.
+  const bush = models[models.length - 1].getObjectByName('Kit_Shrub_Crown') as T.Mesh
+  const sprays = distantCrown(bush.geometry)
+  const groups = new Map<number, T.Matrix4[]>()
+  for (const { x, z, scale } of lowBeds) {
+    // The ground cover has only 12 faces per distant plant, so it can
+    // share wider cells without drawing another bank's full tree crowns.
+    const key = Math.round(x / 112) * 32 + Math.round(z / 112)
+    const group = groups.get(key) ?? []
+    const m = new T.Matrix4().makeRotationY(x + z)
+    m.scale(new T.Vector3(scale * 1.24, scale, scale)).setPosition(x, floor(x, z) - .29 * scale, z)
+    group.push(m)
+    groups.set(key, group)
+  }
+  const proxy = shrub.clone().translate(0, .29, 0)
+  for (const frames of groups.values()) {
+    const close = new T.InstancedMesh(sprays, bush.material, frames.length)
+    const far = new T.InstancedMesh(proxy, bush.material, frames.length)
+    frames.forEach((base, i) => {
+      far.setMatrixAt(i, base)
+      close.setMatrixAt(i, base.clone().multiply(bush.matrixWorld))
+    })
+    for (const instance of [close, far]) {
+      instance.name = 'Furong beds'
+      instance.castShadow = instance.receiveShadow = true
+      instance.computeBoundingSphere()
+      root.add(instance)
+    }
+    far.boundingSphere = close.boundingSphere!.union(far.boundingSphere!)
+    far.visible = false
+    ranges.push({ close, far, limit: 48 })
   }
   function update(camera: T.Vector3) {
     for (const { close, far, limit } of ranges) {
