@@ -25,6 +25,11 @@ export async function checkGuide(server, stops) {
       assert(d >= 72, 'touch targets overlap at ' + name + ' and ' + b.name)
     }
   }
+  function crosses(a, u, v, b, l, t) {
+    const side = (p, x, y, m, n) => (x - p.x) * (n - p.y) - (y - p.y) * (m - p.x)
+    return side(a, u, v, b.x, b.y) * side(a, u, v, l, t) < 0 &&
+      side(b, l, t, a.x, a.y) * side(b, l, t, u, v) < 0
+  }
   // A walk can pass through any of the labels, not only the stops.
   // Check the old badge, both sides of the caption and a dense pair.
   function checkMarker(x, y) {
@@ -34,7 +39,14 @@ export async function checkGuide(server, stops) {
     })
     for (const [i, [u, v]] of labels.entries()) {
       assert(Math.hypot(u - x, v - y) >= 51, 'player covers ' + callouts[i].name)
-      for (const [l, t] of labels.slice(i + 1)) assert(Math.hypot(u - l, v - t) >= 72)
+      for (let j = i + 1; j < labels.length; j++) {
+        const [l, t] = labels[j], a = callouts[i], b = callouts[j]
+        assert(Math.hypot(u - l, v - t) >= 72)
+        // Even a narrow-screen badge must leave the other endpoint visible.
+        assert(Math.min(Math.hypot(u - b.x, v - b.y), Math.hypot(l - a.x, t - a.y)) > 34,
+          'badge covers a stop at ' + a.name + ' or ' + b.name)
+        assert(!crosses(a, u, v, b, l, t), 'crossed leaders at ' + a.name + ' and ' + b.name)
+      }
     }
   }
   for (const a of callouts) {
@@ -42,6 +54,7 @@ export async function checkGuide(server, stops) {
     for (const along of [0, 24, 18 * a.name.length + 20]) checkMarker(u + Math.sign(a.dx) * along, v)
     assert.deepEqual(labelAt(a, -a.y, a.x), [a.dx, a.dy])
   }
+  checkMarker(7, -482) // Walk north from LY: the alternate leader used to cross Furong Bridge.
   checkMarker(-58, 10)
   checkMarker(-185, -425)
   checkMarker(350, -363) // student residences and sports complex
