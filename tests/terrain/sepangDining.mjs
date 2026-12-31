@@ -71,15 +71,61 @@ export async function checkDining(model, plan, { stops, floor, obstruction, path
   for (const [u, v, size] of piers) {
     const [a, b] = point(u, v)
     assert(obstruction(a, b) && obstruction(a, b, .16, 1.75))
+    // A camera 56 cm from the axis clears the shaft at eye level,
+    // but its 16 cm probe must still see the wider base and capital.
+    for (const side of [-1,1]) {
+      const edge = point(u + side * .56, v)
+      assert(obstruction(...edge), 'walked over plinth')
+      assert(obstruction(...edge, .16, .3), 'camera entered stone foot')
+      assert(!obstruction(...edge, .16, 1.64), 'camera caught on air')
+      assert(obstruction(...edge, .16, 4), 'camera entered capital')
+      assert(obstruction(...point(u + side * .47, v), .16, 1.64), 'camera entered shaft')
+    }
     // At 37 cm the ray clears the 65 cm shaft and hits the wider stone foot.
     ray.ray.origin.set(a + s * .37, deck + .7, b + c * .37)
     const hit = ray.intersectObject(model, true)[0]
     assert(hit && Math.abs(hit.point.y - deck - .495) < .002, 'packed pier base')
     assert(!obstruction(...point(u + size / 2 + .4, v)))
   }
+  // The camera keeps every finish; the depth pass uses the entire index
+  // buffer with one opaque material. Neither pass may see the other's draw.
+  const parts = model.getObjectByName('LY3_DiningHall').children
+  const view = batch.root.children.find((o) => Array.isArray(o.material) && o.material[0] === parts[0].material)
+  assert(view && parts.length > 1)
+  const draws = batch.root.children.filter((o) => o.geometry === view.geometry)
+  assert.equal(draws.length, 2)
+  const caster = draws.find((o) => o !== view)
+  assert.equal(caster.material, parts[0].material)
+  assert(!view.layers.test(caster.layers))
+  assert.equal(caster.count, 1)
+  assert.equal(view.count, 1)
+  assert.deepEqual(view.instanceMatrix.array, caster.instanceMatrix.array)
+  assert.deepEqual(view.instanceMatrix.array, Float32Array.from(parts[0].matrixWorld.elements))
+  const { index, groups, attributes } = view.geometry
+  assert.equal(groups.length, parts.length)
+  let offset = 0, vertex = 0
+  for (const [i, part] of parts.entries()) {
+    const g = part.geometry
+    assert.equal(view.material[i], part.material)
+    assert.deepEqual(groups[i], { start: offset, count: g.index.count, materialIndex: i })
+    for (let k = 0; k < g.index.count; k++) assert.equal(index.getX(offset++), vertex + g.index.getX(k))
+    for (const [name, original] of Object.entries(g.attributes)) {
+      const merged = attributes[name]
+      assert.equal(merged.normalized, original.normalized)
+      assert.equal(merged.itemSize, original.itemSize)
+      for (let j = 0; j < original.count; j++)
+        for (let k = 0; k < original.itemSize; k++)
+          assert.equal(merged.getComponent(vertex + j, k), original.getComponent(j, k))
+    }
+    vertex += g.attributes.position.count
+  }
+  assert.equal(offset, index.count)
+  assert.equal(vertex, attributes.position.count)
   // Both storeys use one finish. The light pattern must break at the
   // actual mullions on all four elevations, never halfway across a door.
-  const fronts = batch.root.children.filter((o) => o.material.userData.diningBay)
+  const fronts = batch.root.children.filter((o) =>
+    !Array.isArray(o.material) && o.material.userData.diningBay === plan.ly3.bay,
+  )
   assert.equal(fronts.length, 2)
   assert.equal(fronts[0].material, fronts[1].material)
   for (const { geometry, material, count } of fronts) {

@@ -26,8 +26,16 @@ export function diningBlocked(x: number, z: number, radius: number, clearance: n
   if (top >= ly3.soffit - .19) return true
   if (top >= 3.26 && v <= -d + .7 + radius) return true
   if (top >= 3.95 && (Math.abs(u) >= w - .7 - radius || v >= d - .7 - radius)) return true
-  for (const [i, j, width, depth] of ly3.walls)
-    if (Math.abs(u - i) < width / 2 + radius && Math.abs(v - j) < depth / 2 + radius) return true
+  // The first rectangle is the hall. Only the piers narrow above
+  // their stone feet. A shoulder-height camera can pass the shaft
+  // without relaxing the player's collision against the wider base.
+  const shaft = clearance - radius > .5 && top < 4.03
+  for (const wall of ly3.walls) {
+    const [i, j, width, depth] = wall
+    const narrow = shaft && wall !== ly3.walls[0]
+    if (Math.abs(u - i) < (narrow ? .325 : width / 2) + radius &&
+        Math.abs(v - j) < (narrow ? .325 : depth / 2) + radius) return true
+  }
   return false
 }
 

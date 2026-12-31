@@ -181,6 +181,8 @@ export function dressBay(m: T.MeshStandardMaterial) {
   const glassVaryings = 'uniform float diningBay; varying vec3 sepangEye; varying vec2 room; flat varying float bay;\n'
   m.onBeforeCompile = (s) => {
     s.uniforms.diningBay = { value: m.userData.diningBay ?? 0 }
+    // Each pair bounds a run of glazed doors, in the model's own bay indices.
+    s.uniforms.diningDoors = { value: m.userData.diningDoors ?? new T.Vector4(-1, 1, -1, 1) }
     s.vertexShader =
       glassVaryings +
       s.vertexShader.replace(
@@ -196,7 +198,7 @@ export function dressBay(m: T.MeshStandardMaterial) {
       `,
       )
     s.fragmentShader =
-      glassVaryings +
+      glassVaryings + 'uniform vec4 diningDoors;\n' +
       s.fragmentShader
         .replace(
           '#include <color_fragment>',
@@ -210,7 +212,7 @@ export function dressBay(m: T.MeshStandardMaterial) {
       float shade=smoothstep(1.55,1.63,blindY+seed*.79);
       float lit=mix(.035,1.1,smoothstep(.41,.46,seed));
       if (diningBay>0.) {
-        float doors=1.-step(1.5,abs(id));
+        float doors=(id>=diningDoors.x && id<=diningDoors.y || id>=diningDoors.z && id<=diningDoors.w) ? 1. : 0.;
         shade*=1.-.65*doors;
         lit=.5+.54*seed+.23*doors;
         seed*=.84;
