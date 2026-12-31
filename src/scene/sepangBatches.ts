@@ -10,7 +10,7 @@ import { mergeGeometries } from 'three/examples/jsm/utils/BufferGeometryUtils.js
 // range along Z. For each plane take the most favourable X and Y in the
 // strip, then solve nx*x + ny*y + nz*z + d >= 0 for the possible Z range.
 // This can retain hidden rows, but never skips a row crossing the frustum.
-function clipGround(mesh: T.Mesh, rows: number) {
+export function clipGround(mesh: T.Mesh, rows: number) {
   const geometry = mesh.geometry
   const { min, max } = geometry.boundingBox!
   const step = (max.z - min.z) / rows

@@ -166,6 +166,8 @@ try {
   }
   console.log('Audience garden walking surface', drift, worstGarden)
   assert(drift < .05)
+  const { checkWestGround } = await import('./sepangWestGround.mjs')
+  await checkWestGround(server, tiles[0].parent, land, floor, obstruction, pathDistance)
 
   // Ray-test the actual two-metre triangles against the stage. Sampling
   // just the procedural elevation misses cells crossing the platform rim.
