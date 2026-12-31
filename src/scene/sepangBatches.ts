@@ -1,4 +1,5 @@
 import * as T from 'three'
+import { ly3 } from './MY_LifeDorms.json'
 import { beds, forecourt, lakeside } from './sepangGardens'
 import { courtHalfDepth, courts, floor, gardenSeatShift, palms } from './sepangSite'
 import { malaysiaLand as land } from './malaysiaTerrain'
@@ -231,6 +232,7 @@ function boundHallBatch(mesh: T.InstancedMesh) {
 
 export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMaterial) => void) {
   const batches = new Map<string, Batch>()
+  let diningGlass: T.MeshStandardMaterial | undefined
   const identity = new T.Matrix4()
   let limbs: T.BufferGeometry | undefined
   let leaves: T.BufferGeometry | undefined
@@ -241,6 +243,15 @@ export function sepangBatches(models: T.Object3D[], dress: (m: T.MeshStandardMat
   const courtFrame = new T.Matrix4().makeTranslation(0, 0, courts[1].z - courts[1].source)
   function queue(o: T.Object3D, frame: T.Matrix4, key: string, tint?: [number, number, number]) {
     if (!(o instanceof T.Mesh)) return
+    // The eight shopfronts share one finish. Keep the skylights and all
+    // other blocks on the original glass, even when they share the GLB.
+    if (o.material.name === 'CampusGlass' && o.name.startsWith('LY3_DiningPanes')) {
+      if (!diningGlass) {
+        diningGlass = (o.material as T.MeshStandardMaterial).clone()
+        diningGlass.userData.diningBay = ly3.bay
+      }
+      o.material = diningGlass
+    }
     const m = o.material as T.MeshStandardMaterial
     const id = key + ':' + o.geometry.uuid + ':' + m.uuid
     const set: Batch = batches.get(id) ?? { mesh: o, matrices: [], bases: [], colors: [] }
