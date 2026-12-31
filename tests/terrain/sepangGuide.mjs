@@ -44,6 +44,7 @@ export async function checkGuide(server, stops) {
   }
   checkMarker(-58, 10)
   checkMarker(-185, -425)
+  checkMarker(350, -363) // student residences and sports complex
   for (const [x, z] of [[-10, -243], [606, -278]]) assert(z - mapView(x, z)[0] >= 200)
   // The meadow extends much farther west than the presets. Include every
   // reachable corner and still keep the whole set of destinations in view.
@@ -54,6 +55,11 @@ export async function checkGuide(server, stops) {
     for (const a of callouts) assert(inside(a.x + a.dx, a.y + a.dy, 27))
   }
   const plan = campusPlan()
+  const { sportsFootprints } = await server.ssrLoadModule('/src/scene/sepangSite.ts')
+  const [x, z] = sportsFootprints.pool
+  assert(plan.includes(`translate(${z} ${-x})`))
+  for (const [cx, cz, rx, rz] of sportsFootprints.courts)
+    assert(plan.includes(`x="${cz - rz}" y="${-cx - rx}" width="${2 * rz}" height="${2 * rx}"`))
   assert(!/undefined|NaN|Infinity/.test(plan))
   for (const [x, z] of malaysia.waters[0].points) assert(plan.includes(z + ',' + -x))
 }

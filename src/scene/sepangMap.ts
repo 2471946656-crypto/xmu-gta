@@ -1,8 +1,11 @@
 import { malaysia } from './malaysiaTerrain'
 import { a3Plaza } from './sepangGardens'
-import { courtHalfDepth, courts, palms, plans, stops } from './sepangSite'
+import { palms, plans, sportsFootprints, stops } from './sepangSite'
 import { bridge, stage } from './MY_Furong.json'
 import stand from './MY_TrackStand.json'
+
+// Leave room for plaques at destinations beyond the original western edge.
+const west = Math.min(-340, ...stops.map(([, , z]) => z - 72))
 
 // World +X is north, +Z is east. Keep the player, including the western
 // hillside and the 22 m outer fringe, in view without shrinking the core
@@ -10,7 +13,7 @@ import stand from './MY_TrackStand.json'
 export function mapView(x: number, z: number) {
   // Leave space for the compass and scale at the two western corners.
   const inset = x < 80 || x > 535 ? 200 : 52
-  const left = Math.min(-340, z - inset), top = Math.min(-670, -x - 52)
+  const left = Math.min(west, z - inset), top = Math.min(-670, -x - 52)
   return [left, top, Math.max(488, z + 52) - left, Math.max(78, -x + 52) - top]
 }
 
@@ -35,6 +38,7 @@ const offsets: Record<string, [number, number, number, number]> = {
   临湖台阶: [48, -47, -54, 0],
   湖畔: [52, 22, -54, -14],
   教学连廊: [-55, 0, 54, 0],
+  学术交流中心: [54, 36, 42, -74],
   体育馆: [-47, 22, 58, 46],
   运动场: [-57, 22, 46, 54],
   泳池: [58, 0, -46, -30],
@@ -42,7 +46,7 @@ const offsets: Record<string, [number, number, number, number]> = {
   小巨蛋: [-104, 27, 54, 0],
   芙蓉湖: [-40, 55, -26, -54],
   芙蓉桥: [58, -47, 6, 54],
-  学生公寓: [50, -19, -54, 10],
+  学生公寓: [50, -19, -54, -42],
   餐厅: [27, -61, -2, 54],
   'LY 公寓': [6, -65, 50, 94],
   运动场看台: [37, 41, 6, -62],
@@ -67,14 +71,12 @@ const line = (points: readonly (readonly number[])[]) => points.map(([x, z]) => 
 
 // Only the large blocks belong on the map. Some plans also have a
 // freestanding deck with its own coordinates, outside the shared walls.
-function buildings(plan: {
-  walls: number[][]
-  ly3?: { x: number; z: number; width: number; depth: number; yaw: number }
-}) {
+type Roof = { x: number; z: number; width: number; depth: number; yaw: number }
+function buildings(plan: { walls: number[][]; ly3?: Roof; wings?: Roof[] }) {
   const blocks = plan.walls.filter(([, , w, d]) => w >= 8 && d >= 8)
     .map(([x, z, w, d]) => `<rect x="${z - d/2}" y="${-x - w/2}" width="${d}" height="${w}" rx="2"/>`)
-  if (plan.ly3) {
-    const { x, z, width, depth, yaw } = plan.ly3
+  const tilted = plan.wings ?? (plan.ly3 ? [plan.ly3] : [])
+  for (const { x, z, width, depth, yaw } of tilted) {
     blocks.push(`<rect x="${-width/2}" y="${-depth/2}" width="${width}" height="${depth}"
       transform="translate(${z} ${-x}) rotate(${-yaw * 180/Math.PI})" rx="2"/>`)
   }
@@ -85,8 +87,9 @@ function buildings(plan: {
 // pass or frame-by-frame projection. Construct the chart on first open.
 export function campusPlan() {
   const plaza = a3Plaza
-  const fields = courts.map(({ z }) =>
-    `<rect x="${z - courtHalfDepth}" y="-244.5" width="${2 * courtHalfDepth}" height="31" rx="2"/>`)
+  const [poolX, poolZ] = sportsFootprints.pool
+  const fields = sportsFootprints.courts.map(([x, z, rx, rz]) =>
+    `<rect x="${z - rz}" y="${-x - rx}" width="${2 * rz}" height="${2 * rx}" rx="2"/>`)
   const roads = malaysia.roads.map(r =>
     `<polyline points="${line(r.points)}" stroke-width="${r.width + 3}"/>`)
   const shore = line(malaysia.waters[0].points)
@@ -116,8 +119,10 @@ export function campusPlan() {
     <path d="M${bridge.z} ${-ends[0][0]}V${-ends[ends.length - 1][0]}" stroke="#ffbc86" stroke-width="${bridge.half * 2}"/>
     <g fill="url(#my-roofs)" stroke="#f1c298" stroke-width="1.5">${plans.flatMap(buildings).join('')}</g>
     <g fill="#428679" stroke="#aed1ad" stroke-width="1.5">${fields.join('')}</g>
-    <rect x="330" y="-242.5" width="50" height="25" rx="2" fill="#53b4c4" stroke="#9be8e9" stroke-width="2"/>
-    <path d="M340 -237V-218M350 -237V-218M360 -237V-218M370 -237V-218" stroke="#a8e2e5" stroke-width="1.5"/>
+    <g transform="translate(${poolZ} ${-poolX})">
+      <rect x="-25" y="-12.5" width="50" height="25" rx="2" fill="#53b4c4" stroke="#9be8e9" stroke-width="2"/>
+      <path d="M-15 -7V12M-5 -7V12M5 -7V12M15 -7V12" stroke="#a8e2e5" stroke-width="1.5"/>
+    </g>
     <rect x="261" y="-163" width="88" height="120" rx="7" fill="#b25d47" stroke="#e6aa80" stroke-width="2"/>
     <rect x="268" y="-157" width="74" height="108" rx="6" stroke="#e9b595" fill="none" stroke-width="1.5"/>
     <path d="M275 -151H335V-55H275ZM275 -103H335" fill="#45805e" stroke="#b5d2ad" stroke-width="1.8"/>
