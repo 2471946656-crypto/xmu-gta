@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict'
 import { readFile } from 'node:fs/promises'
 import { checkVisibility } from './sepangVisibility.mjs'
+import { checkGround } from './sepangGround.mjs'
 import * as T from 'three'
 import { GLTFLoader } from 'three/examples/jsm/loaders/GLTFLoader.js'
 import { checkSepangHalls } from './sepangHalls.mjs'
@@ -144,6 +145,7 @@ try {
     }
   }
   assert(covered.every((cell) => cell === 1))
+  checkGround(tiles, stops, floor)
 
   // Compare feet to the rendered slope, including the bends at both
   // ends of the ramp to B4 and LY. The ground triangles are two metres.
