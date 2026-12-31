@@ -72,9 +72,10 @@ const line = (points: readonly (readonly number[])[]) => points.map(([x, z]) => 
 // Only the large blocks belong on the map. Some plans also have a
 // freestanding deck with its own coordinates, outside the shared walls.
 type Roof = { x: number; z: number; width: number; depth: number; yaw: number }
-function buildings(plan: { walls: number[][]; ly3?: Roof; wings?: Roof[] }) {
+function buildings(plan: { walls: number[][]; ly3?: Roof; wings?: Roof[]; outline?: number[][] }) {
   const blocks = plan.walls.filter(([, , w, d]) => w >= 8 && d >= 8)
     .map(([x, z, w, d]) => `<rect x="${z - d/2}" y="${-x - w/2}" width="${d}" height="${w}" rx="2"/>`)
+  if (plan.outline) blocks.push(`<polygon points="${line(plan.outline)}"/>`)
   const tilted = plan.wings ?? (plan.ly3 ? [plan.ly3] : [])
   for (const { x, z, width, depth, yaw } of tilted) {
     blocks.push(`<rect x="${-width/2}" y="${-depth/2}" width="${width}" height="${depth}"

@@ -68,7 +68,10 @@ export async function checkGuide(server, stops) {
     for (const a of callouts) assert(inside(a.x + a.dx, a.y + a.dy, 27))
   }
   const plan = campusPlan()
-  const { sportsFootprints } = await server.ssrLoadModule('/src/scene/sepangSite.ts')
+  const { sportsFootprints, plans } = await server.ssrLoadModule('/src/scene/sepangSite.ts')
+  for (const { outline } of plans) {
+    if (outline) assert(plan.includes('<polygon points="' + outline.map(([x, z]) => z + ',' + -x).join(' ') + '"'))
+  }
   const [x, z] = sportsFootprints.pool
   assert(plan.includes(`translate(${z} ${-x})`))
   for (const [cx, cz, rx, rz] of sportsFootprints.courts)
