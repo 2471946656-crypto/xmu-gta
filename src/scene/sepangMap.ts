@@ -8,7 +8,9 @@ import stand from './MY_TrackStand.json'
 // hillside and the 22 m outer fringe, in view without shrinking the core
 // of the campus while exploring the buildings. All SVG units are metres.
 export function mapView(x: number, z: number) {
-  const left = Math.min(-340, z - 52), top = Math.min(-670, -x - 52)
+  // Leave space for the compass and scale at the two western corners.
+  const inset = x < 80 || x > 535 ? 200 : 52
+  const left = Math.min(-340, z - inset), top = Math.min(-670, -x - 52)
   return [left, top, Math.max(488, z + 52) - left, Math.max(78, -x + 52) - top]
 }
 
@@ -25,18 +27,41 @@ export function destinations(x: number, z: number) {
 
 // Only offset the labels. For example, the dome and music plaza viewpoints
 // are just 13 m apart. The leader endpoints stay on the original stops.
-const offsets: Record<string, [number, number]> = {
-  正门: [-58, 0], 百姓大楼: [-67, 42], 临湖台阶: [48, -47], 嘉庚铜像: [64, 35],
-  教学连廊: [-55, 0], 音乐广场: [-56, -43], 小巨蛋: [-104, 27],
-  芙蓉湖: [-40, 55], 芙蓉桥: [58, -47], 湖畔: [52, 22],
-  'LY 公寓': [6, -65], 'LY3 食堂': [-48, -121], 学生公寓: [50, -19], 餐厅: [27, -61],
-  运动场看台: [37, 41], 运动场: [-57, 22], 体育馆: [-47, 22], 泳池: [58, 0],
+// The second pair is a clear position for when the player stands on
+// the number or its caption. Moving the pin never moves its endpoint.
+const offsets: Record<string, [number, number, number, number]> = {
+  正门: [-58, 0, 54, 0],
+  百姓大楼: [-67, 42, -30, -62],
+  临湖台阶: [48, -47, -54, 0],
+  湖畔: [52, 22, -54, -14],
+  教学连廊: [-55, 0, 54, 0],
+  体育馆: [-47, 22, 58, 46],
+  运动场: [-57, 22, 46, 54],
+  泳池: [58, 0, -46, -30],
+  音乐广场: [-56, -43, -54, 82],
+  小巨蛋: [-104, 27, 54, 0],
+  芙蓉湖: [-40, 55, -26, -54],
+  芙蓉桥: [58, -47, 6, 54],
+  学生公寓: [50, -19, -54, 10],
+  餐厅: [27, -61, -2, 54],
+  'LY 公寓': [6, -65, 50, 94],
+  运动场看台: [37, 41, 6, -62],
+  嘉庚铜像: [64, 35, -42, -34],
+  'LY3 食堂': [-48, -121, 2, 54],
 }
 
 export const callouts = stops.map(([name, x, z], id) => {
-  const [dx, dy] = offsets[name] ?? [-40, -57]
-  return { id, name, x: z, y: -x, dx, dy }
+  const [dx, dy, altX, altY] = offsets[name] ?? [-40, -57, 40, 57]
+  return { id, name, x: z, y: -x, dx, dy, altX, altY }
 })
+
+export function labelAt(pin: typeof callouts[number], x: number, z: number) {
+  const u = z - pin.x - pin.dx, v = -x - pin.y - pin.dy
+  const along = pin.dx < 0 ? -u : u
+  // In SVG metres the largest badge has radius 34 and the arrow radius 17.
+  const caption = Math.abs(v) < 34 && along > 0 && along < 45 + 18 * pin.name.length
+  return caption || Math.hypot(u, v) < 51 ? [pin.altX, pin.altY] : [pin.dx, pin.dy]
+}
 
 const line = (points: readonly (readonly number[])[]) => points.map(([x, z]) => z + ',' + -x).join(' ')
 
@@ -99,17 +124,21 @@ export function campusPlan() {
     <circle cx="305" cy="-103" r="9" fill="none" stroke="#b5d2ad" stroke-width="1.8"/>
     <rect transform="translate(${stand.z} ${-stand.x}) rotate(${Math.atan(stand.slope)*180/Math.PI})"
       x="${stand.front}" y="${-pitch}" width="${stand.rear - stand.front}" height="${pitch * 2}" fill="#edc09b"/>
-    <g transform="translate(-278 -606)" fill="#e1ede3" text-anchor="middle" font-size="18" font-weight="bold">
-      <text y="-24">N</text><path d="M0 -14L12 20L0 13L-12 20Z"/><path d="M0 -14L12 20L0 13Z" fill="#74a4a1"/>
-    </g>
-    <g fill="#d9e7db" font-size="16" transform="translate(-293 21)">
-      <text x="50" y="-10" text-anchor="middle">100 m</text>
-      <path d="M0 -5V0H100V-5M50 -5V0" fill="none" stroke="#d9e7db" stroke-width="2"/>
+    <g class="my-legend">
+      <g transform="translate(-278 -606)" fill="#e1ede3" text-anchor="middle" font-size="18" font-weight="bold">
+        <text y="-24">N</text><path d="M0 -14L12 20L0 13L-12 20Z"/><path d="M0 -14L12 20L0 13Z" fill="#74a4a1"/>
+      </g>
+      <g fill="#d9e7db" font-size="16" transform="translate(-293 21)">
+        <text x="50" y="-10" text-anchor="middle">100 m</text>
+        <path d="M0 -5V0H100V-5M50 -5V0" fill="none" stroke="#d9e7db" stroke-width="2"/>
+      </g>
     </g>`
 }
 
-export function mapPins() {
-  return callouts.map(({ id, name, x, y, dx, dy }) => {
+export function mapPins(playerX: number, playerZ: number) {
+  return callouts.map(pin => {
+    const { id, name, x, y } = pin
+    const [dx, dy] = labelAt(pin, playerX, playerZ)
     const left = dx < 0
     return `<g class="my-pin" data-place="${id}" transform="translate(${x} ${y})">
       <path d="M0 0l${dx} ${dy}" stroke="currentColor" stroke-width="2"/>

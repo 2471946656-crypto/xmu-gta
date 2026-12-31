@@ -27,6 +27,7 @@ export function installSepangGuide({ hud, position, paused, resetInput, visit }:
 
   let rows: HTMLButtonElement[] = []
   let active = 0
+  let labels = ''
   let choose: (index: number) => void
 
   function open() {
@@ -44,7 +45,7 @@ export function installSepangGuide({ hud, position, paused, resetInput, visit }:
         </div>
         <div class="my-chart">
           <svg role="img" aria-label="马来西亚分校，北朝上">
-            ${campusPlan()}${mapPins()}
+            ${campusPlan()}<g class="my-pins"></g>
             <g class="my-here" pointer-events="none">
               <path d="M0 -7L-22 -40Q0 -52 22 -40Z" fill="#6df8ee" opacity=".35"/>
               <circle r="17" fill="#102735" stroke="#7df9ec" stroke-width="2"/>
@@ -68,7 +69,14 @@ export function installSepangGuide({ hud, position, paused, resetInput, visit }:
       }).observe(dialog.querySelector('.my-places')!)
     }
     const chart = dialog.querySelector<SVGSVGElement>('.my-chart svg')!
-    chart.setAttribute('viewBox', mapView(x, z).join(' '))
+    const view = mapView(x, z)
+    chart.setAttribute('viewBox', view.join(' '))
+    chart.querySelector('.my-legend')!.setAttribute('transform', `translate(${view[0] + 340} 0)`)
+    const next = mapPins(x, z)
+    if (labels !== next) {
+      chart.querySelector('.my-pins')!.innerHTML = next
+      labels = next
+    }
     chart.querySelector('.my-here')!.setAttribute('transform', `translate(${z} ${-x}) rotate(${angle * 180 / Math.PI})`)
     dialog.style.setProperty('--facing', angle + 'rad')
     const places = destinations(x, z)

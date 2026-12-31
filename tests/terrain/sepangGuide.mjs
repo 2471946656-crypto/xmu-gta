@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict'
 
 export async function checkGuide(server, stops) {
-  const { destinations, compass, mapView, callouts, campusPlan } = await server.ssrLoadModule('/src/scene/sepangMap.ts')
+  const { destinations, compass, mapView, callouts, campusPlan, labelAt } = await server.ssrLoadModule('/src/scene/sepangMap.ts')
   const { malaysia } = await server.ssrLoadModule('/src/scene/malaysiaTerrain.ts')
   const rose = ['北', '东北', '东', '东南', '南', '西南', '西', '西北']
   for (let i = -32; i <= 32; i++) assert.equal(compass(i * Math.PI / 4), rose[(i + 32) % 8])
@@ -25,6 +25,26 @@ export async function checkGuide(server, stops) {
       assert(d >= 72, 'touch targets overlap at ' + name + ' and ' + b.name)
     }
   }
+  // A walk can pass through any of the labels, not only the stops.
+  // Check the old badge, both sides of the caption and a dense pair.
+  function checkMarker(x, y) {
+    const labels = callouts.map(a => {
+      const [dx, dy] = labelAt(a, -y, x)
+      return [a.x + dx, a.y + dy]
+    })
+    for (const [i, [u, v]] of labels.entries()) {
+      assert(Math.hypot(u - x, v - y) >= 51, 'player covers ' + callouts[i].name)
+      for (const [l, t] of labels.slice(i + 1)) assert(Math.hypot(u - l, v - t) >= 72)
+    }
+  }
+  for (const a of callouts) {
+    const u = a.x + a.dx, v = a.y + a.dy
+    for (const along of [0, 24, 18 * a.name.length + 20]) checkMarker(u + Math.sign(a.dx) * along, v)
+    assert.deepEqual(labelAt(a, -a.y, a.x), [a.dx, a.dy])
+  }
+  checkMarker(-58, 10)
+  checkMarker(-185, -425)
+  for (const [x, z] of [[-10, -243], [606, -278]]) assert(z - mapView(x, z)[0] >= 200)
   // The meadow extends much farther west than the presets. Include every
   // reachable corner and still keep the whole set of destinations in view.
   for (const [x, z] of [...malaysia.boundary, [-32, 0], [320, -716], [693, 130]]) {
